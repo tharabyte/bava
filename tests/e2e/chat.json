@@ -14,7 +14,7 @@
     { "do": "click", "target": "[data-local-connect]" },
     { "do": "wait", "target": "[data-local-status]", "text": "Connected · 1 model", "timeoutMs": 20000 },
     { "do": "key", "text": "Escape" },
-    { "do": "menu", "target": "view.ai" },
+    { "do": "menu", "target": "view.askAI" },
     { "do": "click", "target": "[data-chat-composer] textarea" },
     { "do": "type", "text": "What is in this Space?" },
     { "do": "key", "target": "[data-chat-composer] textarea", "text": "Enter" },

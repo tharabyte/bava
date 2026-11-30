@@ -22,7 +22,7 @@
     { "do": "click", "target": "[data-online-confirm]" },
     { "do": "wait", "target": "[data-online-models]", "text": "Walk service" },
     { "do": "key", "text": "Escape" },
-    { "do": "menu", "target": "view.ai" },
+    { "do": "menu", "target": "view.askAI" },
     { "do": "click", "target": "[data-model-picker]" },
     { "do": "click", "target": ".bava-menu-item[data-value^='model:']:not([data-value='model:local'])" },
     { "do": "wait", "target": "[data-model-picker]", "text": "Walk service" },

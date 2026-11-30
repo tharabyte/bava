@@ -1007,6 +1007,10 @@ export function createFakes(first: FakeSpace = seedSpace()) {
         harness.chatSends.push({ space, id, draft });
         return '';
       },
+      async Continue(space: string, id: string) {
+        harness.chatSends.push({ space, id, draft: { text: '', open: '', attach: [] } });
+        return '';
+      },
       async Stop(id: string) {
         sendAgent('chat:event', { chat: id, kind: 'done', done: { sent: 0, received: 0, prompt: 0, stopped: true, stepLimit: false } });
       },

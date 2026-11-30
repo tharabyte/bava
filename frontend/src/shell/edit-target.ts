@@ -5,23 +5,27 @@
  * so the focused element, not the key event, decides who receives them.
  * The source editor keeps its own history; so does the editor that opens over
  * a code block, which is a different CodeMirror and must not receive the
- * source pane's undo; a text field keeps the browser's; everything else is
- * the canvas.
+ * source pane's undo; a text field keeps the browser's; the Files tree takes
+ * back the AI's renames and moves; everything else is the canvas.
  */
-export type EditTarget = 'source' | 'code' | 'document' | 'field' | 'canvas' | 'none';
+export type EditTarget = 'source' | 'code' | 'document' | 'field' | 'files' | 'canvas' | 'none';
 
 /**
+ * `filesUndo` is Undo with an AI rename or move to take back.
  * `canvasVisible` guards the fallback: with the canvas hidden, Select All
  * then Delete must not empty a canvas the user cannot see. Focus inside a
  * dialog never reaches the canvas behind it either.
  */
-export function editTarget(focused: Element | null, context: { canvasVisible: boolean }): EditTarget {
+export function editTarget(focused: Element | null, context: { canvasVisible: boolean; filesUndo?: boolean }): EditTarget {
   // Checked before `.cm-editor`, because a code block's editor is one too.
   if (focused?.closest('.bava-code-editor')) return 'code';
   if (focused?.closest('.cm-editor')) return 'source';
   // The page's editor keeps its own history and clipboard handling.
   if (focused?.closest('.bava-doc')) return 'document';
   if (focused?.closest('input, textarea, [contenteditable]')) return 'field';
+  // The Files tree: Undo there takes back the AI's last rename or move;
+  // with none, and for every other command, it goes where it did before.
+  if (context.filesUndo && focused?.closest('.space-tree')) return 'files';
   if (focused?.closest('[role="dialog"], [role="alertdialog"]')) return 'none';
   return context.canvasVisible ? 'canvas' : 'none';
 }

@@ -18,6 +18,8 @@ export type ChatIO = {
   /** Why it could not start, or ''. */
   send(space: string, id: string, draft: ChatDraft): Promise<string>;
   retry(space: string, id: string, draft: ChatDraft): Promise<string>;
+  /** Carries on a reply paused at its step limit. */
+  continue(space: string, id: string): Promise<string>;
   stop(id: string): Promise<void>;
   /** The system picker; null when cancelled. */
   pick(kind: string): Promise<Attachment | null>;
@@ -46,6 +48,14 @@ export function createChatPane(io: ChatIO, deps: { space(): string | null; openP
   const composer = createComposer();
   let view = $state<PaneView>('chat');
   let list = $state.raw<ChatInfo[]>([]);
+
+  /** A reply waiting at its step limit ends when the user leaves it, giving its pages back. */
+  async function leavePaused() {
+    if (!chat.paused) return;
+    const id = chat.id;
+    chat.leftPaused();
+    await io.stop(id);
+  }
 
   async function ensure(): Promise<string> {
     if (!chat.id) chat.start(await io.newId());
@@ -81,6 +91,13 @@ export function createChatPane(io: ChatIO, deps: { space(): string | null; openP
       const problem = await io.retry(space, chat.id, { text: '', open: deps.openPage() ?? '', attach: [] });
       if (problem) chat.refused(wordProblem(problem));
     },
+    async continue() {
+      const space = deps.space();
+      if (!space || !chat.id || !chat.paused) return;
+      chat.continuing();
+      const problem = await io.continue(space, chat.id);
+      if (problem) chat.continueRefused(wordProblem(problem));
+    },
     async stop() {
       if (chat.id) await io.stop(chat.id);
     },
@@ -92,11 +109,13 @@ export function createChatPane(io: ChatIO, deps: { space(): string | null; openP
     async openChat(id: string) {
       const space = deps.space();
       if (!space) return;
+      await leavePaused();
       const opened = await io.open(space, id);
       chat.load(id, opened.records ?? [], opened.needsPicking ?? []);
       view = 'chat';
     },
     async newChat() {
+      await leavePaused();
       chat.start(await io.newId());
       view = 'chat';
     },
@@ -116,6 +135,7 @@ export function createChatPane(io: ChatIO, deps: { space(): string | null; openP
     },
     /** Another Space opened: its chats, starting with a new one, named when first sent. */
     async spaceChanged() {
+      await leavePaused();
       list = [];
       chat.start('');
       view = view === 'agent' ? 'agent' : 'chat';

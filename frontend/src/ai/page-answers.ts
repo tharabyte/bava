@@ -9,6 +9,7 @@ import type { IconEntry } from '../canvas/icons/sets';
 import { searchIcons } from '../canvas/icons/search';
 import { frontOf } from '../docs/markdown';
 import type { Scene } from '../../bindings/github.com/tharabyte/bava/internal/format/models';
+import type { OrganiseAnswer, OrganiseArgs } from './organise';
 import { AnswerError } from './answers';
 import { canvasText, pageText } from './page-text';
 import type { Work } from './page-work';
@@ -41,6 +42,8 @@ export type PageAnswerDeps = {
   applyClosed(path: string, file: { source: string; scene: Scene }, edit: PageEdit, holder: string): Promise<ApplyAnswer>;
   /** Whether the AI holds the page now: a Stop between ask and answer refuses. */
   holds(path: string): boolean;
+  /** The AI's organising, done with the Files tree's own code. */
+  organise?(args: OrganiseArgs): Promise<OrganiseAnswer>;
 };
 
 type ApplyArgs = { path: string; edit: PageEdit; file: { source: string; scene: Scene } | null; holder?: string };
@@ -86,6 +89,11 @@ export function pageAnswers(deps: PageAnswerDeps) {
       const open = deps.open();
       if (!open || open.path !== path) throw new AnswerError(`${path} is no longer the open page; read it again.`);
       return deps.applyOpen(path, edit, holder);
+    },
+
+    organise: async (args: unknown) => {
+      if (!deps.organise) throw new AnswerError('This window cannot organise the Space.');
+      return deps.organise(args as OrganiseArgs);
     },
 
     selection: (_args?: unknown) => {

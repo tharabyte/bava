@@ -43,6 +43,14 @@ locked page is refused. Claims live in memory and end on release, at the end
 of a reply, or on the user's Stop; never on a timer. Nothing is removed for
 good: Trash, never emptied by the AI.
 
+## Organising goes through the Files tree's code
+The AI's new folders, renames, moves and Trash are asked of the window
+(`agent:ask` `organise`), which runs the Files tree's own operations and link
+repair; nothing moves a file another way. Go refuses what is outside the
+Space or held by another; the window refuses a locked page or a folder
+holding one. A rename or move is kept in memory until Bava quits so ⌘Z in the
+Files tree can take it back.
+
 ## Page code reads and changes pages, never Go
 The open page is read and changed in its editor and scene; a page not on
 screen in the background worker, with the same page readers and writers.
@@ -76,7 +84,8 @@ by itself. Every app is spoken to in the common format (`internal/model`).
 Bava never asks an app for more room: it reads the room the app reports,
 else 4,096, the user can change it, and older messages are summarised
 before a chat would pass three quarters of it. One reply runs at most 20
-tool steps.
+tool steps, then pauses holding its pages: Continue allows 20 more; Stop or a
+new message ends it. Its summary comes once, when it ends.
 
 ## Online models with the user's key
 The user picks a service and its usual address is filled in; Bava speaks

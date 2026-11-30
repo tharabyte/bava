@@ -19,6 +19,7 @@
   import ChatList from './ChatList.svelte';
   import ChatMessage from './ChatMessage.svelte';
   import ChatNote from './ChatNote.svelte';
+  import ChatContinue from './ChatContinue.svelte';
   import type { ChatPane } from './chat-pane.svelte';
   import StepLine from './StepLine.svelte';
   import SummaryCard from './SummaryCard.svelte';
@@ -131,6 +132,8 @@
           <ChatNote note={item.note} args={item.args} />
         {:else if item.kind === 'error'}
           <ChatError text={item.text} retry={item.retry} onRetry={() => void pane.retry()} {onOpenSettings} />
+        {:else if item.kind === 'continue'}
+          <ChatContinue onContinue={() => void pane.continue()} />
         {:else if item.kind === 'summary'}
           <SummaryCard summary={item.summary} />
         {:else if item.kind === 'tokens'}
@@ -146,6 +149,7 @@
       bind:this={composer}
       composer={pane.composer}
       answering={pane.chat.answering}
+      paused={pane.chat.paused}
       {model}
       {attachItems}
       {modelItems}

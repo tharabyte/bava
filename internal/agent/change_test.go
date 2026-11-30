@@ -46,7 +46,7 @@ func TestEditToolsAreTheEditMenu(t *testing.T) {
 	for _, tool := range EditTools(&standIn{}, NewClaims(nil)) {
 		names = append(names, tool.Def.Name)
 	}
-	if got := strings.Join(names, " "); got != "claim_page draw_diagram create_page release_page change_canvas change_document" {
+	if got := strings.Join(names, " "); got != "claim_page draw_diagram create_page release_page change_canvas change_document create_folder rename move move_to_trash" {
 		t.Fatalf("edit tools: %s", got)
 	}
 }

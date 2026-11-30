@@ -121,6 +121,32 @@ for (const theme of THEMES) {
       await shotPane(pane(page), shot('ai', 'chat', 'reply', theme));
     });
 
+    test('a long job paused at 20 steps, with Continue', async ({ page }) => {
+      await openApp(page, theme);
+      await openSpace(page);
+      await openPage(page, 'Roadmap.md');
+      await connectModel(page);
+      await menu(page, 'view.ai');
+      const box = pane(page).getByRole('textbox');
+      await box.fill('Document the shop project');
+      await box.press('Enter');
+      await expect.poll(async () => (await sends(page)).length).toBe(1);
+      const id = (await sends(page))[0].id;
+      for (const [s, tool, subject] of [['a', 'list_pages', 'Shop'], ['b', 'create_page', 'Orders'], ['c', 'change_document', 'Orders'], ['d', 'create_page', 'Payments']]) {
+        await chatEvent(page, { chat: id, kind: 'step', step: { id: s, tool, state: 'done', subject } });
+      }
+      await chatEvent(page, { chat: id, kind: 'done', done: { sent: 30120, received: 2210, prompt: 21000, stopped: false, stepLimit: true, paused: true, model: 'qwen3:8b' } });
+      const resume = pane(page).getByRole('button', { name: 'Continue' });
+      await expect(resume).toBeVisible();
+      await expect(pane(page).getByRole('button', { name: 'Stop' })).toBeVisible();
+      await expect(pane(page).locator('.tokens')).toHaveCount(0);
+      await restPointer(page);
+      await shotPane(pane(page), shot('ai', 'chat', 'paused', theme));
+      await resume.click();
+      await expect.poll(async () => (await sends(page)).length).toBe(2);
+      await expect(resume).toHaveCount(0);
+    });
+
     test('a reply streaming, with Stop', async ({ page }) => {
       await openApp(page, theme);
       await openSpace(page);

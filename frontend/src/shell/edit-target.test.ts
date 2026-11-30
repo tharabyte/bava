@@ -22,6 +22,19 @@ describe('editTarget', () => {
     expect(editTarget(inside('<div class="ProseMirror bava-doc" contenteditable><p>x</p></div>', 'p'))).toBe('document');
   });
 
+  // The Files tree takes back the AI's renames and moves; its rename field is
+  // still a field.
+  it('⌘Z routes to Files when the tree has focus', () => {
+    expect(target(inside('<div class="space-tree"><div role="treeitem" tabindex="0">Notes</div></div>', '[role="treeitem"]'), { canvasVisible: true, filesUndo: true })).toBe('files');
+    expect(editTarget(inside('<div class="space-tree"><input class="rename"></div>', 'input'))).toBe('field');
+  });
+
+  it('commands Files has no use for go where they went before', () => {
+    const row = inside('<div class="space-tree"><div role="treeitem" tabindex="0">Notes</div></div>', '[role="treeitem"]');
+    expect(target(row, { canvasVisible: true, filesUndo: false })).toBe('canvas');
+    expect(target(row, { canvasVisible: true, filesUndo: true })).toBe('files');
+  });
+
   it('routes to the field when a text input has focus', () => {
     expect(editTarget(inside('<input>', 'input'))).toBe('field');
     expect(editTarget(inside('<textarea></textarea>', 'textarea'))).toBe('field');

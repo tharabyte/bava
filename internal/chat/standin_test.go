@@ -32,6 +32,8 @@ type standIn struct {
 	turns    []turn
 	requests []map[string]any
 	ended    chan struct{}
+	// onRequest runs as each request arrives.
+	onRequest func()
 }
 
 func (s *standIn) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -41,6 +43,9 @@ func (s *standIn) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	var body map[string]any
 	_ = json.NewDecoder(r.Body).Decode(&body)
+	if s.onRequest != nil {
+		s.onRequest()
+	}
 	s.mu.Lock()
 	n := len(s.requests)
 	s.requests = append(s.requests, body)

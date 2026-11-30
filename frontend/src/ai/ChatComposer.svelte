@@ -22,6 +22,8 @@
   type Props = {
     composer: Composer;
     answering: boolean;
+    /** A reply waits at its step limit: Stop shows until something is typed, which sends as a new message. */
+    paused?: boolean;
     model: string;
     attachItems: MenuNode[];
     /** Which model answers, from the model's name. */
@@ -32,7 +34,7 @@
     onAttach: (id: string) => void;
   };
 
-  let { composer, answering, model, attachItems, modelItems = [], onModel = () => {}, onSend, onStop, onAttach }: Props = $props();
+  let { composer, answering, paused = false, model, attachItems, modelItems = [], onModel = () => {}, onSend, onStop, onAttach }: Props = $props();
 
   let modelButton: HTMLElement | undefined = $state();
   let modelsOpen = $state(false);
@@ -162,7 +164,7 @@
           <span class="label">{model}</span><ToolIcon id="chevronDown" size="sm" />
         </button>
       {/if}
-      {#if answering}
+      {#if answering || (paused && !composer.canSend(false))}
         <button type="button" class="send" aria-label={t('chat.composer.stop')} title={t('chat.composer.stop')} onclick={onStop}><ToolIcon id="stop" size="sm" /></button>
       {:else}
         <button type="button" class="send" aria-label={t('chat.composer.send')} title={t('chat.composer.send')} disabled={!composer.canSend(answering)} onclick={onSend}><ToolIcon id="send" size="sm" /></button>

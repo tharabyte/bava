@@ -62,7 +62,7 @@ func EditTools(page asking, claims *Claims) []Tool {
 		textTool("release_page", "Releases a page you claimed, giving it back to the user. Release every page you claimed when you are done with it.",
 			object(map[string]any{"path": stringProperty("The page's path in the Space.")}, "path"),
 			e.releasePage),
-	}, changeTools(e)...)
+	}, append(changeTools(e), OrganiseTools(page, claims)...)...)
 }
 
 // pageAt is a page of the open Space, as the Space allows it.

@@ -27,6 +27,14 @@ export function Chats(space: string): $CancellablePromise<chat$0.Info[] | null> 
 }
 
 /**
+ * Continue carries on the chat's reply paused at its step limit, for as
+ * many steps again.
+ */
+export function Continue(space: string, id: string): $CancellablePromise<string> {
+    return $Call.ByID(3687599757, space, id);
+}
+
+/**
  * New is a fresh chat's id; nothing is written until its first message.
  */
 export function New(): $CancellablePromise<string> {
@@ -66,7 +74,8 @@ export function Send(space: string, id: string, draft: chat$0.Draft): $Cancellab
 }
 
 /**
- * Stop ends the chat's reply; what it already did stays.
+ * Stop ends the chat's reply; what it already did stays. A reply paused at
+ * its step limit ends here: its pages are given back.
  */
 export function Stop(id: string): $CancellablePromise<void> {
     return $Call.ByID(4100086692, id);

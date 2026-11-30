@@ -242,3 +242,36 @@ func TestActiveModelAnswers(t *testing.T) {
 		t.Fatal("the key reached the chat's file")
 	}
 }
+
+func TestStopEndsAPausedReply(t *testing.T) {
+	h := &heard{}
+	s := chatService(t, "http://127.0.0.1:1", h)
+	id := s.New()
+	// A reply paused at its step limit still holds what it claimed.
+	_ = s.opts.Claims.TakeFor("chat:"+id, "Notes.md")
+	s.Stop(id)
+	done := h.wait(t, "done")
+	if !done.Done.Stopped || len(done.Done.Released) != 1 || done.Done.Released[0] != "Notes.md" {
+		t.Fatalf("done %+v", done.Done)
+	}
+	if len(s.opts.Claims.Held()) != 0 {
+		t.Fatalf("still held %v", s.opts.Claims.Held())
+	}
+}
+
+func TestStopEndsAPausedReplyHoldingNothing(t *testing.T) {
+	h := &heard{}
+	s := chatService(t, "http://127.0.0.1:1", h)
+	id := s.New()
+	s.Stop(id)
+	if done := h.wait(t, "done"); !done.Done.Stopped || done.Chat != id {
+		t.Fatalf("done %+v", done)
+	}
+}
+
+func TestContinueNeedsAChat(t *testing.T) {
+	s := chatService(t, "http://127.0.0.1:1", &heard{})
+	if problem := s.Continue("", s.New()); problem != ProblemNoSpace {
+		t.Fatalf("problem %q", problem)
+	}
+}

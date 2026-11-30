@@ -9,6 +9,7 @@ function io(over: Partial<ChatIO> = {}): ChatIO {
     newId: vi.fn(async () => `new-${++n}`),
     send: vi.fn(async () => ''),
     retry: vi.fn(async () => ''),
+    continue: vi.fn(async () => ''),
     stop: vi.fn(async () => {}),
     pick: vi.fn(async (kind: string) => ({ kind: kind as 'folder', name: 'src', path: '/src' })),
     ...over,
@@ -95,6 +96,42 @@ describe('the chat pane', () => {
     await pane.retry();
     expect(fake.retry).toHaveBeenCalledWith('/S', 'new-1', { text: '', open: 'Notes.md', attach: [] });
     expect(pane.chat.items.some((i) => i.kind === 'error')).toBe(false);
+  });
+
+  it('Continue carries on a paused reply', async () => {
+    const fake = io({ continue: vi.fn(async () => '') });
+    const pane = createChatPane(fake, deps());
+    pane.composer.text = 'Tidy';
+    await pane.send();
+    pane.chat.event({ chat: 'new-1', kind: 'done', done: { sent: 1, received: 1, prompt: 1, stopped: false, stepLimit: true, paused: true } });
+    await pane.continue();
+    expect(fake.continue).toHaveBeenCalledWith('/S', 'new-1');
+    expect(pane.chat.answering).toBe(true);
+  });
+
+  async function pausedPane(fake: ChatIO) {
+    const pane = createChatPane(fake, deps());
+    pane.composer.text = 'Tidy';
+    await pane.send();
+    pane.chat.event({ chat: 'new-1', kind: 'done', done: { sent: 1, received: 1, prompt: 1, stopped: false, stepLimit: true, paused: true } });
+    return pane;
+  }
+
+  it('leaving a paused reply ends it: another chat, a new chat, another Space', async () => {
+    for (const leave of ['openChat', 'newChat', 'spaceChanged'] as const) {
+      const fake = io();
+      const pane = await pausedPane(fake);
+      await (leave === 'openChat' ? pane.openChat('old') : pane[leave]());
+      expect(fake.stop).toHaveBeenCalledWith('new-1');
+      expect(pane.chat.paused).toBe(false);
+    }
+  });
+
+  it('a refused Continue keeps the reply paused', async () => {
+    const pane = await pausedPane(io({ continue: vi.fn(async () => 'busy') }));
+    await pane.continue();
+    expect(pane.chat.paused).toBe(true);
+    expect(pane.chat.items.slice(-2).map((i) => i.kind)).toEqual(['error', 'continue']);
   });
 
   it('Stop asks Go to end the reply', async () => {

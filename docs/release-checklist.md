@@ -151,6 +151,12 @@ Start Bava as if it had never run:
 - [ ] A picture goes to a model that sees (such as a vision model in Ollama) and is left out, with the note, for one that does not.
 - [ ] A long chat with a small room (set Room to 2,048) shows "Summarised earlier messages" and carries on; the app never cuts the chat silently.
 
+## Tasks of several steps
+
+- [ ] A long job ("document this Space") stops at 20 steps with Continue; the pages it holds stay held; Continue carries on, and the summary comes once, at the end. Stop, and a new message, each end it and give the pages back.
+- [ ] "Tidy this Space" with a locked page in it: the AI makes folders, renames and moves pages, every link to them still opens its page, the locked page is skipped and named, and Trash is never emptied.
+- [ ] ⌘Z in the Files tree takes back the AI's last move with its links, and again for the one before.
+
 ## Online models with your key
 
 - [ ] With a real key for each of OpenAI, Anthropic and Google, Check key lists the models; a chat answers, names its model and shows its tokens; on each system and inside each store's package.

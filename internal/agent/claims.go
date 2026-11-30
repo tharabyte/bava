@@ -139,6 +139,61 @@ func (c *Claims) ReleaseHolder(holder string) []string {
 	return pages
 }
 
+// Follow moves the claims on a page, or on the pages in a folder, renamed
+// or moved from old to now: they are held at their new paths.
+func (c *Claims) Follow(old, now string) {
+	if old == now || now == "" {
+		return
+	}
+	c.mu.Lock()
+	moved := false
+	for page, holder := range c.held {
+		switch {
+		case page == old:
+			delete(c.held, page)
+			c.held[now] = holder
+			moved = true
+		case strings.HasPrefix(page, old+"/"):
+			delete(c.held, page)
+			c.held[now+strings.TrimPrefix(page, old)] = holder
+			moved = true
+		}
+	}
+	// What the user stopped stays stopped under its new name.
+	for page := range c.stopped {
+		switch {
+		case page == old:
+			delete(c.stopped, page)
+			c.stopped[now] = true
+		case strings.HasPrefix(page, old+"/"):
+			delete(c.stopped, page)
+			c.stopped[now+strings.TrimPrefix(page, old)] = true
+		}
+	}
+	c.mu.Unlock()
+	if moved {
+		c.tell()
+	}
+}
+
+// ReleaseUnder ends holder's claims on a page, or on the pages in a folder,
+// that went to Trash.
+func (c *Claims) ReleaseUnder(holder, p string) {
+	c.mu.Lock()
+	had := false
+	for page, h := range c.held {
+		if h == holder && (page == p || strings.HasPrefix(page, p+"/")) {
+			delete(c.held, page)
+			had = true
+		}
+	}
+	c.endRoundIfEmpty()
+	c.mu.Unlock()
+	if had {
+		c.tell()
+	}
+}
+
 // Stop is the user's Stop on the page: the claim ends, whoever holds it,
 // and any later claim or change to the page is refused until the AI
 // finishes other work (a round ending by release), agents go, or the AI
@@ -150,6 +205,19 @@ func (c *Claims) Stop(page string) {
 	c.stopped[page] = true
 	c.mu.Unlock()
 	c.tell()
+}
+
+// StoppedUnder reports a page the user stopped this round: p itself, or one
+// in the folder p; empty when there is none.
+func (c *Claims) StoppedUnder(p string) string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for page := range c.stopped {
+		if page == p || strings.HasPrefix(page, p+"/") {
+			return page
+		}
+	}
+	return ""
 }
 
 // ReleaseAll ends every claim and the round.

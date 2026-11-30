@@ -1,7 +1,8 @@
 <script lang="ts">
   /**
    * The record of a round of the AI's changes: pages created and changed,
-   * changes refused and why. Everything in it is done; there is nothing to
+   * renamed, moved and moved to Trash, changes refused and why, and other
+   * pages left with a link to something that moved. Everything in it is done; there is nothing to
    * accept or discard, and nothing to press.
    *
    * Presentational.
@@ -27,7 +28,11 @@
   <header class="head"><span>{t('agent.summary')}</span><span class="released">{t('agent.summary.released')}</span></header>
   {@render group(t('agent.summary.created'), summary.created)}
   {@render group(t('agent.summary.changed'), summary.changed)}
+  {@render group(t('agent.summary.renamed'), summary.renamed)}
+  {@render group(t('agent.summary.moved'), summary.moved)}
+  {@render group(t('agent.summary.trashed'), summary.trashed)}
   {@render group(t('agent.summary.skipped'), summary.skipped)}
+  {@render group(t('agent.summary.other'), summary.other)}
 </section>
 
 <style>

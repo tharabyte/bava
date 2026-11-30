@@ -105,5 +105,46 @@ for (const theme of THEMES) {
       await restPointer(page);
       await shotPane(page.locator('[data-ai-pane]'), shot('ai', 'agent', 'summary', theme));
     });
+
+    test('the summary of a tidy: renamed, moved, moved to Trash', async ({ page }) => {
+      await openApp(page, theme);
+      await openSpace(page);
+      await openPage(page, 'Roadmap.md');
+      await menu(page, 'view.ai');
+      await emit(page, 'agent:status', CONNECTED);
+      const harness = (kind: string, args: unknown) =>
+        page.evaluate(([k, a]) => (window as unknown as AskHarness).__bava.fakes.harness.agentAsk(k as string, a), [kind, args] as const);
+      await page.evaluate(() => (window as unknown as AskHarness).__bava.fakes.harness.agentClaims(['Roadmap.md']));
+      await harness('organise', { op: 'folder', path: '', name: 'Archive', folder: '', holder: 'agent' });
+      await harness('organise', { op: 'rename', path: 'Team handbook.md', name: 'Handbook', folder: '', holder: 'agent' });
+      await harness('organise', { op: 'move', path: 'Handbook.md', name: '', folder: 'Archive', holder: 'agent' });
+      await harness('organise', { op: 'trash', path: 'Marketing/Press release.md', name: '', folder: '', holder: 'agent' });
+      await expect(page.locator('.space-tree [data-path="Archive"]')).toBeVisible();
+      await expect(page.locator('.space-tree [data-path="Team handbook.md"]')).toHaveCount(0);
+      await page.evaluate(() => (window as unknown as AskHarness).__bava.fakes.harness.agentClaims([]));
+      const summary = page.locator('[data-agent-summary]');
+      await expect(summary).toContainText('Team handbook → Handbook');
+      await expect(summary).toContainText('Handbook → Archive');
+      await expect(summary).toContainText('restorable from Trash');
+      await restPointer(page);
+      await shotPane(page.locator('[data-ai-pane]'), shot('ai', 'agent', 'tidy', theme));
+    });
+
+    test('⌘Z in Files takes back the AI’s move', async ({ page }) => {
+      await openApp(page, theme);
+      await openSpace(page);
+      await menu(page, 'view.ai');
+      await emit(page, 'agent:status', CONNECTED);
+      await page.evaluate(() =>
+        (window as unknown as AskHarness).__bava.fakes.harness.agentAsk('organise', { op: 'move', path: 'Roadmap.md', name: '', folder: 'Engineering', holder: 'agent' }),
+      );
+      const top = page.locator('.space-tree [data-path="Roadmap.md"]');
+      await expect(top).toHaveCount(0);
+      // With the Files tree focused, as after clicking a row in it.
+      await page.locator('.space-tree [data-path="Team handbook.md"]').click();
+      await expect.poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('.space-tree')))).toBe(true);
+      await menu(page, 'edit.undo');
+      await expect(top).toBeVisible();
+    });
   });
 }

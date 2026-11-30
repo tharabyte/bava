@@ -134,14 +134,32 @@ func (s *ChatService) Retry(space, id string, draft chat.Draft) string {
 	}, draft)
 }
 
-// Stop ends the chat's reply; what it already did stays.
+// Continue carries on the chat's reply paused at its step limit, for as
+// many steps again.
+func (s *ChatService) Continue(space, id string) string {
+	return s.start(space, id, func(ctx context.Context, c *chat.Conversation, set chat.Settings, _ chat.Prepared) error {
+		_, err := c.Continue(ctx, set)
+		return err
+	}, chat.Draft{})
+}
+
+// Stop ends the chat's reply; what it already did stays. A reply paused at
+// its step limit ends here: its pages are given back.
 func (s *ChatService) Stop(id string) {
 	s.mu.Lock()
 	cancel := s.running[id]
 	s.mu.Unlock()
 	if cancel != nil {
 		cancel()
+		return
 	}
+	if s.opts.Claims == nil {
+		s.emit(chat.Event{Chat: id, Kind: "done", Done: &chat.Done{Stopped: true}})
+		return
+	}
+	// The window waits for this end, held pages or none.
+	released := s.opts.Claims.ReleaseHolder("chat:" + id)
+	s.emit(chat.Event{Chat: id, Kind: "done", Done: &chat.Done{Stopped: true, Released: released}})
 }
 
 type answer func(ctx context.Context, c *chat.Conversation, set chat.Settings, p chat.Prepared) error

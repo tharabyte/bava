@@ -53,6 +53,9 @@ type Done struct {
 	Prompt    int  `json:"prompt"`
 	Stopped   bool `json:"stopped"`
 	StepLimit bool `json:"stepLimit"`
+	// Paused: the reply reached its step limit and waits for Continue,
+	// keeping the pages it holds until it ends.
+	Paused bool `json:"paused,omitempty"`
 	// Failed says why the reply could not be had; empty when it was.
 	Failed string `json:"failed,omitempty"`
 	// Released is the pages the reply held, given back at its end.
@@ -76,6 +79,7 @@ type Request struct {
 	Editing bool
 	System  string
 	History []provider.Message
+	// Message is the user's message; none when a paused reply continues.
 	Message provider.Message
 	// Extra tools on the menu for this reply, such as the attached
 	// folder's.
@@ -123,7 +127,10 @@ func (r *Replier) Reply(ctx context.Context, req Request) Result {
 		r.emit(Event{Chat: req.Chat, Kind: "step", Step: &agent.Step{ID: req.Chat + "-" + id, Tool: tool, State: state, Subject: subject}})
 	}
 
-	messages := append(append([]provider.Message(nil), req.History...), req.Message)
+	messages := append([]provider.Message(nil), req.History...)
+	if req.Message.Role != "" {
+		messages = append(messages, req.Message)
+	}
 	stream, err := goai.StreamText(ctx, languageModel(r.Client, req.Online, req.Service, req.Address, req.Model, req.Key),
 		goai.WithSystem(req.System),
 		goai.WithMessages(messages...),
@@ -184,14 +191,16 @@ func (r *Replier) Reply(ctx context.Context, req Request) Result {
 	return r.finish(ctx, req, holder, res)
 }
 
-// finish ends the reply: Stop noted, claims given back, the window told.
+// finish ends the reply: Stop noted, claims given back, the window told. A
+// reply that reached its step limit pauses instead, keeping its claims.
 func (r *Replier) finish(ctx context.Context, req Request, holder string, res Result) Result {
 	if ctx.Err() != nil {
 		// The library does not report a Stop: the reply's context says it.
 		res.Done.Stopped = true
 		res.Done.Failed, res.Done.Code = "", ""
 	}
-	if r.Claims != nil {
+	res.Done.Paused = res.Done.StepLimit && !res.Done.Stopped && res.Done.Failed == ""
+	if r.Claims != nil && !res.Done.Paused {
 		res.Done.Released = r.Claims.ReleaseHolder(holder)
 	}
 	done := res.Done

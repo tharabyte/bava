@@ -47,6 +47,12 @@ export interface Done {
     "stepLimit": boolean;
 
     /**
+     * Paused: the reply reached its step limit and waits for Continue,
+     * keeping the pages it holds until it ends.
+     */
+    "paused"?: boolean;
+
+    /**
      * Failed says why the reply could not be had; empty when it was.
      */
     "failed"?: string;

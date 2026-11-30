@@ -22,6 +22,16 @@
     { "do": "measure", "target": "Smoke/First page.md", "name": "walk-note" },
     { "do": "menu", "target": "view.ai" },
     { "do": "wait", "target": "[data-agent-pane] [data-tool='read_page'][data-state='done']" },
-    { "do": "shot", "name": "agent view" }
+    { "do": "shot", "name": "agent view" },
+    { "do": "agent", "target": "create_folder", "name": "{\"name\":\"Archive\"}", "text": "Made the folder Archive" },
+    { "do": "agent", "target": "move", "name": "{\"path\":\"First page.md\",\"folder\":\"Archive\"}", "text": "Moved First page.md to Archive/First page.md" },
+    { "do": "wait", "target": "[data-path='Archive']" },
+    { "do": "gone", "target": "[data-path='First page.md']" },
+    { "do": "file", "target": "Smoke/Archive/First page.md", "text": "walk-note" },
+    { "do": "click", "target": "[data-path='Archive']" },
+    { "do": "menu", "target": "edit.undo" },
+    { "do": "wait", "target": "[data-path='First page.md']" },
+    { "do": "file", "target": "Smoke/First page.md", "text": "walk-note" },
+    { "do": "shot", "name": "agent organised" }
   ]
 }

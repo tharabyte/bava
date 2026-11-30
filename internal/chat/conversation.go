@@ -77,6 +77,8 @@ func (c *Conversation) Send(ctx context.Context, out Outgoing, set Settings) (Re
 		}
 	}
 
+	// A new message ends a reply paused at its step limit.
+	c.EndPaused()
 	user := Record{Kind: KindUser, At: c.now(), Text: out.Text, Page: out.Page, Attach: out.Attach}
 	if err := c.Store.Append(c.Space, c.ID, user); err != nil {
 		return Result{}, err
@@ -135,6 +137,7 @@ func (c *Conversation) Retry(ctx context.Context, set Settings, parts []provider
 	if last < 0 {
 		return Result{}, errors.New("nothing was asked in this chat yet")
 	}
+	c.EndPaused()
 	r := c.replier()
 	message := provider.Message{Role: provider.RoleUser, Content: append([]provider.Part{{Type: provider.PartText, Text: userText(recs[last])}}, parts...)}
 	res := r.Reply(ctx, Request{
@@ -142,4 +145,48 @@ func (c *Conversation) Retry(ctx context.Context, set Settings, parts []provider
 		History: historyBefore(recs, last), Message: message, Extra: set.Extra,
 	})
 	return res, c.keepReply(res)
+}
+
+// Continue carries on a reply paused at its step limit for as many steps
+// again, from the conversation as it stands: no new message is sent.
+func (c *Conversation) Continue(ctx context.Context, set Settings) (Result, error) {
+	recs, err := c.Store.Read(c.Space, c.ID)
+	if err != nil {
+		return Result{}, err
+	}
+	if !lastPaused(recs) {
+		return Result{}, ErrNotPaused
+	}
+	res := c.replier().Reply(ctx, Request{
+		Chat: c.ID, Address: set.Address, Model: set.Model, Online: set.Online, Service: set.Service, Key: set.Key, Editing: set.Editing, System: set.System,
+		History: History(recs), Extra: set.Extra,
+	})
+	return res, c.keepReply(res)
+}
+
+// EndPaused gives back the pages a reply paused at its step limit still
+// holds; it answers them.
+func (c *Conversation) EndPaused() []string {
+	if c.Replier == nil || c.Replier.Claims == nil {
+		return nil
+	}
+	return c.Replier.Claims.ReleaseHolder("chat:" + c.ID)
+}
+
+// ErrNotPaused: Continue on a chat whose last reply did not stop at its
+// step limit.
+var ErrNotPaused = errors.New("there is no reply waiting to continue in this chat")
+
+// lastPaused says whether the chat's last reply stopped at its step limit
+// and waits, with nothing asked after it.
+func lastPaused(recs []Record) bool {
+	for i := len(recs) - 1; i >= 0; i-- {
+		switch recs[i].Kind {
+		case KindReply:
+			return recs[i].Done != nil && recs[i].Done.Paused
+		case KindUser:
+			return false
+		}
+	}
+	return false
 }

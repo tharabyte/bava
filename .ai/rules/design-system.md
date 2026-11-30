@@ -102,6 +102,7 @@ NumberInput (in `NumberField`), Toast, ToggleGroup. Build when a screen needs.
 | `ChatMessage` | A chat message: yours with its chips, or a reply drawn from Markdown (lives in `ai/`) |
 | `ChatNote` | A quiet line between rules: stopped, step limit, summarised, picture left out (lives in `ai/`) |
 | `ChatError` | A reply that could not be had, with Retry (lives in `ai/`) |
+| `ChatContinue` | Continue under "Stopped at 20 steps", with what waiting means (lives in `ai/`) |
 | `ChatList` | The Space's chats by today, this week, older (lives in `ai/`) |
 | `ClaimBar` | Across a page the AI holds: says so, Stop (lives in `ai/`) |
 | `AISection` | Settings ▸ AI: editing, your own agent with address, code, port (lives in `settings/`) |

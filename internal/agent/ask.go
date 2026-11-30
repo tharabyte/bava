@@ -16,6 +16,11 @@ const AskEvent = "agent:ask"
 // AskTimeout is how long the page has to answer.
 const AskTimeout = 10 * time.Second
 
+// OrganiseTimeout is how long the page has to rename, move or trash: its
+// link repair reads and writes every page that links to what moved, after
+// any rename or move already under way.
+const OrganiseTimeout = 2 * time.Minute
+
 var (
 	// ErrNoWindow means no window is open to answer.
 	ErrNoWindow = errors.New("no Bava window is open")
@@ -65,7 +70,7 @@ func (a *Asker) Ask(ctx context.Context, kind string, args any) (json.RawMessage
 	if !a.emit(Ask{ID: id, Kind: kind, Args: args}) {
 		return nil, ErrNoWindow
 	}
-	timer := time.NewTimer(a.timeout)
+	timer := time.NewTimer(a.wait(kind))
 	defer timer.Stop()
 	select {
 	case got := <-reply:
@@ -75,6 +80,14 @@ func (a *Asker) Ask(ctx context.Context, kind string, args any) (json.RawMessage
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
+}
+
+// wait is how long a question of this kind waits for its answer.
+func (a *Asker) wait(kind string) time.Duration {
+	if kind == askOrganise {
+		return max(a.timeout, OrganiseTimeout)
+	}
+	return a.timeout
 }
 
 func (a *Asker) forget(id string) {

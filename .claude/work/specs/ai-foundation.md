@@ -460,6 +460,24 @@ Settled with the owner on 2026-12-01.
     connection), a model the service no longer offers (choose another).
     The key never appears in an error, a log or a chat file.
 
+## Tasks of several steps (14)
+
+Settled with the owner on 2026-12-01.
+
+45. **A long job is a reply that carries on.** There is no separate task
+    mode, as common agent tools work: a reply stops at 20 steps (decision
+    37) with "Stopped at 20 steps" and a Continue button that allows 20
+    more, as often as the user presses it. While it waits, the pages it
+    holds stay held; Stop, or sending another message, ends it and gives
+    them back. The summary comes when the reply ends, covering every step.
+
+46. **⌘Z in the Files tree takes back the AI's renames and moves.** With
+    the Files tree focused, ⌘Z undoes the AI's last rename or move there,
+    links repaired back as they were; again for the one before. The AI's
+    renames and moves are kept for this in memory until Bava quits. The
+    summary lists each one, old name to new. A page created and one moved
+    to Trash stay as decision 26 says.
+
 ## Before Milestone 11
 
 - A trial: canvas text measured in a worker matches the window on macOS,

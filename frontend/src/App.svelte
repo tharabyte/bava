@@ -161,6 +161,8 @@
   import type { Attachment, ChatEvent, ChatRecord } from './ai/chat.svelte';
   import type { ChatInfo } from './ai/chat-list';
   import { createLocalModel, type ModelReport } from './settings/local-model.svelte';
+  import { organise, type Relocated } from './ai/organise';
+  import { createAiMoves } from './files/ai-moves.svelte';
   import { createOnlineModels, type OnlineModel, type Service } from './settings/online-models.svelte';
   import { modelLabel, modelMenu } from './ai/model-list';
   import AISection from './settings/AISection.svelte';
@@ -543,6 +545,8 @@
   function stopClaim(page: string) {
     void AgentService.StopClaim(page);
   }
+  // The AI's renames and moves, for ⌘Z in the Files tree.
+  const aiMoves = createAiMoves();
   // A model on this computer, as AI settings connect it; nothing is called before Connect.
   const localModel = createLocalModel(
     {
@@ -606,6 +610,7 @@
       newId: () => ChatService.New(),
       send: (root, id, draft) => ChatService.Send(root, id, draft),
       retry: (root, id, draft) => ChatService.Retry(root, id, draft),
+      continue: (root, id) => ChatService.Continue(root, id),
       stop: async (id) => void (await ChatService.Stop(id)),
       pick: async (kind) => {
         try {
@@ -637,6 +642,7 @@
     void space.root;
     untrack(() => {
       void chatPane.spaceChanged();
+      aiMoves.clear();
       void space.index(false).then((pages) => (attachablePages = (pages ?? []).map(({ name, path }) => ({ name, path }))));
     });
   });
@@ -1709,19 +1715,40 @@
     if (kind === 'page') await openPath(space.absolute(made.path));
   }
 
-  // One rename or move at a time: each rewrites links from the Space as its
-  // own move left it, before the next begins.
+  // One rename, move or Trash at a time, the user's and the AI's: each
+  // rewrites links from the Space as its own move left it, and the AI's lock
+  // check sees the Space as its move will find it.
   let relocating: Promise<void> = Promise.resolve();
 
-  /** A rename or move in the tree; the open page follows its file. */
-  function relocate(op: { kind: 'rename' | 'move'; path: string; name?: string; folder?: string; index?: number }): Promise<void> {
-    const next = relocating.then(() => relocateNow(op));
+  function queued<T>(work: () => Promise<T>): Promise<T> {
+    const next = relocating.then(work);
     // A failed one never stops those after it.
-    relocating = next.catch(() => {});
+    relocating = next.then(
+      () => {},
+      () => {},
+    );
     return next;
   }
 
-  async function relocateNow(op: { kind: 'rename' | 'move'; path: string; name?: string; folder?: string; index?: number }) {
+  /** A rename or move in the tree; the open page follows its file. */
+  function relocate(op: { kind: 'rename' | 'move'; path: string; name?: string; folder?: string; index?: number }): Promise<Relocated> {
+    return queued(() => relocateNow(op));
+  }
+
+  /** The user's own rename or move: an AI move it touches can no longer be taken back with ⌘Z. */
+  async function userRelocate(op: { kind: 'rename' | 'move'; path: string; name?: string; folder?: string; index?: number }) {
+    aiMoves.userTouched(op.path);
+    const moved = await relocate(op);
+    if (!moved.error) aiMoves.userTouched(moved.path);
+  }
+
+  /** The user's own Trash, in turn with renames and moves. */
+  function userTrash(path: string) {
+    aiMoves.userTouched(path);
+    return queued(() => trashPath(path));
+  }
+
+  async function relocateNow(op: { kind: 'rename' | 'move'; path: string; name?: string; folder?: string; index?: number }): Promise<Relocated> {
     const rel = openRel;
     // Nothing may write to the old path once the file has moved.
     const release = rel && within(rel, op.path) ? await autosave.hold() : () => {};
@@ -1739,10 +1766,11 @@
       });
       if (result.error) {
         notify(result.error);
-        return;
+        return { path: op.path, error: result.error, repaired: 0, unplaced: [] };
       }
-      if (result.path !== op.path) await relinkAfter([{ from: op.path, to: result.path }], rel);
+      const links = result.path !== op.path ? await relinkAfter([{ from: op.path, to: result.path }], rel) : { repaired: 0, unplaced: [] };
       await docPane?.refreshLinks();
+      return { path: result.path, error: '', ...links };
     } finally {
       release();
     }
@@ -1754,22 +1782,25 @@
    * written back only if unchanged since they were read. `open` is the open
    * page's path before the move.
    */
-  async function relinkAfter(moves: Move[], open: string | null) {
+  async function relinkAfter(moves: Move[], open: string | null): Promise<{ repaired: number; unplaced: string[] }> {
     try {
       if (open) docPane?.followMoves(open, moves);
       const pages = await space.index(true);
       if (!pages) {
         notify(t('links.missedSpace'));
-        return;
+        return { repaired: 0, unplaced: [] };
       }
       const { edits, unplaced } = relinkEdits(pages, moves, open);
       const written = edits.length > 0 ? await space.apply({ kind: 'relink', edits }, { refresh: false }) : { missed: [], error: '' };
       const missed = written.error ? edits.map((e) => e.path) : (written.missed ?? []);
-      const message = linksMissedMessage([...new Set([...missed, ...unplaced])]);
+      const notPlaced = [...new Set([...missed, ...unplaced])];
+      const message = linksMissedMessage(notPlaced);
       if (message) notify(message);
+      return { repaired: edits.length - missed.length, unplaced: notPlaced };
     } catch (error) {
       void report(error, 'relink');
       notify(t('links.missedSpace'));
+      return { repaired: 0, unplaced: [] };
     }
   }
 
@@ -1793,10 +1824,10 @@
     }
   }
 
-  async function trashPath(path: string) {
+  async function trashPath(path: string): Promise<string> {
     // The open page, or the folder it is in, goes to the Trash closed.
     if (openRel && within(openRel, path)) {
-      if (!(await fileActions.close())) return;
+      if (!(await fileActions.close())) return t('ai.organise.notClosed');
       loadScene([]);
       space.rememberPage(null);
     }
@@ -1805,6 +1836,7 @@
     else recents.removePrefix(space.absolute(path));
     if (trashOpen) await refreshTrash();
     await docPane?.refreshLinks();
+    return result.error ?? '';
   }
 
   async function duplicatePath(path: string) {
@@ -1869,7 +1901,7 @@
         void revealPath(target ?? '');
         break;
       case 'tree.trash':
-        if (target) void trashPath(target);
+        if (target) void userTrash(target);
         break;
       case 'tree.saveTemplate':
         if (target) void saveAsTemplate(target);
@@ -3250,14 +3282,17 @@
     document: () => void | Promise<void>;
     field: () => void | Promise<void>;
     canvas: () => void | Promise<void>;
+    /** The Files tree: only Undo means something there. */
+    files?: () => void | Promise<void>;
     /** The editor over a code block, which keeps its own history. */
     code?: () => void | Promise<void>;
   }) {
-    const target = editTarget(document.activeElement, { canvasVisible: canvasShown() });
+    // Only Undo means something in the Files tree, and only with an AI move to take back.
+    const target = editTarget(document.activeElement, { canvasVisible: canvasShown(), filesUndo: Boolean(actions.files) && aiMoves.size > 0 });
     if (target === 'none') return;
     // A code block's editor owns its keys; where a command has nothing
     // sensible to do there, it does nothing rather than reaching past it.
-    const action = target === 'code' ? actions.code : actions[target];
+    const action = target === 'code' ? actions.code : target === 'files' ? actions.files : actions[target];
     await action?.();
   }
 
@@ -3466,6 +3501,7 @@
         document: () => docPane?.undo(),
         code: () => codeEditor?.undo(),
         field: fieldCommand('undo'),
+        files: () => void aiMoves.undo(relocate),
         // Not mid-gesture, a line drawn by clicks included.
         canvas: () => {
           if (!pointer.holdsHistory) canvasEdit(canvasCommands.undo)();
@@ -4186,6 +4222,26 @@
         ],
         readClosed: (work) => pageWork.read(work),
         holds: (path) => claims.holds(path),
+        organise: async (args) => {
+          // In turn with every rename, move and Trash, the lock check included.
+          const answer = await queued(() => organise(args, {
+            index: () => space.index(true),
+            relocate: async (op) => {
+              const moved = await relocateNow(op);
+              if (!moved.error) aiMoves.push({ from: op.path, to: moved.path, kind: op.kind });
+              return moved;
+            },
+            trash: (path) => trashPath(path),
+            createFolder: async (folder, name) => {
+              const made = await space.apply({ kind: 'createFolder', folder, name });
+              return { path: made.path, error: made.error ?? '' };
+            },
+          }));
+          const holder = args.holder ?? 'agent';
+          if (holder === 'agent') roundSummary.organised(args, answer);
+          else if (holder === `chat:${chatPane.chat.id}`) chatPane.chat.organised(args, answer);
+          return answer;
+        },
         // Claiming the open page: the user's words saved first, then read-only.
         // The AI's changes: the open page in its editor and scene, then saved;
         // a page not on screen in the worker, its state from before kept.
@@ -4407,14 +4463,14 @@
           if (!filteredTree) void space.toggle(folder);
         }}
         onOpen={(path) => void openPath(space.absolute(path))}
-        onRename={(path, name) => void relocate({ kind: 'rename', path, name })}
+        onRename={(path, name) => void userRelocate({ kind: 'rename', path, name })}
         onCommitNew={(name) => void commitNew(name)}
         onCancelNew={() => space.cancelNew()}
         onMove={(path, folder, index) => {
           // Nothing moves while the tree shows only some pages.
-          if (!filteredTree) void relocate({ kind: 'move', path, folder, index });
+          if (!filteredTree) void userRelocate({ kind: 'move', path, folder, index });
         }}
-        onTrash={(path) => void trashPath(path)}
+        onTrash={(path) => void userTrash(path)}
         onContextMenu={(path, anchor) => (treeMenuAt = { path, anchor })}
       />
       </div>
@@ -4668,7 +4724,7 @@
       }}
       onCounts={(counts) => (docCounts = counts)}
       onDuplicatePage={() => openRel && void duplicatePath(openRel)}
-      onTrashPage={() => openRel && void trashPath(openRel)}
+      onTrashPage={() => openRel && void userTrash(openRel)}
       onExportPage={() => void openPageExport()}
       onSaveTemplate={() => void saveAsTemplate(openRel)}
       isTemplate={editingTemplate !== null}

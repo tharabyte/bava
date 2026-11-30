@@ -71,7 +71,10 @@ only platform that right-aligns text after a tab).
 Undo, Redo, Cut, Copy, Paste, Select All and Delete go to whatever has focus
 (the D2 diagram's editor, a code block, the page, a text field, the
 canvas), and nowhere while a dialog without an editor has focus or the canvas
-is hidden. Editors drop their own bindings for keys the menu owns.
+is hidden. In the Files tree, Undo takes back the AI's last rename or move,
+links repaired back; with none left, and for every other command, the
+command goes where it would without the tree focused. The user's own renames and moves are not on that
+list, and one that touches what the AI moved takes it off. Editors drop their own bindings for keys the menu owns.
 
 ## Bound by native roles
 

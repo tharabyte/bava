@@ -64,6 +64,53 @@ describe('a chat in the pane', () => {
     expect(chat.items.at(-1)).toMatchObject({ kind: 'note', note: 'pictureLeftOut', args: ['whiteboard.png', 'qwen3:8b'] });
   });
 
+  it('the step limit offers Continue; the summary waits for the reply\u2019s end', () => {
+    const chat = createChat();
+    chat.start('c1');
+    chat.sent({ text: 'Tidy', attach: [] });
+    chat.changed('Notes.md', { applied: ['b1'], refused: [] });
+    chat.event(ev({ kind: 'done', done: { sent: 5, received: 1, prompt: 5, stopped: false, stepLimit: true, paused: true } }));
+    expect(chat.paused).toBe(true);
+    expect(chat.items.at(-1)).toMatchObject({ kind: 'continue' });
+    expect(chat.items.some((i) => i.kind === 'summary' || i.kind === 'tokens')).toBe(false);
+    chat.continuing();
+    expect(chat.paused).toBe(false);
+    expect(chat.answering).toBe(true);
+    expect(chat.items.some((i) => i.kind === 'continue')).toBe(false);
+    chat.event(ev({ kind: 'done', done: { sent: 3, received: 2, prompt: 3, stopped: false, stepLimit: false, released: ['Notes.md'] } }));
+    expect(chat.items.some((i) => i.kind === 'summary')).toBe(true);
+    expect(chat.items.at(-1)).toMatchObject({ kind: 'tokens', sent: 8, received: 3 });
+  });
+
+  it('Stop on a paused reply ends it, with its summary', () => {
+    const chat = createChat();
+    chat.start('c1');
+    chat.sent({ text: 'Tidy', attach: [] });
+    chat.changed('Notes.md', { applied: ['b1'], refused: [] });
+    chat.event(ev({ kind: 'done', done: { sent: 5, received: 1, prompt: 5, stopped: false, stepLimit: true, paused: true } }));
+    chat.event(ev({ kind: 'done', done: { sent: 0, received: 0, prompt: 0, stopped: true, stepLimit: false, released: ['Notes.md'] } }));
+    expect(chat.paused).toBe(false);
+    expect(chat.items.some((i) => i.kind === 'continue')).toBe(false);
+    expect(chat.items.some((i) => i.kind === 'summary')).toBe(true);
+  });
+
+  it('an end nothing was waiting for is not shown', () => {
+    const chat = createChat();
+    chat.start('c1');
+    chat.event(ev({ kind: 'done', done: { sent: 0, received: 0, prompt: 0, stopped: true, stepLimit: false } }));
+    expect(chat.items).toEqual([]);
+  });
+
+  it('a new message ends a paused reply first', () => {
+    const chat = createChat();
+    chat.start('c1');
+    chat.sent({ text: 'Tidy', attach: [] });
+    chat.changed('Notes.md', { applied: ['b1'], refused: [] });
+    chat.event(ev({ kind: 'done', done: { sent: 5, received: 1, prompt: 5, stopped: false, stepLimit: true, paused: true } }));
+    chat.sent({ text: 'Never mind', attach: [] });
+    expect(chat.items.map((i) => i.kind).slice(-3)).toEqual(['summary', 'tokens', 'user']);
+  });
+
   it('an error offers Retry', () => {
     const chat = createChat();
     chat.start('c1');

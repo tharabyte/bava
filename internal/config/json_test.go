@@ -11,8 +11,9 @@ import (
 // holds them: a renamed key would lose the user's preference.
 func TestSettingsKeepTheirJSONKeys(t *testing.T) {
 	testutil.AssertJSONKeys(t, config.Settings{},
-		"agentPort", "allowAIEdits", "allowAgents",
+		"activeModel", "agentPort", "aiConsent", "aiConsentAt", "allowAIEdits", "allowAgents",
 		"arrowBinding", "autosave", "autosaveDelayMs", "debounceMs", "layoutEngine",
 		"localAddress", "localApp", "localModel", "localRoom", "localRoomSet", "localSees",
-		"midpointSnap", "objectSnap", "pageWidth", "verboseLogging")
+		"midpointSnap", "objectSnap", "onlineModels", "pageWidth", "verboseLogging")
+	testutil.AssertJSONKeys(t, config.OnlineModel{}, "address", "id", "model", "name", "room", "roomSet", "service")
 }

@@ -29,6 +29,8 @@
     mode: 'setup' | 'chat' | 'list' | 'agent';
     model: string;
     attachItems: MenuNode[];
+    modelItems?: MenuNode[];
+    onModel?: (id: string) => void;
     agent: Snippet;
     onAttach: (id: string) => void;
     onOpenSettings: () => void;
@@ -36,7 +38,7 @@
     onClose: () => void;
   };
 
-  let { pane, mode, model, attachItems, agent, onAttach, onOpenSettings, onOpenLink, onClose }: Props = $props();
+  let { pane, mode, model, attachItems, modelItems = [], onModel = () => {}, agent, onAttach, onOpenSettings, onOpenLink, onClose }: Props = $props();
 
   let scroller: HTMLElement | undefined = $state();
   let composer: ChatComposer | undefined = $state();
@@ -132,7 +134,11 @@
         {:else if item.kind === 'summary'}
           <SummaryCard summary={item.summary} />
         {:else if item.kind === 'tokens'}
-          <div class="tokens">{t('chat.tokens').replace('{sent}', item.sent.toLocaleString()).replace('{received}', item.received.toLocaleString())}</div>
+          <div class="tokens">
+            {(item.model ? t('chat.tokens.model').replace('{model}', item.model) : t('chat.tokens'))
+              .replace('{sent}', item.sent.toLocaleString())
+              .replace('{received}', item.received.toLocaleString())}
+          </div>
         {/if}
       {/each}
     </div>
@@ -142,6 +148,8 @@
       answering={pane.chat.answering}
       {model}
       {attachItems}
+      {modelItems}
+      {onModel}
       onSend={() => void pane.send()}
       onStop={() => void pane.stop()}
       {onAttach}

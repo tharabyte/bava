@@ -259,3 +259,5 @@ func do(ctx context.Context, client *http.Client, method, u string, body io.Read
 	}
 	return json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(out)
 }
+
+func jsonUnmarshal(raw []byte, out any) error { return json.Unmarshal(raw, out) }

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { THEMES, menu, openApp, openDialog, openPage, openSpace, restPointer, shot, shotDialog, shotPane } from '../helpers';
+import { THEMES, menu, openApp, openDialog, openPage, openSpace, restPointer, savedSettings, shot, shotDialog, shotFloating, shotPane } from '../helpers';
 
 type ChatHarness = {
   __bava: {
@@ -30,6 +30,29 @@ async function connectModel(page: Page, keepOpen = false) {
   await local.locator('[data-local-connect]').click();
   await expect(dialog.locator('[data-local-status]')).toHaveText('Connected · 2 models');
   if (!keepOpen) await page.keyboard.press('Escape');
+}
+
+
+/** AI settings: an online model added, with the consent ticked the first time. */
+async function addOnline(page: Page, keepOpen = false) {
+  await menu(page, 'app.settings');
+  await page.getByRole('tab', { name: 'AI' }).click();
+  const dialog = openDialog(page);
+  await dialog.locator('[data-online-add]').click();
+  const form = dialog.locator('[data-online-form]');
+  await form.locator('.bava-select-trigger').first().click();
+  await page.locator(".bava-select-item[data-value='anthropic']").click();
+  await expect(form.locator('[data-online-address]')).toHaveValue('https://api.anthropic.com');
+  await form.locator('[data-online-key]').fill('sk-ant-test-key');
+  await form.locator('[data-online-check]').click();
+  await expect(form).toContainText('claude-sonnet-4-5');
+  await form.locator('[data-online-name]').fill('Work account');
+  return { dialog, form, finish: async () => {
+    await form.locator('[data-consent-box]').check();
+    await form.locator('[data-online-confirm]').click();
+    await expect(dialog.locator('[data-online-models]')).toContainText('Work account');
+    if (!keepOpen) await page.keyboard.press('Escape');
+  } };
 }
 
 const chatEvent = (page: Page, event: unknown) =>
@@ -90,7 +113,7 @@ for (const theme of THEMES) {
       for (const text of ['### Payment retries\n\n', 'When a payment fails, the Orders API:\n\n', '- waits **one minute**;\n- tries `twice`.\n\n', '```d2\norders -> payments: charge\n```\n']) {
         await chatEvent(page, { chat: id, kind: 'text', text });
       }
-      await chatEvent(page, { chat: id, kind: 'done', done: { sent: 11480, received: 392, prompt: 9000, stopped: false, stepLimit: true } });
+      await chatEvent(page, { chat: id, kind: 'done', done: { sent: 11480, received: 392, prompt: 9000, stopped: false, stepLimit: true, model: 'qwen3:8b' } });
       await expect(pane(page).locator('[data-chat-note="stepLimit"]')).toHaveText('Stopped at 20 steps');
       await expect(pane(page).getByRole('button', { name: 'Read 3 pages' })).toBeVisible();
       await expect(pane(page).locator('[data-chat-reply] h3')).toHaveText('Payment retries');
@@ -154,6 +177,48 @@ for (const theme of THEMES) {
       await pane(page).getByRole('textbox').fill('Turn this whiteboard into the refund flow');
       await restPointer(page);
       await shotPane(pane(page), shot('ai', 'chat', 'chips', theme));
+    });
+
+    test('settings: adding an online model, with the consent statement', async ({ page }) => {
+      await openApp(page, theme);
+      const { dialog, form } = await addOnline(page);
+      await expect(form.locator('[data-consent]')).toBeVisible();
+      await expect(form.locator('[data-online-confirm]')).toBeDisabled();
+      await form.locator('[data-consent]').scrollIntoViewIfNeeded();
+      await restPointer(page);
+      await shotDialog(page, shot('settings', 'ai', 'online-add', theme));
+      expect(await dialog.locator('[data-online-key]').getAttribute('type')).toBe('password');
+    });
+
+    test('settings: online models added', async ({ page }) => {
+      await openApp(page, theme);
+      const { dialog, finish } = await addOnline(page, true);
+      await finish();
+      expect(JSON.stringify(await savedSettings(page))).not.toContain('sk-ant-test-key');
+      await dialog.locator('[data-online-models]').scrollIntoViewIfNeeded();
+      await restPointer(page);
+      await shotDialog(page, shot('settings', 'ai', 'online-list', theme));
+      await dialog.locator('[data-online-withdraw]').click();
+      await page.getByRole('button', { name: 'Withdraw', exact: true }).click();
+      await expect(dialog.locator('[data-online-models]')).toHaveCount(0);
+      expect(await savedSettings(page)).toMatchObject({ onlineModels: [], aiConsent: false, activeModel: 'local' });
+    });
+
+    test('choosing which model answers', async ({ page }) => {
+      await openApp(page, theme);
+      await openSpace(page);
+      await connectModel(page);
+      const { finish } = await addOnline(page);
+      await finish();
+      await menu(page, 'view.ai');
+      await pane(page).locator('[data-model-picker]').click();
+      const list = page.locator('.bava-menu').filter({ visible: true });
+      await expect(list).toContainText('Work account');
+      await restPointer(page);
+      await shotFloating(page, pane(page), list, shot('ai', 'chat', 'models', theme));
+      await page.locator(".bava-menu-item[data-value^='model:']:not([data-value='model:local'])").click();
+      await expect(pane(page).locator('[data-model-picker]')).toContainText('claude-sonnet-4-5 · Work account');
+      expect(await savedSettings(page)).toMatchObject({ activeModel: 'm1' });
     });
 
     test('the chat list, and an old chat’s folder to pick again', async ({ page }) => {

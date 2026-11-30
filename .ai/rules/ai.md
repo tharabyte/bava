@@ -78,6 +78,15 @@ else 4,096, the user can change it, and older messages are summarised
 before a chat would pass three quarters of it. One reply runs at most 20
 tool steps.
 
+## Online models with the user's key
+The user picks a service and its usual address is filled in; Bava speaks
+the common format to all but Anthropic, which gets its own
+(`internal/model/online.go`). A key goes to the password safe as
+`online:<id>` and nowhere else: not settings, a log, an error or a chat
+file; every error text passes through `model.Scrub`. A provider is built
+with the environment ignored, so no address or key comes from anywhere but
+AI settings. Nothing online is sent before the user ticks the consent box.
+
 ## Claims have holders
 The user's agent holds its claims as `agent`, a chat's reply as
 `chat:<id>`. The other may not claim or change a held page; a reply's end

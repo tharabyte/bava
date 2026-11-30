@@ -155,8 +155,14 @@ export function createFakes(first: FakeSpace = seedSpace()) {
     localRoom: 4096,
     localRoomSet: false,
     localSees: 'unknown',
+    onlineModels: [] as unknown[],
+    aiConsent: false,
+    aiConsentAt: '',
+    activeModel: 'local',
   };
   let settingsRead = false;
+  /** Online models' keys, as Go's password safe keeps them. */
+  const keys = new Map<string, string>();
   /** Chats as Go's ChatService keeps them, by Space then id. */
   const chats = new Map<string, { id: string; name: string; page: string; at: string; records: unknown[]; needsPicking: string[] }>();
   let chatIds = 0;
@@ -1017,6 +1023,33 @@ export function createFakes(first: FakeSpace = seedSpace()) {
       async Read(_kind: string, _address: string, _name: string) {
         const app = harness.modelApp;
         return { room: app.roomTold ? app.room : 4096, roomTold: app.roomTold, sees: app.sees };
+      },
+      async Services() {
+        return [
+          { id: 'openai', name: 'OpenAI', address: 'https://api.openai.com/v1', format: 'common' },
+          { id: 'anthropic', name: 'Anthropic', address: 'https://api.anthropic.com', format: 'anthropic' },
+          { id: 'google', name: 'Google', address: 'https://generativelanguage.googleapis.com/v1beta/openai', format: 'common' },
+          { id: 'openrouter', name: 'OpenRouter', address: 'https://openrouter.ai/api/v1', format: 'common' },
+          { id: 'mistral', name: 'Mistral', address: 'https://api.mistral.ai/v1', format: 'common' },
+          { id: 'xai', name: 'xAI', address: 'https://api.x.ai/v1', format: 'common' },
+          { id: 'deepseek', name: 'DeepSeek', address: 'https://api.deepseek.com/v1', format: 'common' },
+          { id: 'other', name: 'Other', address: '', format: 'common' },
+        ];
+      },
+      async CheckKey(_service: string, _address: string, key: string) {
+        return key === 'bad' ? { models: [], rooms: {}, problem: 'badKey', cause: 'the service answered 401' } : { models: ['claude-sonnet-4-5', 'claude-haiku-4-5'], rooms: {}, problem: '', cause: '' };
+      },
+      async AddOnline(_model: unknown, key: string) {
+        if (!settings.aiConsent) return { id: '', kept: false, problem: 'noConsent' };
+        const id = `m${keys.size + 1}`;
+        keys.set(id, key);
+        return { id, kept: true, problem: '' };
+      },
+      async RemoveOnline(id: string) {
+        keys.delete(id);
+      },
+      async Withdraw() {
+        keys.clear();
       },
       async UsualAddress(kind: string) {
         return kind === 'ollama' ? 'http://localhost:11434' : kind === 'lmstudio' ? 'http://localhost:1234' : '';

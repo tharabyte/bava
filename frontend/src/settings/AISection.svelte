@@ -15,6 +15,8 @@
   import type { AgentStatus } from '../ai/agent-status.svelte';
   import Select from '../components/Select.svelte';
   import { LOCAL_APPS, type LocalApp, type LocalSettings, type LocalState, type RoomFrom } from './local-model.svelte';
+  import type { OnlineModel, OnlineModels } from './online-models.svelte';
+  import { messages, type MessageKey } from '../i18n/messages';
 
   type Props = {
     allowEdits: boolean;
@@ -36,6 +38,10 @@
     onConnect: () => void;
     onChooseModel: (model: string) => void;
     onRoom: (room: number) => void;
+    /** Online models: those added (no keys), and the add form's state. */
+    onlineModels: OnlineModel[];
+    online: OnlineModels;
+    onWithdraw: () => void;
   };
 
   let {
@@ -58,7 +64,16 @@
     onConnect,
     onChooseModel,
     onRoom,
+    onlineModels,
+    online,
+    onWithdraw,
   }: Props = $props();
+
+  const serviceName = (id: string) => online.services.find((s) => s.id === id)?.name ?? id;
+  const problemText = (code: string) => {
+    const key = `ai.error.${code}`;
+    return Object.hasOwn(messages, key) ? t(key as MessageKey) : code;
+  };
 
   const appName = (app: string) => (app === 'ollama' || app === 'lmstudio' || app === 'other' ? t(`settings.ai.local.app.${app}`) : '');
   const apps = LOCAL_APPS.map((app) => ({ value: app as string, label: appName(app) }));
@@ -204,6 +219,93 @@
   {#if localState === 'connected' && models.length === 0}<p class="hint">{t('settings.ai.local.noModels')}</p>{/if}
   {#if roomLine && modelOptions.length > 0}<p class="hint" data-room-from={roomFrom}>{roomLine}</p>{/if}
   {#if localProblem}<p class="hint problem" role="alert">{localProblem}</p>{/if}
+
+  <h3 class="heading spaced"><span>{t('settings.ai.online')}</span></h3>
+  {#if onlineModels.length === 0 && !online.adding}
+    <p class="hint">{t('settings.ai.online.none')}</p>
+  {/if}
+  {#if onlineModels.length > 0}
+    <ul class="online" data-online-models>
+      {#each onlineModels as m (m.id)}
+        <li class="online-row">
+          <span class="name">{m.name}</span>
+          <span class="what">{serviceName(m.service)} · {m.model}</span>
+          <button type="button" class="bava-button ghost" aria-label={t('settings.ai.online.remove.label').replace('{name}', m.name)} onclick={() => void online.remove(m.id)}>{t('settings.ai.online.remove')}</button>
+        </li>
+      {/each}
+    </ul>
+  {/if}
+  {#if !online.adding}
+    <div class="row">
+      <button type="button" class="bava-button" data-online-add onclick={() => void online.startAdding()}><ToolIcon id="insert" size="sm" />{t('settings.ai.online.add')}</button>
+      <span class="grow"></span>
+      {#if onlineModels.length > 0}
+        <button type="button" class="bava-button ghost" data-online-withdraw onclick={onWithdraw}>{t('settings.ai.online.withdraw')}</button>
+      {/if}
+    </div>
+    {#if onlineModels.length > 0}<p class="hint">{t('settings.ai.online.agreed')}</p>{/if}
+    {#if !online.kept}<p class="hint">{t('settings.ai.online.notKept')}</p>{/if}
+    {#if online.problem}<p class="hint problem" role="alert" data-online-problem={online.problem}>{problemText(online.problem)}</p>{/if}
+  {:else}
+    {@const form = online.form}
+    <div class="form" data-online-form>
+      <div class="form-title">{t('settings.ai.online.form')}</div>
+      <div class="grid">
+        <div class="ofield">
+          <span>{t('settings.ai.online.service')}</span>
+          <Select
+            label={t('settings.ai.online.service')}
+            value={form.service}
+            options={form.service ? online.services.map((s) => ({ value: s.id, label: s.name })) : [{ value: '', label: t('settings.ai.online.service.choose') }, ...online.services.map((s) => ({ value: s.id, label: s.name }))]}
+            onValueChange={(id) => id && form.pickService(id)}
+          />
+        </div>
+        <div class="ofield">
+          <span>{t('settings.ai.online.name')}</span>
+          <input class="oinput" type="text" data-online-name aria-label={t('settings.ai.online.name')} value={form.name} oninput={(e) => (form.name = (e.currentTarget as HTMLInputElement).value)} />
+        </div>
+        {#if form.service}
+          <div class="ofield wide">
+            <span>{t('settings.ai.online.address')}</span>
+            <input class="oinput mono" type="text" spellcheck="false" data-online-address aria-label={t('settings.ai.online.address')} value={form.address} onchange={(e) => (form.address = (e.currentTarget as HTMLInputElement).value)} />
+          </div>
+          <div class="ofield wide">
+            <span>{t('settings.ai.online.key')}</span>
+            <span class="with">
+              <input class="oinput mono" type="password" autocomplete="off" spellcheck="false" data-online-key aria-label={t('settings.ai.online.key')} value={form.key} oninput={(e) => (form.key = (e.currentTarget as HTMLInputElement).value)} />
+              <button type="button" class="bava-button" data-online-check disabled={!form.key || !form.address || form.checking} onclick={() => void form.check()}>{form.checking ? t('settings.ai.online.checking') : t('settings.ai.online.check')}</button>
+            </span>
+          </div>
+          <div class="ofield wide">
+            <span>{t('settings.ai.online.model')}</span>
+            {#if form.models.length > 0}
+              <Select label={t('settings.ai.online.model')} value={form.model} options={form.models.map((m) => ({ value: m, label: m }))} onValueChange={(m) => (form.model = m)} />
+            {:else}
+              <span class="oinput placeholder">{t('settings.ai.online.model.after')}</span>
+            {/if}
+          </div>
+        {/if}
+      </div>
+      {#if form.service}
+        <p class="hint">{form.service === 'other' ? t('settings.ai.online.hint.other') : t('settings.ai.online.hint').replace('{service}', serviceName(form.service))}</p>
+      {/if}
+      {#if form.problem}<p class="hint problem" role="alert" data-online-problem={form.problem}>{problemText(form.problem)}</p>{/if}
+      {#if online.problem}<p class="hint problem" role="alert">{problemText(online.problem)}</p>{/if}
+      {#if form.needsConsent}
+        <div class="consent" data-consent>
+          <strong>{t('settings.ai.consent.title')}</strong>
+          <p>{t('settings.ai.consent.p1')}</p>
+          <p>{t('settings.ai.consent.p2')}</p>
+          <p>{t('settings.ai.consent.p3')}</p>
+          <label class="agree"><input type="checkbox" data-consent-box checked={form.agreed} onchange={(e) => (form.agreed = (e.currentTarget as HTMLInputElement).checked)} />{t('settings.ai.consent.box')}</label>
+        </div>
+      {/if}
+      <div class="row end">
+        <button type="button" class="bava-button ghost" onclick={() => online.cancel()}>{t('settings.ai.online.cancel')}</button>
+        <button type="button" class="bava-button primary" data-online-confirm disabled={!form.canAdd} onclick={() => void online.add()}>{t('settings.ai.online.confirm')}</button>
+      </div>
+    </div>
+  {/if}
 </section>
 
 <style>
@@ -330,5 +432,167 @@
 
   .unit {
     color: var(--color-text-muted);
+  }
+
+  .online {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border: var(--border-width) solid var(--color-border-subtle);
+    border-radius: var(--radius-md);
+    list-style: none;
+  }
+
+  .online-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: var(--space-9);
+    padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+    border-bottom: var(--border-width) solid var(--color-border-hairline);
+    font-size: var(--text-meta);
+  }
+
+  .online-row:last-child {
+    border-bottom: 0;
+  }
+
+  .online-row .name {
+    color: var(--color-text-primary);
+    white-space: nowrap;
+  }
+
+  .online-row .what {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    font-family: var(--font-data);
+    font-size: var(--text-mono-status);
+    color: var(--color-text-muted);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .row.end {
+    justify-content: flex-end;
+  }
+
+  .grow {
+    flex: 1;
+  }
+
+  .form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    border: var(--border-width) solid var(--color-border-subtle);
+    border-radius: var(--radius-lg);
+  }
+
+  .form-title {
+    font-weight: var(--weight-semibold);
+    color: var(--color-text-primary);
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+
+  .ofield {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+    font-size: var(--text-meta);
+    color: var(--color-text-muted);
+  }
+
+  .ofield.wide {
+    grid-column: 1 / -1;
+  }
+
+  .with {
+    display: flex;
+    gap: var(--space-2);
+  }
+
+  .with .oinput {
+    flex: 1;
+  }
+
+  .oinput {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    height: var(--size-field);
+    padding: 0 var(--space-2);
+    box-sizing: border-box;
+    border: var(--border-width) solid var(--color-border-strong);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    font: inherit;
+    font-size: var(--text-control);
+    color: var(--color-text-primary);
+  }
+
+  .oinput.mono {
+    font-family: var(--font-data);
+    font-size: var(--text-mono-status);
+  }
+
+  .oinput.placeholder {
+    font-family: var(--font-data);
+    font-size: var(--text-mono-status);
+    color: var(--color-placeholder);
+  }
+
+  .consent {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border: var(--border-width) solid var(--color-border-strong);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface-sunken);
+    font-size: var(--text-meta);
+    line-height: var(--leading-normal);
+    color: var(--color-text-secondary);
+  }
+
+  .consent strong {
+    font-size: var(--text-body);
+    color: var(--color-text-primary);
+  }
+
+  .consent p {
+    margin: 0;
+  }
+
+  .agree input {
+    accent-color: var(--color-accent);
+  }
+
+  .agree input:focus-visible,
+  .oinput:focus-visible {
+    outline: var(--focus-ring-width) solid var(--color-focus-ring);
+    outline-offset: var(--focus-halo-width);
+  }
+
+  .agree {
+    display: flex;
+    gap: var(--space-2);
+    align-items: flex-start;
+    color: var(--color-text-primary);
   }
 </style>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createChat, type ChatEvent, type ChatRecord } from './chat.svelte';
+import { createChat, failureText, type ChatEvent, type ChatRecord } from './chat.svelte';
 
 const ev = (e: Partial<ChatEvent> & { kind: ChatEvent['kind'] }): ChatEvent => ({ chat: 'c1', ...e });
 
@@ -115,5 +115,23 @@ describe('a chat in the pane', () => {
     const chat = createChat();
     chat.load('c1', records, []);
     expect(chat.items.map((i) => i.kind)).toEqual(['user', 'reply', 'note', 'user']);
+  });
+
+  it('the tokens line names the model', () => {
+    const chat = createChat();
+    chat.start('c1');
+    chat.sent({ text: 'Hi', attach: [] });
+    chat.event(ev({ kind: 'done', done: { sent: 10, received: 2, prompt: 10, stopped: false, stepLimit: false, model: 'claude-x' } }));
+    expect(chat.items.at(-1)).toMatchObject({ kind: 'tokens', model: 'claude-x' });
+  });
+
+  it('each error code has words', () => {
+    for (const code of ['badKey', 'quota', 'rateLimit', 'unreachable', 'modelGone', 'refusedPicture']) {
+      const text = failureText(code, 'the service answered 401');
+      // Each code has words of its own, not the general fallback.
+      expect(text).not.toMatch(/^The model app did not answer/);
+      expect(text).toContain('the service answered 401');
+    }
+    expect(failureText('', 'dial tcp: refused')).toBe('The model app did not answer: dial tcp: refused');
   });
 });

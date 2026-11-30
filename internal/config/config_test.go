@@ -3,6 +3,7 @@ package config_test
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"github.com/tharabyte/bava/internal/config"
@@ -24,7 +25,7 @@ func TestDefaultsWhenTheFileIsAbsent(t *testing.T) {
 func TestSettingsRoundTripThroughDisk(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
 	want := config.Settings{DebounceMS: 400, LayoutEngine: "dagre", Autosave: config.AutosaveAfterDelay, AutosaveDelayMS: 2500, PageWidth: "narrow",
-		AllowAgents: true, AgentPort: 7400, AllowAIEdits: true, LocalRoom: config.DefaultLocalRoom, LocalSees: "unknown"}
+		AllowAgents: true, AgentPort: 7400, AllowAIEdits: true, LocalRoom: config.DefaultLocalRoom, LocalSees: "unknown", ActiveModel: config.LocalModelID}
 
 	if err := config.SaveTo(path, want); err != nil {
 		t.Fatalf("SaveTo: %v", err)
@@ -33,7 +34,7 @@ func TestSettingsRoundTripThroughDisk(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadFrom: %v", err)
 	}
-	if got != want {
+	if !reflect.DeepEqual(got, want) {
 		t.Errorf("round trip: got %+v, want %+v", got, want)
 	}
 }
@@ -50,7 +51,7 @@ func TestMalformedFileFallsBackToDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadFrom returned an error rather than falling back: %v", err)
 	}
-	if settings != config.Defaults() {
+	if !reflect.DeepEqual(settings, config.Defaults()) {
 		t.Errorf("settings = %+v, want defaults", settings)
 	}
 }
@@ -317,7 +318,7 @@ func TestLocalModelStartsUnsetAndRoundTrips(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := config.LoadFrom(path)
-	if err != nil || got != want {
+	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("round trip: %+v, want %+v (%v)", got, want, err)
 	}
 }
@@ -330,5 +331,30 @@ func TestLocalModelNonsenseFallsBack(t *testing.T) {
 	got, _ := config.LoadFrom(path)
 	if got.LocalApp != "" || got.LocalRoom != config.DefaultLocalRoom || got.LocalSees != "unknown" {
 		t.Fatalf("got %+v", got)
+	}
+}
+
+func TestOnlineModelsRoundTripWithoutKeys(t *testing.T) {
+	d := config.Defaults()
+	if len(d.OnlineModels) != 0 || d.AIConsent || d.ActiveModel != config.LocalModelID {
+		t.Fatalf("defaults %+v", d)
+	}
+	path := filepath.Join(t.TempDir(), "settings.json")
+	want := config.Defaults()
+	want.AIConsent, want.AIConsentAt = true, "2026-12-01T10:00:00Z"
+	want.OnlineModels = []config.OnlineModel{{ID: "m1", Name: "Work account", Service: "anthropic", Address: "https://api.anthropic.com", Model: "claude-x", Room: 200000}}
+	want.ActiveModel = "m1"
+	if err := config.SaveTo(path, want); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := config.LoadFrom(path)
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("round trip %+v", got)
+	}
+	// An active model that is no longer there falls back to the local one.
+	_ = os.WriteFile(path, []byte(`{"activeModel":"gone","onlineModels":[{"id":"m1","name":"x","service":"openai","address":"https://api.openai.com/v1","model":"gpt-x","room":-1}]}`), 0o644)
+	got, _ = config.LoadFrom(path)
+	if got.ActiveModel != config.LocalModelID || got.OnlineModels[0].Room != 128000 {
+		t.Fatalf("sanitised %+v", got)
 	}
 }

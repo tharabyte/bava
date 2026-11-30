@@ -427,6 +427,39 @@ Settled with the owner on 2026-11-30.
     second guard. A script, a frame or a picture in a reply shows as text;
     a `javascript:` link stays text.
 
+## Online models with your key (13)
+
+Settled with the owner on 2026-12-01.
+
+41. **The user picks the online service from a list and Bava fills in its
+    usual address**, as for a model app on this computer (decision 34):
+    OpenAI, Anthropic, Google, OpenRouter, Mistral, xAI, DeepSeek, and
+    Other (an address the user types). Bava talks the common format to
+    every one of them except Anthropic, which gets its own format, so
+    Claude's pictures, tools and errors work fully. Two ways of talking to
+    keep up; a new service is one line in the list. Company cloud accounts
+    that sign in otherwise (Azure OpenAI, Amazon Bedrock, Google Vertex)
+    are left out until asked for.
+
+42. **Several models, picked in the message box.** The user may add any
+    number of online models beside the model on this computer. The model's
+    name at the foot of the message box opens a list of them all; the one
+    picked answers from then on, and each reply notes which model wrote
+    it.
+
+43. **An online model's room** is what the service reports for the model
+    where it does (OpenRouter lists it), else 128,000 tokens, which current
+    models from the listed services meet or exceed; the user can change it,
+    as decision 39. A picture goes to an online model unless the service
+    says the model can't see; refused for a picture, the reply's error says
+    so.
+
+44. **Clear errors** name what to do: a key the service refuses (check or
+    replace it in AI settings), a spent quota or a rate limit (wait, or
+    check the account with the service), the service unreachable (check the
+    connection), a model the service no longer offers (choose another).
+    The key never appears in an error, a log or a chat file.
+
 ## Before Milestone 11
 
 - A trial: canvas text measured in a worker matches the window on macOS,

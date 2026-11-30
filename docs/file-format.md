@@ -634,7 +634,8 @@ Every file pages show or link to, one folder per Space.
   as `[{kind, name, path?, text?}]`), `step` (`step`), `note` (`note`,
   `args`), `reply` (`text`, `done`, `messages`: the reply's tool calls and
   answers for the next turn) or `compact` (`text`, the summary of every line
-  before line `upto`). A line cut short by a crash is skipped; a newer
+  before line `upto`). A reply's `done` names the `model` that wrote it
+  and, when it failed, the `code` of the failure. A line cut short by a crash is skipped; a newer
   Bava's keys stay because no line is written twice. A Space moved outside
   Bava leaves its chats where they are.
 - Credentials: the OS secret store, under the service `com.tharabyte.bava`:
@@ -648,6 +649,10 @@ Every file pages show or link to, one folder per Space.
 - Folders and files the user allowed Bava to reach, inside a store's
   sandbox: `access.json` beside the settings, each a path and, on macOS, a
   security-scoped bookmark. Deleting it only means choosing them again.
+- Online models in settings: `onlineModels` as `[{id, name, service,
+  address, model, room, roomSet}]`, never a key; `aiConsent` and
+  `aiConsentAt`; `activeModel`, `local` or an online model's id. Each key is
+  in the password safe as `online:<id>`.
 - Settings: `settings.json` in Bava's config folder, `bava/` in the
   platform config directory (inside the sandbox's own home in a store build).
 - The custom icon library: `icons/` in the same folder, every Space's.

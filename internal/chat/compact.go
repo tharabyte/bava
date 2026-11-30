@@ -9,8 +9,6 @@ import (
 
 	"github.com/zendev-sh/goai"
 	"github.com/zendev-sh/goai/provider"
-
-	"github.com/tharabyte/bava/internal/model"
 )
 
 // charsPerToken is the cautious estimate of a token's length in text,
@@ -144,9 +142,9 @@ func userText(r Record) string {
 }
 
 // summarise asks the model for a short account of msgs.
-func summarise(ctx context.Context, client *http.Client, address, name string, msgs []provider.Message) (string, error) {
+func summarise(ctx context.Context, client *http.Client, set Settings, msgs []provider.Message) (string, error) {
 	ask := text(provider.RoleUser, "Summarise the conversation above for yourself, to carry on from it: what was asked, what was found, what was changed on which pages, and what is still open. Plain text, at most 300 words.")
-	res, err := goai.GenerateText(ctx, model.Chat(client, address, name),
+	res, err := goai.GenerateText(ctx, languageModel(client, set.Online, set.Service, set.Address, set.Model, set.Key),
 		goai.WithMessages(append(append([]provider.Message(nil), msgs...), ask)...),
 		goai.WithMaxRetries(0))
 	if err != nil {

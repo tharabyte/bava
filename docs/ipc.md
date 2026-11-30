@@ -327,12 +327,17 @@ The connection code is a credential: it crosses this binding only to be shown an
 
 ## ModelService
 
-A model app on this computer, as AI settings connect it. It calls the address the user left in AI settings, and only when asked: on Connect and on choosing a model. It never looks for an app by itself and never calls another address. With the chat, this is the third place Bava touches the network, on an address the user chose.
+The models AI settings set up: a model app on this computer, and online services with the user's keys. It calls an address the user left in AI settings, and only when asked: on Connect, on choosing a model, and on Check key. It never looks for an app by itself and never calls another address. With the chat, this is the third place Bava touches the network, on an address the user chose. An online model's key goes only to its own address, never follows a redirect, and is never read from the environment.
 
 | Method | Returns |
 |---|---|
 | `UsualAddress(kind)` | where an app of that kind usually listens: `ollama` `http://localhost:11434`, `lmstudio` `http://localhost:1234`, `other` empty |
 | `Connect(kind, address)` | `{models, problem}`: the models the app offers (`GET <address>/v1/models`), or why nothing answered |
+| `Services()` | the online services AI settings offer, `[{id, name, address, format}]`: OpenAI, Anthropic, Google, OpenRouter, Mistral, xAI, DeepSeek, Other; `format` is `common` or `anthropic` |
+| `CheckKey(service, address, key)` | `{models, rooms, problem, cause}`: the models the key can use and each room where the service says, or a code (`badKey`, `quota`, `rateLimit`, `unreachable`, `modelGone`) and the cause with the key taken out. Sends the key and nothing else, to that address only |
+| `AddOnline(model, key)` | `{id, kept, problem}`: the key kept in the password safe as `online:<id>` (`kept` false where there is none: it lasts until Bava quits); `noConsent` before the user agreed. The window then saves the model, without its key |
+| `RemoveOnline(id)` | why the password safe kept the model's key, or empty once it is deleted |
+| `Withdraw()` | why the password safe kept a key, or empty once every online model's key is deleted; only then does the window clear the models and the consent |
 | `Read(kind, address, model)` | `{room, roomTold, sees}`: the room the app runs the model with and whether it sees pictures (`yes`, `no`, `unknown`), where the app says (Ollama `/api/ps` and `/api/show`, LM Studio `/api/v0/models`, llama.cpp `/props`); else 4,096 and `unknown` |
 
 ## ChatService
@@ -344,12 +349,12 @@ A chat with that model (`internal/chat`). The model gets the agent's menu, run a
 | `Chats(space)` | `[{id, name, page, at}]`, the most recently used first |
 | `New()` | a fresh chat id; nothing is written until its first message |
 | `Open(space, id)` | `{records, needsPicking}`: the chat's lines, and the folders and files it attached that must be picked again before they can be read |
-| `Send(space, id, draft)` | why it could not start, or empty; the reply then arrives as `chat:event`. `draft` is `{text, open, attach}`: the words, the page on screen, and `[{kind, name, path?}]` (`page`, `selection`, `folder`, `file`, `picture`) |
+| `Send(space, id, draft)` | why it could not start (`notSetUp`, `noSpace`, `noChatsFolder`, `busy`, `noConsent`, `noKey`, `pickAgain:<name>`), or empty; the reply then arrives as `chat:event`. `draft` is `{text, open, attach}`: the words, the page on screen, and `[{kind, name, path?}]` (`page`, `selection`, `folder`, `file`, `picture`) |
 | `Retry(space, id, draft)` | the same, answering the chat's last message again |
 | `Stop(id)` | nothing: the reply ends; what it did stays |
 | `Pick(kind)` | `{kind, name, path}` from the system picker for a `folder`, `file` or `picture`, readable until Bava quits; empty when cancelled |
 
 ### `chat:event` (Go to frontend)
 
-`{chat, kind, …}` as a reply goes: `text` (a piece of the words), `step` (the `agent:step` shape), `note` (`checking`, `diagramBroken`, `summarised`, `pictureLeftOut`, with `args`), `error`, and `done` with `{sent, received, prompt, stopped, stepLimit, failed?, released?}`.
+`{chat, kind, …}` as a reply goes: `text` (a piece of the words), `step` (the `agent:step` shape), `note` (`checking`, `diagramBroken`, `summarised`, `pictureLeftOut`, with `args`), `error`, and `done` with `{sent, received, prompt, stopped, stepLimit, model, failed?, code?, released?}`; `code` is one of `CheckKey`'s or `refusedPicture`, for the window to word, and no key is ever in `failed`.
 

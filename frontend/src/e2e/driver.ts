@@ -14,7 +14,7 @@ import { Call } from '@wailsio/runtime';
 export type Modifier = 'shift' | 'alt' | 'mod';
 
 export type Step = {
-  do: 'click' | 'type' | 'key' | 'menu' | 'wait' | 'gone' | 'shot' | 'drag' | 'pause' | 'paste' | 'file' | 'pdf' | 'zip' | 'pdffile' | 'agent' | 'measure' | 'model';
+  do: 'click' | 'type' | 'key' | 'menu' | 'wait' | 'gone' | 'shot' | 'drag' | 'pause' | 'paste' | 'file' | 'pdf' | 'zip' | 'pdffile' | 'agent' | 'measure' | 'model' | 'nokey';
   /**
    * What a click, wait or drag acts on; for a key, what it is pressed on (else
    * whatever has focus); for a file, its path in the scratch folder.
@@ -43,6 +43,8 @@ export type DriverEnv = {
   agent?(tool: string, args: string, expect: string): Promise<string>;
   /** Starts the host's stand-in model app on this computer, once: its address. */
   model?(): Promise<string>;
+  /** The host searches Bava's settings and chats for a key: '' when none holds it, else which does. */
+  noKey?(key: string): Promise<string>;
   timeoutMs: number;
   /** Whether a found element counts as showing; the page's layout by default. */
   visible?: (el: HTMLElement) => boolean;
@@ -355,10 +357,14 @@ async function step(s: Step, env: DriverEnv): Promise<string> {
       if (!(el instanceof HTMLInputElement)) return 'not a text field';
       el.focus();
       el.select();
-      await type(address);
+      await type(address + (s.text ?? ''));
       el.dispatchEvent(new Event('change', { bubbles: true }));
       return '';
     }
+    // No file Bava writes for itself holds the key.
+    case 'nokey':
+      if (!env.noKey) return 'no way to search for keys';
+      return env.noKey(s.text!);
     case 'pdffile': {
       if (!env.checkPdf) return 'no way to read PDFs';
       const end = Date.now() + timeout;
@@ -423,6 +429,7 @@ export async function start(): Promise<void> {
     checkPdf: async (path, expect) => (await Call.ByName(`${SERVICE}.CheckPDF`, path, expect)) as string,
     agent: async (tool, args, expect) => (await Call.ByName(`${SERVICE}.Agent`, tool, args, expect)) as string,
     model: async () => (await Call.ByName(`${SERVICE}.Model`)) as string,
+    noKey: async (key) => (await Call.ByName(`${SERVICE}.NoKey`, key)) as string,
     timeoutMs: 10_000,
   }).catch((error: unknown) => `the driver failed: ${String(error)}`);
   await Call.ByName(`${SERVICE}.Done`, failure);

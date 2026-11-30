@@ -24,12 +24,26 @@
     answering: boolean;
     model: string;
     attachItems: MenuNode[];
+    /** Which model answers, from the model's name. */
+    modelItems?: MenuNode[];
+    onModel?: (id: string) => void;
     onSend: () => void;
     onStop: () => void;
     onAttach: (id: string) => void;
   };
 
-  let { composer, answering, model, attachItems, onSend, onStop, onAttach }: Props = $props();
+  let { composer, answering, model, attachItems, modelItems = [], onModel = () => {}, onSend, onStop, onAttach }: Props = $props();
+
+  let modelButton: HTMLElement | undefined = $state();
+  let modelsOpen = $state(false);
+  let modelsAt = $state<{ x: number; y: number } | null>(null);
+
+  function openModels() {
+    // From the button's right edge, so the list lines up under the name.
+    const rect = modelButton?.getBoundingClientRect();
+    modelsAt = rect ? { x: rect.right, y: rect.top } : null;
+    modelsOpen = true;
+  }
 
   let box: HTMLTextAreaElement | undefined = $state();
   let chipRow: HTMLElement | undefined = $state();
@@ -143,7 +157,11 @@
         </Tooltip>
       </span>
       <span class="grow"></span>
-      {#if model}<span class="model">{t('chat.composer.model').replace('{model}', model)}</span>{/if}
+      {#if model}
+        <button type="button" class="model" bind:this={modelButton} data-model-picker aria-label={t('chat.models.label')} aria-expanded={modelsOpen} title={model} onclick={openModels}>
+          <span class="label">{model}</span><ToolIcon id="chevronDown" size="sm" />
+        </button>
+      {/if}
       {#if answering}
         <button type="button" class="send" aria-label={t('chat.composer.stop')} title={t('chat.composer.stop')} onclick={onStop}><ToolIcon id="stop" size="sm" /></button>
       {:else}
@@ -162,6 +180,18 @@
     onAttach(id);
   }}
   onOpenChange={(open) => (attachOpen = open)}
+  onClosed={() => box?.focus()}
+/>
+
+<ContextMenu
+  items={modelItems}
+  open={modelsOpen}
+  anchor={modelsAt}
+  onSelect={(id) => {
+    modelsOpen = false;
+    onModel(id);
+  }}
+  onOpenChange={(open) => (modelsOpen = open)}
   onClosed={() => box?.focus()}
 />
 
@@ -308,13 +338,41 @@
   }
 
   .model {
-    padding: 0 var(--space-2);
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-width: 0;
+    height: var(--size-row-sm);
+    padding: 0 var(--space-1) 0 var(--space-2);
+    border: 0;
+    border-radius: var(--radius-md);
+    background: none;
     font-family: var(--font-data);
     font-size: var(--text-mono-status);
     color: var(--color-text-muted);
     white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .model .label {
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  .model:hover,
+  .model[aria-expanded='true'] {
+    background: var(--color-control-hover);
+    color: var(--color-text-primary);
+  }
+
+  .model:active {
+    background: var(--color-control-active);
+  }
+
+  .model:focus-visible {
+    outline: var(--focus-ring-width) solid var(--color-focus-ring);
+    outline-offset: var(--focus-halo-width);
   }
 
   .send {

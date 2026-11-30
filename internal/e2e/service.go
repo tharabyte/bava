@@ -30,6 +30,9 @@ type Options struct {
 	// Agent is where the agent plug listens and its code, both empty while
 	// agents are not allowed: an agent step connects as the user's agent.
 	Agent func() (address, code string)
+	// StateDirs are where Bava keeps its own state (settings, chats), for a
+	// walk to check no key reached them.
+	StateDirs func() []string
 }
 
 // Service is bound to the page in a -tags e2e build: the page's driver asks

@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -13,6 +15,10 @@ const WalkModel = "walk-model"
 
 // WalkAnswer is what the stand-in says once it has listed the pages.
 const WalkAnswer = "The Space holds First page.md."
+
+// WalkKey is the made-up key a walk adds an online model with; the
+// stand-in refuses any other, and asked with none answers as a local app.
+const WalkKey = "walk-key-not-a-real-key-7733"
 
 // Model starts the stand-in model app the walk connects AI settings to,
 // once, and answers its address. Walks never call a real model.
@@ -44,6 +50,11 @@ func (s *Service) StopModel() {
 // standInModel answers the common format: a model list, and chats that run
 // list_pages first and then answer in words, streamed or whole.
 func standInModel(w http.ResponseWriter, r *http.Request) {
+	if auth := r.Header.Get("Authorization"); auth != "" && auth != "Bearer "+WalkKey {
+		w.WriteHeader(http.StatusUnauthorized)
+		fmt.Fprint(w, `{"error":{"message":"invalid key"}}`)
+		return
+	}
 	switch r.URL.Path {
 	case "/v1/models":
 		_ = json.NewEncoder(w).Encode(map[string]any{"object": "list", "data": []any{map[string]any{"id": WalkModel, "object": "model"}}})
@@ -96,4 +107,32 @@ func standInModel(w http.ResponseWriter, r *http.Request) {
 	send(map[string]any{"id": "walk", "object": "chat.completion.chunk", "model": WalkModel, "choices": []any{},
 		"usage": map[string]any{"prompt_tokens": 120, "completion_tokens": 9}})
 	fmt.Fprint(w, "data: [DONE]\n\n")
+}
+
+// NoKey searches Bava's settings and chats for key: "" when no file holds
+// it, else the first that does.
+func (s *Service) NoKey(key string) string {
+	if key == "" {
+		return "no key to look for"
+	}
+	dirs := s.options.StateDirs
+	if dirs == nil {
+		return "no folders to search"
+	}
+	found := ""
+	for _, dir := range dirs() {
+		_ = filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
+			if err != nil || d.IsDir() || found != "" {
+				return nil
+			}
+			if raw, err := os.ReadFile(p); err == nil && strings.Contains(string(raw), key) {
+				found = p
+			}
+			return nil
+		})
+	}
+	if found != "" {
+		return found + " holds the key"
+	}
+	return ""
 }

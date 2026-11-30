@@ -70,7 +70,35 @@ type Settings struct {
 	// LocalSees is whether the app says the model sees pictures: yes, no
 	// or unknown.
 	LocalSees string `json:"localSees"`
+	// OnlineModels are the online models the user added. Their keys are in
+	// the system's password safe, never here.
+	OnlineModels []OnlineModel `json:"onlineModels"`
+	// AIConsent is whether the user agreed to send their work to the online
+	// services they set up, and AIConsentAt when (RFC 3339).
+	AIConsent   bool   `json:"aiConsent"`
+	AIConsentAt string `json:"aiConsentAt"`
+	// ActiveModel is the model that answers: LocalModelID, or an online
+	// model's id.
+	ActiveModel string `json:"activeModel"`
 }
+
+// OnlineModel is an online model the user added: no key.
+type OnlineModel struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Service string `json:"service"`
+	Address string `json:"address"`
+	Model   string `json:"model"`
+	// Room is how many tokens a chat may hold; RoomSet when the user typed it.
+	Room    int  `json:"room"`
+	RoomSet bool `json:"roomSet"`
+}
+
+// LocalModelID names the model on this computer as the active model.
+const LocalModelID = "local"
+
+// DefaultOnlineRoom is an online model's room when the service does not say.
+const DefaultOnlineRoom = 128_000
 
 // DefaultLocalRoom is the room assumed when the app does not say.
 const DefaultLocalRoom = 4096
@@ -118,6 +146,7 @@ func Defaults() Settings {
 		AllowAIEdits: false,
 		LocalRoom:    DefaultLocalRoom,
 		LocalSees:    "unknown",
+		ActiveModel:  LocalModelID,
 	}
 }
 
@@ -228,6 +257,22 @@ func sanitise(settings Settings) Settings {
 	}
 	if settings.LocalRoom <= 0 {
 		settings.LocalRoom = DefaultLocalRoom
+	}
+	var online []OnlineModel
+	active := false
+	for _, m := range settings.OnlineModels {
+		if m.ID == "" {
+			continue
+		}
+		if m.Room <= 0 {
+			m.Room = DefaultOnlineRoom
+		}
+		active = active || m.ID == settings.ActiveModel
+		online = append(online, m)
+	}
+	settings.OnlineModels = online
+	if !active {
+		settings.ActiveModel = LocalModelID
 	}
 	switch settings.LocalSees {
 	case "yes", "no", "unknown":

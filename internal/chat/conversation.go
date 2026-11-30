@@ -36,6 +36,9 @@ type Outgoing struct {
 type Settings struct {
 	Address string
 	Model   string
+	Online  bool
+	Service string
+	Key     string
 	Room    int
 	Editing bool
 	System  string
@@ -63,7 +66,7 @@ func (c *Conversation) Send(ctx context.Context, out Outgoing, set Settings) (Re
 	}
 	if NeedsCompact(recs, set.Room, chars) {
 		if keep := Split(recs, set.Room); Summarisable(recs, keep) {
-			summary, err := summarise(ctx, r.Client, set.Address, set.Model, historyBefore(recs, keep))
+			summary, err := summarise(ctx, r.Client, set, historyBefore(recs, keep))
 			if err == nil && summary != "" {
 				compact := Record{Kind: KindCompact, At: c.now(), Text: summary, Upto: keep}
 				if err := c.Store.Append(c.Space, c.ID, compact); err == nil {
@@ -80,7 +83,7 @@ func (c *Conversation) Send(ctx context.Context, out Outgoing, set Settings) (Re
 	}
 	message := provider.Message{Role: provider.RoleUser, Content: append([]provider.Part{{Type: provider.PartText, Text: userText(user)}}, out.Parts...)}
 	res := r.Reply(ctx, Request{
-		Chat: c.ID, Address: set.Address, Model: set.Model, Editing: set.Editing, System: set.System,
+		Chat: c.ID, Address: set.Address, Model: set.Model, Online: set.Online, Service: set.Service, Key: set.Key, Editing: set.Editing, System: set.System,
 		History: History(recs), Message: message, Extra: set.Extra,
 	})
 	return res, c.keepReply(res)
@@ -135,7 +138,7 @@ func (c *Conversation) Retry(ctx context.Context, set Settings, parts []provider
 	r := c.replier()
 	message := provider.Message{Role: provider.RoleUser, Content: append([]provider.Part{{Type: provider.PartText, Text: userText(recs[last])}}, parts...)}
 	res := r.Reply(ctx, Request{
-		Chat: c.ID, Address: set.Address, Model: set.Model, Editing: set.Editing, System: set.System,
+		Chat: c.ID, Address: set.Address, Model: set.Model, Online: set.Online, Service: set.Service, Key: set.Key, Editing: set.Editing, System: set.System,
 		History: historyBefore(recs, last), Message: message, Extra: set.Extra,
 	})
 	return res, c.keepReply(res)

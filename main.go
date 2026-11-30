@@ -124,7 +124,10 @@ func main() {
 	if err != nil {
 		chatsDir = ""
 	}
+	// Online models' keys: the password safe, never a file.
+	keys := app.NewKeys(secrets.System())
 	chats := app.NewChatService(app.ChatServiceOptions{
+		Keys:   keys,
 		Look:   agent.LookTools(asker),
 		Edit:   agent.EditTools(asker, claims),
 		Claims: claims,
@@ -195,7 +198,7 @@ func main() {
 		application.NewService(menus),
 		application.NewService(logService),
 		application.NewService(app.NewAgentService(app.AgentServiceOptions{Asker: asker, Plug: plug, Claims: claims})),
-		application.NewService(app.NewModelService(nil)),
+		application.NewService(app.NewModelServiceWith(app.ModelServiceOptions{Keys: keys})),
 		application.NewService(chats),
 	}
 	if answers.chooseFolder != nil {

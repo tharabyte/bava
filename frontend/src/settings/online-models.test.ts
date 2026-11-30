@@ -1,0 +1,169 @@
+import { describe, expect, it, vi } from 'vitest';
+import { createOnlineModels, type OnlineIO, type OnlineModel, type OnlineStore } from './online-models.svelte';
+
+const SERVICES = [
+  { id: 'openai', name: 'OpenAI', address: 'https://api.openai.com/v1', format: 'common' },
+  { id: 'anthropic', name: 'Anthropic', address: 'https://api.anthropic.com', format: 'anthropic' },
+  { id: 'other', name: 'Other', address: '', format: 'common' },
+];
+
+function store(start: Partial<{ online: OnlineModel[]; consent: boolean; active: string }> = {}) {
+  let state = { online: [] as OnlineModel[], consent: false, consentAt: '', active: 'local', ...start };
+  const saved: unknown[] = [];
+  const s: OnlineStore & { saved: unknown[] } = {
+    get online() {
+      return state.online;
+    },
+    get consent() {
+      return state.consent;
+    },
+    get active() {
+      return state.active;
+    },
+    save: vi.fn(async (changes) => {
+      saved.push(changes);
+      state = {
+        online: changes.onlineModels ?? state.online,
+        consent: changes.aiConsent ?? state.consent,
+        consentAt: changes.aiConsentAt ?? state.consentAt,
+        active: changes.activeModel ?? state.active,
+      };
+      return '';
+    }),
+    saved,
+  };
+  return s;
+}
+
+function io(over: Partial<OnlineIO> = {}): OnlineIO {
+  return {
+    services: vi.fn(async () => SERVICES),
+    checkKey: vi.fn(async () => ({ models: ['claude-x', 'claude-y'], rooms: {}, problem: '', cause: '' })),
+    add: vi.fn(async () => ({ id: 'm1', kept: true, problem: '' })),
+    remove: vi.fn(async () => ''),
+    withdraw: vi.fn(async () => ''),
+    ...over,
+  };
+}
+
+describe('online models in AI settings', () => {
+  it('picking a service fills its address', async () => {
+    const m = createOnlineModels(io(), store());
+    await m.startAdding();
+    m.form.pickService('anthropic');
+    expect(m.form.address).toBe('https://api.anthropic.com');
+    m.form.pickService('other');
+    expect(m.form.address).toBe('');
+  });
+
+  it('nothing is called before Check key', async () => {
+    const fake = io();
+    const m = createOnlineModels(fake, store());
+    await m.startAdding();
+    m.form.pickService('openai');
+    m.form.key = 'sk-x';
+    expect(fake.checkKey).not.toHaveBeenCalled();
+    await m.form.check();
+    expect(fake.checkKey).toHaveBeenCalledWith('openai', 'https://api.openai.com/v1', 'sk-x');
+    expect(m.form.models).toEqual(['claude-x', 'claude-y']);
+    expect(m.form.model).toBe('claude-x');
+  });
+
+  it('Add needs the box ticked the first time only', async () => {
+    const s = store();
+    const m = createOnlineModels(io(), s);
+    await m.startAdding();
+    m.form.pickService('anthropic');
+    m.form.key = 'sk-x';
+    m.form.name = 'Work account';
+    await m.form.check();
+    expect(m.form.needsConsent).toBe(true);
+    expect(m.form.canAdd).toBe(false);
+    m.form.agreed = true;
+    expect(m.form.canAdd).toBe(true);
+    await m.add();
+    expect(s.consent).toBe(true);
+    await m.startAdding();
+    expect(m.form.needsConsent).toBe(false);
+  });
+
+  it('the key never reaches the settings store', async () => {
+    const s = store({ consent: true });
+    const m = createOnlineModels(io(), s);
+    await m.startAdding();
+    m.form.pickService('anthropic');
+    m.form.key = 'sk-very-secret';
+    m.form.name = 'Work account';
+    await m.form.check();
+    await m.add();
+    expect(JSON.stringify(s.saved)).not.toContain('sk-very-secret');
+    expect(s.online).toEqual([{ id: 'm1', name: 'Work account', service: 'anthropic', address: 'https://api.anthropic.com', model: 'claude-x', room: 128000, roomSet: false }]);
+    expect(m.adding).toBe(false);
+  });
+
+  it('a refused key shows why, and adds nothing', async () => {
+    const m = createOnlineModels(io({ checkKey: vi.fn(async () => ({ models: [], rooms: {}, problem: 'badKey', cause: 'the service answered 401' })) }), store({ consent: true }));
+    await m.startAdding();
+    m.form.pickService('openai');
+    m.form.key = 'wrong';
+    await m.form.check();
+    expect(m.form.problem).toBe('badKey');
+    expect(m.form.canAdd).toBe(false);
+  });
+
+  it('Remove deletes its key and, if it answered, the local model answers', async () => {
+    const fake = io();
+    const s = store({ consent: true, active: 'm1', online: [{ id: 'm1', name: 'A', service: 'openai', address: '', model: 'x', room: 1, roomSet: false }] });
+    const m = createOnlineModels(fake, s);
+    await m.remove('m1');
+    expect(fake.remove).toHaveBeenCalledWith('m1');
+    expect(s.online).toEqual([]);
+    expect(s.active).toBe('local');
+  });
+
+  it('Withdraw clears the models and the consent', async () => {
+    const fake = io();
+    const s = store({ consent: true, active: 'm1', online: [{ id: 'm1', name: 'A', service: 'openai', address: '', model: 'x', room: 1, roomSet: false }] });
+    const m = createOnlineModels(fake, s);
+    await m.withdraw();
+    expect(fake.withdraw).toHaveBeenCalled();
+    expect(s.online).toEqual([]);
+    expect(s.consent).toBe(false);
+    expect(s.active).toBe('local');
+  });
+
+  it('room from the service where it says', async () => {
+    const s = store({ consent: true });
+    const m = createOnlineModels(io({ checkKey: vi.fn(async () => ({ models: ['a/b'], rooms: { 'a/b': 200000 }, problem: '', cause: '' })) }), s);
+    await m.startAdding();
+    m.form.pickService('openai');
+    m.form.key = 'k';
+    m.form.name = 'Router';
+    await m.form.check();
+    await m.add();
+    expect(s.online[0].room).toBe(200000);
+  });
+
+  it('a key the safe kept stops Remove and Withdraw, and says why', async () => {
+    const s = store({ consent: true, online: [{ id: 'm1', name: 'A', service: 'openai', address: '', model: 'x', room: 1, roomSet: false }] });
+    const m = createOnlineModels(io({ remove: vi.fn(async () => 'safe: refused'), withdraw: vi.fn(async () => 'safe: refused') }), s);
+    await m.remove('m1');
+    expect(s.online).toHaveLength(1);
+    expect(m.problem).toBe('safe: refused');
+    await m.withdraw();
+    expect(s.consent).toBe(true);
+  });
+
+  it('a model not added takes back the agreement given for it', async () => {
+    const s = store();
+    const m = createOnlineModels(io({ add: vi.fn(async () => ({ id: '', kept: false, problem: 'safe: locked' })) }), s);
+    await m.startAdding();
+    m.form.pickService('openai');
+    m.form.key = 'k';
+    m.form.name = 'A';
+    await m.form.check();
+    m.form.agreed = true;
+    await m.add();
+    expect(s.consent).toBe(false);
+  });
+});

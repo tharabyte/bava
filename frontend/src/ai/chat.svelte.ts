@@ -5,6 +5,7 @@
  * window applied for it, and shown when the reply ends.
  */
 import { t } from '../i18n/t';
+import { messages, type MessageKey } from '../i18n/messages';
 import { linesOf, type Step, type StepLine } from './agent-status.svelte';
 import type { Report } from './page-edits';
 import { createSummary, type Summary } from './summary.svelte';
@@ -19,6 +20,8 @@ export type Done = {
   stepLimit: boolean;
   failed?: string;
   released?: string[];
+  model?: string;
+  code?: string;
 };
 
 export type ChatEvent = {
@@ -54,8 +57,15 @@ export type ChatItem =
   | { kind: 'steps'; steps: Step[]; lines: StepLine[] }
   | { kind: 'note'; note: string; args: string[] }
   | { kind: 'error'; text: string; retry: boolean }
-  | { kind: 'tokens'; sent: number; received: number }
+  | { kind: 'tokens'; sent: number; received: number; model: string }
   | { kind: 'summary'; summary: Summary };
+
+/** A reply that failed, in the user's words: what to do for a known code, and the cause as the service gave it. */
+export function failureText(code: string, cause: string): string {
+  const key = `ai.error.${code}`;
+  if (code && Object.hasOwn(messages, key)) return `${t(key as MessageKey)} (${cause})`;
+  return t('chat.error.unreachable').replace('{cause}', cause);
+}
 
 const onDisk = (a: Attachment) => a.kind === 'folder' || a.kind === 'file' || a.kind === 'picture';
 
@@ -85,7 +95,7 @@ export function createChat() {
   const ended = (done: Done, live: boolean) => {
     items = items.map((i) => (i.kind === 'reply' && i.streaming ? { ...i, streaming: false } : i));
     if (done.failed) {
-      push({ kind: 'error', text: t('chat.error.unreachable').replace('{cause}', done.failed), retry: true });
+      push({ kind: 'error', text: failureText(done.code ?? '', done.failed), retry: true });
     } else {
       if (done.stopped) push({ kind: 'note', note: 'stopped', args: [] });
       if (done.stepLimit) push({ kind: 'note', note: 'stepLimit', args: [] });
@@ -93,7 +103,7 @@ export function createChat() {
         const record = summary.end();
         if (record) push({ kind: 'summary', summary: record });
       }
-      if (done.sent > 0 || done.received > 0) push({ kind: 'tokens', sent: done.sent, received: done.received });
+      if (done.sent > 0 || done.received > 0) push({ kind: 'tokens', sent: done.sent, received: done.received, model: done.model ?? '' });
     }
   };
 

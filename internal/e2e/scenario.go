@@ -164,6 +164,10 @@ func check(step Step) error {
 		if step.Target == "" || step.Text == "" {
 			return errors.New(`"agent" needs a tool as the target and what its answer must hold`)
 		}
+	case "nokey":
+		if step.Text == "" {
+			return errors.New(`"nokey" needs the key as its text`)
+		}
 	case "model":
 		if step.Target == "" {
 			return errors.New(`"model" needs the address field as the target`)

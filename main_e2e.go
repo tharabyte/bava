@@ -8,10 +8,14 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
+	"github.com/tharabyte/bava/internal/chat"
+	"github.com/tharabyte/bava/internal/config"
 	"github.com/tharabyte/bava/internal/e2e"
+	"github.com/tharabyte/bava/internal/logs"
 )
 
 // The walks and the files they pick, built in for a sandboxed run, which
@@ -94,6 +98,20 @@ func smokeRun(_ func() *application.App, closeSession func(), recentLog func() [
 		RunOnMain: application.InvokeSync,
 		// An "agent" step connects to the plug as the user's agent would.
 		Agent: agentPlug,
+		// A "nokey" step searches Bava's settings and chats for a key.
+		StateDirs: func() []string {
+			var dirs []string
+			if d, err := config.Dir(); err == nil {
+				dirs = append(dirs, d)
+			}
+			if d, err := chat.ChatsDir(); err == nil {
+				dirs = append(dirs, d)
+			}
+			if d, err := logs.Dir(runtime.GOOS, logs.EnvFromOS()); err == nil {
+				dirs = append(dirs, d)
+			}
+			return dirs
+		},
 		// What led up to a failure, for a run that keeps nothing else.
 		RecentLog: recentLog,
 	})

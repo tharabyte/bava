@@ -46,6 +46,10 @@ export const SETTINGS_DEFAULTS: Settings = {
   localRoom: 4096,
   localRoomSet: false,
   localSees: 'unknown',
+  onlineModels: [],
+  aiConsent: false,
+  aiConsentAt: '',
+  activeModel: 'local',
 };
 
 function isMode(value: string): value is AutosaveMode {
@@ -135,6 +139,17 @@ export function createSettings(io: SettingsIO = overIPC) {
       };
     },
     setLocal: (changes: Partial<Pick<Settings, 'localApp' | 'localAddress' | 'localModel' | 'localRoom' | 'localRoomSet' | 'localSees'>>) => update(changes),
+    /** Online models (no keys), the consent and which model answers. */
+    get online() {
+      return (values.onlineModels ?? []) as import('./online-models.svelte').OnlineModel[];
+    },
+    get aiConsent(): boolean {
+      return values.aiConsent === true;
+    },
+    get activeModel(): string {
+      return values.activeModel || 'local';
+    },
+    saveAI: (changes: Partial<Pick<Settings, 'onlineModels' | 'aiConsent' | 'aiConsentAt' | 'activeModel'>>) => update(changes),
     setAllowAgents: (on: boolean) => update({ allowAgents: on }),
     setAgentPort: (port: number) => update({ agentPort: port }),
     setAllowAIEdits: (on: boolean) => update({ allowAIEdits: on }),

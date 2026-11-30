@@ -12,6 +12,7 @@ import (
 	"github.com/tharabyte/bava/internal/agent"
 	"github.com/tharabyte/bava/internal/chat"
 	"github.com/tharabyte/bava/internal/config"
+	"github.com/tharabyte/bava/internal/model"
 )
 
 // ChatEvent carries a chat.Event as a reply goes: its words, steps, notes
@@ -24,6 +25,8 @@ const (
 	ProblemNoSpace       = "noSpace"
 	ProblemNoChatsFolder = "noChatsFolder"
 	ProblemBusy          = "busy"
+	// ProblemNoKey: the active online model's key is not in the safe.
+	ProblemNoKey = "noKey"
 	// ProblemPickAgain is followed by the name of what must be picked again.
 	ProblemPickAgain = "pickAgain:"
 )
@@ -33,8 +36,10 @@ type ChatServiceOptions struct {
 	// Look and Edit are the agent's menu, which a chat's model gets too.
 	Look, Edit []agent.Tool
 	Claims     *agent.Claims
-	Store      chat.Store
-	Picked     *chat.Picked
+	// Keys are the online models' keys.
+	Keys   *Keys
+	Store  chat.Store
+	Picked *chat.Picked
 	// Settings reads AI settings as they are when a message is sent.
 	Settings func() config.Settings
 	Emit     func(chat.Event)
@@ -143,8 +148,9 @@ type answer func(ctx context.Context, c *chat.Conversation, set chat.Settings, p
 
 func (s *ChatService) start(space, id string, run answer, draft chat.Draft) string {
 	settings := s.opts.Settings()
-	if settings.LocalAddress == "" || settings.LocalModel == "" {
-		return ProblemNotSetUp
+	target, problem := s.target(settings)
+	if problem != "" {
+		return problem
 	}
 	if space == "" {
 		return ProblemNoSpace
@@ -173,7 +179,7 @@ func (s *ChatService) start(space, id string, run answer, draft chat.Draft) stri
 	for _, r := range recs {
 		earlier = append(earlier, r.Attach...)
 	}
-	prepared, err := chat.Prepare(ctx, s.opts.Look, draft, earlier, s.opts.Picked, settings.LocalSees, settings.LocalModel)
+	prepared, err := chat.Prepare(ctx, s.opts.Look, draft, earlier, s.opts.Picked, target.sees, target.set.Model)
 	var again *chat.PickAgainError
 	if errors.As(err, &again) {
 		finish()
@@ -189,14 +195,10 @@ func (s *ChatService) start(space, id string, run answer, draft chat.Draft) stri
 		_ = s.opts.Store.Append(space, id, chat.Record{Kind: chat.KindNote, At: s.opts.Now(), Note: note.Note, Args: note.Args})
 		s.emit(note)
 	}
-	set := chat.Settings{
-		Address: settings.LocalAddress,
-		Model:   settings.LocalModel,
-		Room:    settings.LocalRoom,
-		Editing: settings.AllowAIEdits,
-		System:  s.system(ctx),
-		Extra:   prepared.Extra,
-	}
+	set := target.set
+	set.Editing = settings.AllowAIEdits
+	set.System = s.system(ctx)
+	set.Extra = prepared.Extra
 	go func() {
 		defer finish()
 		if err := run(ctx, c, set, prepared); err != nil {
@@ -204,6 +206,45 @@ func (s *ChatService) start(space, id string, run answer, draft chat.Draft) stri
 		}
 	}()
 	return ""
+}
+
+// answering is the model a message goes to, and whether it sees pictures.
+type answering struct {
+	set  chat.Settings
+	sees string
+}
+
+// target is the active model: the one on this computer, or an online one,
+// which needs the user's consent and its key.
+func (s *ChatService) target(settings config.Settings) (answering, string) {
+	if settings.ActiveModel != "" && settings.ActiveModel != config.LocalModelID {
+		for _, m := range settings.OnlineModels {
+			if m.ID != settings.ActiveModel {
+				continue
+			}
+			if !settings.AIConsent {
+				return answering{}, ProblemNoConsent
+			}
+			if s.opts.Keys == nil {
+				return answering{}, ProblemNoKey
+			}
+			key, err := s.opts.Keys.Get(m.ID)
+			if err != nil || key == "" {
+				return answering{}, ProblemNoKey
+			}
+			return answering{
+				set:  chat.Settings{Online: true, Service: m.Service, Address: m.Address, Model: m.Model, Key: key, Room: m.Room},
+				sees: model.SeesUnknown,
+			}, ""
+		}
+	}
+	if settings.LocalAddress == "" || settings.LocalModel == "" {
+		return answering{}, ProblemNotSetUp
+	}
+	return answering{
+		set:  chat.Settings{Address: settings.LocalAddress, Model: settings.LocalModel, Room: settings.LocalRoom},
+		sees: settings.LocalSees,
+	}, ""
 }
 
 func (s *ChatService) emit(e chat.Event) {

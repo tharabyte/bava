@@ -57,6 +57,10 @@ type Done struct {
 	Failed string `json:"failed,omitempty"`
 	// Released is the pages the reply held, given back at its end.
 	Released []string `json:"released,omitempty"`
+	// Model is the model that wrote the reply.
+	Model string `json:"model,omitempty"`
+	// Code is what kind of failure Failed is, for the window to word.
+	Code string `json:"code,omitempty"`
 }
 
 // Request is one message to answer.
@@ -64,6 +68,11 @@ type Request struct {
 	Chat    string
 	Address string
 	Model   string
+	// Online, Service and Key are set for an online model; the key is used
+	// for this request only and never kept.
+	Online  bool
+	Service string
+	Key     string
 	Editing bool
 	System  string
 	History []provider.Message
@@ -115,7 +124,7 @@ func (r *Replier) Reply(ctx context.Context, req Request) Result {
 	}
 
 	messages := append(append([]provider.Message(nil), req.History...), req.Message)
-	stream, err := goai.StreamText(ctx, model.Chat(r.Client, req.Address, req.Model),
+	stream, err := goai.StreamText(ctx, languageModel(r.Client, req.Online, req.Service, req.Address, req.Model, req.Key),
 		goai.WithSystem(req.System),
 		goai.WithMessages(messages...),
 		goai.WithTools(tools...),
@@ -147,9 +156,9 @@ func (r *Replier) Reply(ctx context.Context, req Request) Result {
 			step(info.ToolCallID, info.ToolName, state, subject)
 		}),
 	)
-	res := Result{}
+	res := Result{Done: Done{Model: req.Model}}
 	if err != nil {
-		res.Done.Failed = failure(req.Address, err)
+		res.Done.Code, res.Done.Failed = failure(err, req.Key)
 		return r.finish(ctx, req, holder, res)
 	}
 	var text strings.Builder
@@ -167,7 +176,7 @@ func (r *Replier) Reply(ctx context.Context, req Request) Result {
 	}
 	res.Done.StepLimit = out.StepsExhausted
 	if err := stream.Err(); err != nil && ctx.Err() == nil {
-		res.Done.Failed = failure(req.Address, err)
+		res.Done.Code, res.Done.Failed = failure(err, req.Key)
 	}
 	if ctx.Err() == nil && res.Done.Failed == "" {
 		res.Messages = out.ResponseMessages
@@ -180,7 +189,7 @@ func (r *Replier) finish(ctx context.Context, req Request, holder string, res Re
 	if ctx.Err() != nil {
 		// The library does not report a Stop: the reply's context says it.
 		res.Done.Stopped = true
-		res.Done.Failed = ""
+		res.Done.Failed, res.Done.Code = "", ""
 	}
 	if r.Claims != nil {
 		res.Done.Released = r.Claims.ReleaseHolder(holder)
@@ -230,8 +239,25 @@ func (r *Replier) guardDrawing(tools []goai.Tool, chat string) []goai.Tool {
 	return tools
 }
 
-// failure is why the app could not answer, as the system said; the window
-// words the rest, naming the address.
-func failure(_ string, err error) string {
-	return err.Error()
+// failure is why the model could not answer: a code the window words, and
+// the cause as the service or the system gave it, with the key taken out.
+func failure(err error, key string) (string, string) {
+	var api *goai.APIError
+	if errors.As(err, &api) {
+		code := model.Classify(api.StatusCode, api.Message+" "+api.ResponseBody)
+		if code == "" {
+			code = model.ErrUnreachable
+		}
+		return code, model.Scrub(api.Message, key)
+	}
+	return model.ErrUnreachable, model.Scrub(err.Error(), key)
+}
+
+// languageModel is the model a request goes to: online with its key, or
+// on this computer.
+func languageModel(client *http.Client, online bool, service, address, name, key string) provider.LanguageModel {
+	if online {
+		return model.OnlineChat(client, service, address, name, key)
+	}
+	return model.Chat(client, address, name)
 }

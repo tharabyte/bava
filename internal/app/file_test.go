@@ -3,6 +3,7 @@ package app_test
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -130,14 +131,14 @@ func TestSettingsSavedAreTheSettingsRead(t *testing.T) {
 	if _, err := os.Stat(path); err != nil {
 		t.Fatalf("no settings file: %v", err)
 	}
-	if got := service.Settings(); got != want {
+	if got := service.Settings(); !reflect.DeepEqual(got, want) {
 		t.Errorf("Settings = %+v, want %+v", got, want)
 	}
 }
 
 func TestSettingsWithNoFileAreTheDefaults(t *testing.T) {
 	configIn(t)
-	if got := app.NewFileService(app.FileServiceOptions{}).Settings(); got != config.Defaults() {
+	if got := app.NewFileService(app.FileServiceOptions{}).Settings(); !reflect.DeepEqual(got, config.Defaults()) {
 		t.Errorf("Settings = %+v, want the defaults", got)
 	}
 }

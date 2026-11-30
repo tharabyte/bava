@@ -128,7 +128,7 @@ exit code (`npm test` can fail with every test passed).
 
 What is true now and affects the gates. Update it when a milestone closes.
 
-**Position:** 12 built (a model on your computer: the chat, its settings, chats per Space), awaiting commit and CI. 11 done (your own agent: plug, Look, claims, changes, the page worker; CI green, run 45254927281). 10 done (D2 editing; CI green, run 38632898388). 9 done (icons; CI green, runs 38443180949, 38482396914 and 38489760745). Next the AI milestones 13 and 14, then explore the Windows and Linux VMs, then 16 and 17. 15.4 done; CI setup in one place done (run 38338032045). R1 done (repository `tharabyte/bava`; adapted canvas code
+**Position:** 13 built (online models with your key: keys in the password safe, consent, the model list), awaiting commit and CI. 12 built (a model on your computer: the chat, its settings, chats per Space), committed, its CI not yet run past the Mac runner. 11 done (your own agent: plug, Look, claims, changes, the page worker; CI green, run 45254927281). 10 done (D2 editing; CI green, run 38632898388). 9 done (icons; CI green, runs 38443180949, 38482396914 and 38489760745). Next the AI milestone 14, then explore the Windows and Linux VMs, then 16 and 17. 15.4 done; CI setup in one place done (run 38338032045). R1 done (repository `tharabyte/bava`; adapted canvas code
 attributed in `NOTICE` for good). R2 done (the stores' sandboxes: the same walks pass inside the Mac sandbox,
 the installed MSIX and Flatpak, run 38143080459). 15.3 done (import;
 its walk passes on all three systems and inside each store's package, run
@@ -148,12 +148,12 @@ to `3.0.0-beta.28`; Node 24 (`.nvmrc`); Ark UI `5.24.2`, Konva `10.5`, Vitest
 **How tests run:** Go, vitest, check, lint and build on the host. Browser
 tests only in Docker (`tests/scripts/browser.sh`; OrbStack must be running).
 The real app only on CI: `-tags e2e` walks `tests/e2e/` (`create`, `reopen`,
-`canvas`, `export-proof`, `import`, `agent`, `chat`) on all three platforms (`walks`), and again
+`canvas`, `export-proof`, `import`, `agent`, `chat`, `online`) on all three platforms (`walks`), and again
 inside each store's package (`store walks`). Jobs share their setup through
 `.github/actions/setup`. Never `wails3 dev` locally.
 
 **Gates:** all green on the host (go vet, go test 20 packages, 2 golden
-fixtures, check, lint, `npm test` 3,440 passed, build); `npm run browser` 634 passed,
+fixtures, check, lint, `npm test` 3,456 passed, build); `npm run browser` 634 passed,
 366 references in `testdata/visual/`; CI end-to-end green, inside each
 store's package too. `npm run build`'s minifier rejects some CSS the browser
 tests accept (WebKit-only selectors).

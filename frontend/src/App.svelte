@@ -161,6 +161,8 @@
   import type { Attachment, ChatEvent, ChatRecord } from './ai/chat.svelte';
   import type { ChatInfo } from './ai/chat-list';
   import { createLocalModel, type ModelReport } from './settings/local-model.svelte';
+  import { createOnlineModels, type OnlineModel, type Service } from './settings/online-models.svelte';
+  import { modelLabel, modelMenu } from './ai/model-list';
   import AISection from './settings/AISection.svelte';
   import { createAgentView, type AgentStatus, type Step } from './ai/agent-status.svelte';
   import { createClaims, TYPING_PAUSE, waitForPause, type Claim } from './ai/claims.svelte';
@@ -552,6 +554,47 @@
     },
     { get local() { return settingsState.local; }, setLocal: (changes) => settingsState.setLocal(changes).then(reportSettingsError).then(() => '') },
   );
+  // Online models with the user's keys: the keys go to Go and its password safe, never to settings.
+  const onlineModels = createOnlineModels(
+    {
+      services: async () => ((await ModelService.Services()) ?? []) as Service[],
+      checkKey: async (service, address, key) => {
+        const r = await ModelService.CheckKey(service, address, key);
+        return { models: r.models ?? [], rooms: (r.rooms ?? {}) as Record<string, number>, problem: r.problem, cause: r.cause };
+      },
+      add: (model, key) => ModelService.AddOnline(model, key),
+      remove: (id) => ModelService.RemoveOnline(id),
+      withdraw: () => ModelService.Withdraw(),
+    },
+    {
+      get online() {
+        return settingsState.online;
+      },
+      get consent() {
+        return settingsState.aiConsent;
+      },
+      get active() {
+        return settingsState.activeModel;
+      },
+      save: (changes) => settingsState.saveAI(changes as never).then(reportSettingsError).then(() => ''),
+    },
+  );
+  /** Withdraw consent: asked first, as it deletes every key. */
+  async function withdrawConsent() {
+    if (await confirm(t('settings.ai.online.withdraw.title'), t('settings.ai.online.withdraw.body'), t('settings.ai.online.withdraw.yes'), true)) await onlineModels.withdraw();
+  }
+  // The models that can answer, and the one that does.
+  const models = $derived({
+    local: localModel.setUp ? settingsState.local.localModel : '',
+    localApp:
+      settingsState.local.localApp === 'ollama'
+        ? t('settings.ai.local.app.ollama')
+        : settingsState.local.localApp === 'lmstudio'
+          ? t('settings.ai.local.app.lmstudio')
+          : '',
+    online: settingsState.online as OnlineModel[],
+    active: settingsState.activeModel,
+  });
   // The chat with that model: the open chat, the message box, the Space's chats.
   const chatPane = createChatPane(
     {
@@ -579,7 +622,13 @@
   // What the AI pane shows: the chat once a model is set up, else the agent's
   // view while agents are allowed, else the three ways in.
   const aiMode = $derived(
-    localModel.setUp ? (chatPane.view === 'agent' ? 'agent' : chatPane.view) : settingsState.allowAgents || agentView.current.on ? 'agent' : 'setup',
+    localModel.setUp || settingsState.online.length > 0
+      ? chatPane.view === 'agent'
+        ? 'agent'
+        : chatPane.view
+      : settingsState.allowAgents || agentView.current.on
+        ? 'agent'
+        : 'setup',
   );
   let aiPaneShown: AIPane | undefined = $state();
   // The Space's pages, for Attach ▸ A page from this Space.
@@ -4439,6 +4488,9 @@
     onConnect={() => void localModel.connect()}
     onChooseModel={(model) => void localModel.choose(model)}
     onRoom={(room) => void localModel.setRoom(room)}
+    onlineModels={settingsState.online as OnlineModel[]}
+    online={onlineModels}
+    onWithdraw={() => void withdrawConsent()}
   />
 {/snippet}
 
@@ -4467,8 +4519,15 @@
     bind:this={aiPaneShown}
     pane={chatPane}
     mode={aiMode}
-    model={settingsState.local.localModel}
+    model={modelLabel(models)}
     {attachItems}
+    modelItems={modelMenu(models)}
+    onModel={(id) => {
+      if (id === 'settings') {
+        settingsSection = 'ai';
+        settingsOpen = true;
+      } else if (id.startsWith('model:')) void settingsState.saveAI({ activeModel: id.slice('model:'.length) }).then(reportSettingsError);
+    }}
     agent={agentPane}
     onAttach={attachChosen}
     onOpenSettings={() => {

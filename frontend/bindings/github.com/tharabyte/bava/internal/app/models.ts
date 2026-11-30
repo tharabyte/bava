@@ -47,6 +47,16 @@ export interface CardDetails {
 }
 
 /**
+ * CheckResult is the models a key can use, with their rooms, or why not.
+ */
+export interface CheckResult {
+    "models": string[] | null;
+    "rooms": { [_ in string]?: number } | null;
+    "problem": string;
+    "cause": string;
+}
+
+/**
  * ConnectResult is the models the app offers, or why it could not be
  * reached.
  */
@@ -153,6 +163,16 @@ export interface Notice {
      * Session is the log file of the session concerned, when there is one.
      */
     "session": string;
+}
+
+/**
+ * OnlineAdded is the new model's id, whether its key outlasts this run, or
+ * why it was not added.
+ */
+export interface OnlineAdded {
+    "id": string;
+    "kept": boolean;
+    "problem": string;
 }
 
 /**

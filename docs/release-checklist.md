@@ -151,6 +151,13 @@ Start Bava as if it had never run:
 - [ ] A picture goes to a model that sees (such as a vision model in Ollama) and is left out, with the note, for one that does not.
 - [ ] A long chat with a small room (set Room to 2,048) shows "Summarised earlier messages" and carries on; the app never cuts the chat silently.
 
+## Online models with your key
+
+- [ ] With a real key for each of OpenAI, Anthropic and Google, Check key lists the models; a chat answers, names its model and shows its tokens; on each system and inside each store's package.
+- [ ] A wrong key, a spent quota and no connection each show their own words in the chat; the key appears in none of them, nor in Bava's log.
+- [ ] After adding a model, the key is in the Keychain (macOS), Credential Manager (Windows) or the sealed file (Flathub) and in no plain file; Remove and Withdraw take it out of each.
+- [ ] Withdraw asks first, then the models go from AI settings and the message box answers with the model on this computer.
+
 ## Logs and errors
 
 - [ ] In a release build, a forced Go panic and a frontend exception both land in the log folder.

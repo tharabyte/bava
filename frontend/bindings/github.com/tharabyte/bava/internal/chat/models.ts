@@ -55,6 +55,16 @@ export interface Done {
      * Released is the pages the reply held, given back at its end.
      */
     "released"?: string[] | null;
+
+    /**
+     * Model is the model that wrote the reply.
+     */
+    "model"?: string;
+
+    /**
+     * Code is what kind of failure Failed is, for the window to word.
+     */
+    "code"?: string;
 }
 
 /**

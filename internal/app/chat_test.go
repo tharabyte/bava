@@ -16,6 +16,7 @@ import (
 	"github.com/tharabyte/bava/internal/agent"
 	"github.com/tharabyte/bava/internal/chat"
 	"github.com/tharabyte/bava/internal/config"
+	"github.com/tharabyte/bava/internal/secrets"
 	"github.com/tharabyte/bava/internal/testutil"
 )
 
@@ -193,4 +194,51 @@ func TestChatAnswersKeepTheirJSONKeys(t *testing.T) {
 	testutil.AssertJSONKeys(t, chat.Draft{}, "attach", "open", "text")
 	testutil.AssertJSONKeys(t, chat.Event{}, "chat", "kind")
 	testutil.AssertJSONKeys(t, chat.Done{}, "prompt", "received", "sent", "stepLimit", "stopped")
+}
+
+func TestOnlineNeedsConsentAndKey(t *testing.T) {
+	address, _ := wordsApp(t, false, "Hi.")
+	settings := config.Defaults()
+	settings.OnlineModels = []config.OnlineModel{{ID: "m1", Name: "Work", Service: "openai", Address: address, Model: "gpt-x", Room: 128000}}
+	settings.ActiveModel = "m1"
+	keys := NewKeys(secrets.NewMemory())
+	s := NewChatService(ChatServiceOptions{Store: chat.Store{Dir: t.TempDir()}, Settings: func() config.Settings { return settings }, Keys: keys, Emit: (&heard{}).emit})
+	if problem := s.Send("/S", s.New(), chat.Draft{Text: "hi"}); problem != ProblemNoConsent {
+		t.Fatalf("without consent: %q", problem)
+	}
+	settings.AIConsent = true
+	if problem := s.Send("/S", s.New(), chat.Draft{Text: "hi"}); problem != ProblemNoKey {
+		t.Fatalf("without a key: %q", problem)
+	}
+}
+
+func TestActiveModelAnswers(t *testing.T) {
+	var gotAuth string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotAuth = r.Header.Get("Authorization")
+		w.Header().Set("Content-Type", "text/event-stream")
+		fmt.Fprint(w, `data: {"choices":[{"index":0,"delta":{"content":"From the service."}}]}`+"\n\n"+`data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}`+"\n\ndata: [DONE]\n\n")
+	}))
+	defer srv.Close()
+	settings := config.Defaults()
+	settings.AIConsent = true
+	settings.OnlineModels = []config.OnlineModel{{ID: "m1", Name: "Work", Service: "openai", Address: srv.URL, Model: "gpt-x", Room: 128000}}
+	settings.ActiveModel = "m1"
+	keys := NewKeys(secrets.NewMemory())
+	_, _ = keys.Set("m1", "sk-live")
+	h := &heard{}
+	s := NewChatService(ChatServiceOptions{Store: chat.Store{Dir: t.TempDir()}, Settings: func() config.Settings { return settings }, Keys: keys, Emit: h.emit,
+		Look: []agent.Tool{textTool("list_pages", "Space: S\n")}})
+	id := s.New()
+	if problem := s.Send("/S", id, chat.Draft{Text: "hi"}); problem != "" {
+		t.Fatal(problem)
+	}
+	done := h.wait(t, "done")
+	if done.Done.Model != "gpt-x" || done.Done.Failed != "" || gotAuth != "Bearer sk-live" {
+		t.Fatalf("done %+v auth %q", done.Done, gotAuth)
+	}
+	recs := s.Open("/S", id).Records
+	if raw, _ := json.Marshal(recs); strings.Contains(string(raw), "sk-live") {
+		t.Fatal("the key reached the chat's file")
+	}
 }

@@ -254,6 +254,20 @@ describe('the smoke driver', () => {
     expect(await runScenario([{ do: 'model', target: '#address' }], env())).toMatch(/no stand-in model app/);
   });
 
+  // A key searched for in Bava's own files, by the host.
+  it('fails a nokey step with the file that holds the key', async () => {
+    const noKey = vi.fn(async () => '/config/bava/settings.json holds the key');
+    expect(await runScenario([{ do: 'nokey', text: 'k' }], { ...env(), noKey })).toMatch(/settings.json holds the key/);
+    expect(await runScenario([{ do: 'nokey', text: 'k' }], { ...env(), noKey: vi.fn(async () => '') })).toBe('');
+  });
+
+  it('types an address with a path after it', async () => {
+    document.body.innerHTML = '<input id="address" value="">';
+    const model = vi.fn(async () => 'http://127.0.0.1:50123');
+    expect(await runScenario([{ do: 'model', target: '#address', text: '/v1' }], { ...env(), model })).toBe('');
+    expect((document.getElementById('address') as HTMLInputElement).value).toBe('http://127.0.0.1:50123/v1');
+  });
+
   // A zip the app wrote, read back by the host until it holds what it must.
   it('reads a zip back until it holds what it must, and fails with why not', async () => {
     const answers = ['zip Smoke.zip: no such file', ''];

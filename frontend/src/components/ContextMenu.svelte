@@ -70,9 +70,12 @@
       <Menu.Separator class="bava-menu-separator" />
     {:else if node.kind === 'item'}
       <Menu.Item value={node.id} class="bava-menu-item">
-        <span class="bava-menu-label">{node.label}</span>
+        <span class="bava-menu-label">{node.label}{#if node.hint}<span class="bava-menu-hint">{node.hint}</span>{/if}</span>
         {#if node.keys}<span class="keys"><Keycaps keys={node.keys} /></span>{/if}
+        {#if node.checked}<span class="bava-menu-check"><ToolIcon id="check" size="sm" /></span>{/if}
       </Menu.Item>
+    {:else if node.kind === 'heading'}
+      <div class="bava-menu-heading" role="presentation">{node.label}</div>
     {:else}
       <Menu.Root onSelect={(details) => onSelect(details.value)} positioning={{ placement: 'right-start', gutter: 2, ...(within ? { strategy: 'fixed' as const } : {}) }}>
         <Menu.TriggerItem class="bava-menu-item">

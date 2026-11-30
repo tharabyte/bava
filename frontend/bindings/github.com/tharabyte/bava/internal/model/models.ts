@@ -13,3 +13,14 @@ export interface Report {
     "roomTold": boolean;
     "sees": string;
 }
+
+/**
+ * Service is one choice in AI settings: its usual address, filled in when
+ * picked, and the format it is spoken to in.
+ */
+export interface Service {
+    "id": string;
+    "name": string;
+    "address": string;
+    "format": string;
+}

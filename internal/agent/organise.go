@@ -22,6 +22,15 @@ const (
 	opRename = "rename"
 	opMove   = "move"
 	opTrash  = "trash"
+	// opSkipped tells the window of a page Go refused, for the summary;
+	// nothing is done. Name says why: skipHeld or skipStopped.
+	opSkipped = "skipped"
+)
+
+// Why a page was skipped.
+const (
+	skipHeld    = "held"
+	skipStopped = "stopped"
 )
 
 type organiseArgs struct {
@@ -123,15 +132,23 @@ func (o edit) folderOf(s space.Space, folder string) (string, error) {
 // or the user stopped.
 func (o edit) free(ctx context.Context, p string) error {
 	if page := o.claims.StoppedUnder(p); page != "" {
+		o.skipped(ctx, page, skipStopped)
 		return refuse("The user stopped the AI on %s. Leave it.", page)
 	}
 	holder := HolderOf(ctx)
 	for _, c := range o.claims.List() {
 		if c.Holder != holder && (c.Page == p || strings.HasPrefix(c.Page, p+"/")) {
+			o.skipped(ctx, c.Page, skipHeld)
 			return refuse("%s is being edited by %s. Leave it until it is released.", c.Page, heldBy(c.Holder))
 		}
 	}
 	return nil
+}
+
+// skipped tells the window a page was refused, so the summary lists it;
+// the refusal stands whether or not the window hears.
+func (o edit) skipped(ctx context.Context, page, why string) {
+	_, _ = o.page.Ask(ctx, askOrganise, organiseArgs{Op: opSkipped, Path: page, Name: why, Holder: HolderOf(ctx)})
 }
 
 func (o edit) organise(ctx context.Context, args organiseArgs) (organiseAnswer, error) {

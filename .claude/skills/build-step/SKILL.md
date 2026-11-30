@@ -153,7 +153,7 @@ inside each store's package (`store walks`). Jobs share their setup through
 `.github/actions/setup`. Never `wails3 dev` locally.
 
 **Gates:** all green on the host (go vet, go test 20 packages, 2 golden
-fixtures, check, lint, `npm test` 3,485 passed, build); `npm run browser` 646 passed,
+fixtures, check, lint, `npm test` 3,487 passed, build); `npm run browser` 646 passed,
 366 references in `testdata/visual/`; CI end-to-end green, inside each
 store's package too. `npm run build`'s minifier rejects some CSS the browser
 tests accept (WebKit-only selectors).

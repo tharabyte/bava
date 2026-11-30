@@ -2,6 +2,7 @@ package chat
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -9,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/zendev-sh/goai/provider"
 
 	"github.com/tharabyte/bava/internal/agent"
 )
@@ -98,5 +100,32 @@ func TestNewMessageEndsAPausedReply(t *testing.T) {
 	}
 	if held != 0 {
 		t.Fatalf("the paused reply's page was still held when the new message went: %d", held)
+	}
+}
+
+func TestContinueSummarisesALongJobFirst(t *testing.T) {
+	s := &standIn{turns: []turn{{words: []string{"Made Orders and Payments; Shipping is next."}}, {words: []string{"Carried on."}}}}
+	store := Store{Dir: t.TempDir()}
+	id := store.New(at(0))
+	// One message and a job that has filled most of the room.
+	steps, _ := json.Marshal([]provider.Message{{Role: provider.RoleAssistant, Content: []provider.Part{{Type: provider.PartText, Text: "Working through the pages."}}}})
+	_ = store.Append("/S", id, Record{Kind: KindUser, At: at(1), Text: "Document the shop project"})
+	_ = store.Append("/S", id, Record{Kind: KindReply, At: at(2), Done: &Done{Paused: true, StepLimit: true, Prompt: 3500, Received: 200}, Messages: steps})
+	ev := &events{}
+	c := &Conversation{Store: store, Space: "/S", ID: id, Replier: replier(ev, nil, nil, agent.NewClaims(nil))}
+	res, err := c.Continue(context.Background(), Settings{Address: serveStandIn(t, s), Model: "m", Room: 4096})
+	if err != nil || res.Text != "Carried on." {
+		t.Fatalf("continued %+v %v", res, err)
+	}
+	sent := s.sent()
+	if len(sent) != 2 {
+		t.Fatalf("%d requests", len(sent))
+	}
+	next := fmt.Sprint(sent[1]["messages"])
+	if !strings.Contains(next, "Shipping is next.") || !strings.Contains(next, "Carry on") || strings.Contains(next, "Working through the pages.") {
+		t.Fatalf("continued with %s", next)
+	}
+	if !slices.ContainsFunc(ev.of("note"), func(e Event) bool { return e.Note == NoteSummarised }) {
+		t.Fatal("no note that older messages were summarised")
 	}
 }

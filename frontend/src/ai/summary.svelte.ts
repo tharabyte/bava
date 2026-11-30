@@ -98,6 +98,9 @@ export function createSummary() {
       }
       const name = nameOf(args.path);
       switch (args.op) {
+        case 'skipped':
+          skipped.push({ name, what: args.name === 'stopped' ? t('agent.summary.stopped') : t('agent.summary.held') });
+          return;
         case 'folder':
           created.push({ name: nameOf(answer.path), what: t('agent.summary.folder') });
           return;

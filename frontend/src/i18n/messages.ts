@@ -924,6 +924,8 @@ export const messages = {
   'agent.summary.oneLink': '1 link repaired',
   'agent.summary.links': '{count} links repaired',
   'agent.summary.locked': 'locked',
+  'agent.summary.held': 'being edited by another AI',
+  'agent.summary.stopped': 'you stopped the AI on it',
   'agent.summary.restorable': 'restorable from Trash',
   'agent.summary.missing': 'link to {name} now missing',
   'agent.summary.notRepaired': 'link to {name} not repaired',

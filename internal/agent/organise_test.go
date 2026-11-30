@@ -149,8 +149,24 @@ func TestOrganiseRefusesAPageAnotherHolds(t *testing.T) {
 	if _, err := run("move_to_trash", map[string]any{"path": "Designs"}); err == nil {
 		t.Fatal("trashed a folder holding a page a chat holds")
 	}
-	if len(page.asked) != 0 {
-		t.Fatal("the window was asked")
+	if !onlySkipped(page.asked) {
+		t.Fatalf("the window was asked to act: %+v", page.asked)
+	}
+}
+
+func TestARefusalIsToldToTheSummary(t *testing.T) {
+	page, claims, run := organiser(t)
+	_ = claims.TakeFor("chat:1", "Notes.md")
+	_ = claims.Take("Designs/Ingest.md")
+	claims.Stop("Designs/Ingest.md")
+	_, _ = run("rename", map[string]any{"path": "Notes.md", "name": "x"})
+	_, _ = run("move", map[string]any{"path": "Designs", "folder": ""})
+	want := []organiseArgs{
+		{Op: opSkipped, Path: "Notes.md", Name: skipHeld, Holder: Agent},
+		{Op: opSkipped, Path: "Designs/Ingest.md", Name: skipStopped, Holder: Agent},
+	}
+	if len(page.asked) != 2 || page.asked[0] != want[0] || page.asked[1] != want[1] {
+		t.Fatalf("told %+v", page.asked)
 	}
 }
 
@@ -187,8 +203,8 @@ func TestOrganiseRefusesAStoppedPage(t *testing.T) {
 	if _, err := run("move_to_trash", map[string]any{"path": "Notes.md"}); err == nil {
 		t.Fatal("trashed a page the user stopped")
 	}
-	if len(page.asked) != 0 {
-		t.Fatal("the window was asked")
+	if !onlySkipped(page.asked) {
+		t.Fatalf("the window was asked to act: %+v", page.asked)
 	}
 }
 
@@ -210,4 +226,13 @@ func TestOrganiseWaitsLongerThanAQuestion(t *testing.T) {
 	if got := a.wait(askSpace); got != time.Millisecond {
 		t.Fatalf("a question waits %v", got)
 	}
+}
+
+func onlySkipped(asked []organiseArgs) bool {
+	for _, a := range asked {
+		if a.Op != opSkipped {
+			return false
+		}
+	}
+	return true
 }

@@ -66,14 +66,7 @@ func (c *Conversation) Send(ctx context.Context, out Outgoing, set Settings) (Re
 	}
 	if NeedsCompact(recs, set.Room, chars) {
 		if keep := Split(recs, set.Room); Summarisable(recs, keep) {
-			summary, err := summarise(ctx, r.Client, set, historyBefore(recs, keep))
-			if err == nil && summary != "" {
-				compact := Record{Kind: KindCompact, At: c.now(), Text: summary, Upto: keep}
-				if err := c.Store.Append(c.Space, c.ID, compact); err == nil {
-					recs = append(recs, compact)
-					r.Emit(Event{Chat: c.ID, Kind: "note", Note: NoteSummarised})
-				}
-			}
+			recs = c.compact(ctx, r, recs, set, keep)
 		}
 	}
 
@@ -157,9 +150,24 @@ func (c *Conversation) Continue(ctx context.Context, set Settings) (Result, erro
 	if !lastPaused(recs) {
 		return Result{}, ErrNotPaused
 	}
-	res := c.replier().Reply(ctx, Request{
+	r := c.replier()
+	// A long job is one message and its replies, so the turns kept whole
+	// may be none: then the whole job is summarised and the model is told
+	// to carry on from the summary.
+	var message provider.Message
+	if NeedsCompact(recs, set.Room, 0) {
+		keep := Split(recs, set.Room)
+		if !Summarisable(recs, keep) {
+			keep = len(recs)
+		}
+		recs = c.compact(ctx, r, recs, set, keep)
+		if _, lines := sent(recs); len(lines) == 0 {
+			message = text(provider.RoleUser, carryOn)
+		}
+	}
+	res := r.Reply(ctx, Request{
 		Chat: c.ID, Address: set.Address, Model: set.Model, Online: set.Online, Service: set.Service, Key: set.Key, Editing: set.Editing, System: set.System,
-		History: History(recs), Extra: set.Extra,
+		History: History(recs), Message: message, Extra: set.Extra,
 	})
 	return res, c.keepReply(res)
 }
@@ -189,4 +197,23 @@ func lastPaused(recs []Record) bool {
 		}
 	}
 	return false
+}
+
+// carryOn is sent after a summary of the job so far, when nothing of it is
+// left to continue from but the summary.
+const carryOn = "Carry on with the task from where you stopped, as the summary above says. Do not redo what is done."
+
+// compact summarises the lines before keep and keeps the summary as a line;
+// if the model cannot summarise, the chat goes as it was.
+func (c *Conversation) compact(ctx context.Context, r *Replier, recs []Record, set Settings, keep int) []Record {
+	summary, err := summarise(ctx, r.Client, set, historyBefore(recs, keep))
+	if err != nil || summary == "" {
+		return recs
+	}
+	line := Record{Kind: KindCompact, At: c.now(), Text: summary, Upto: keep}
+	if err := c.Store.Append(c.Space, c.ID, line); err != nil {
+		return recs
+	}
+	r.Emit(Event{Chat: c.ID, Kind: "note", Note: NoteSummarised})
+	return append(recs, line)
 }

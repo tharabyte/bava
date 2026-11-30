@@ -166,7 +166,7 @@ organising across Spaces.
 ## As built
 
 All five tasks built test first. Gates on the host: go vet 0, e2e vet 0,
-go test 0 (20 packages), check 0, lint 0, `npm test` 0 (3,485 passed),
+go test 0 (20 packages), check 0, lint 0, `npm test` 0 (3,487 passed),
 build 0; `npm run browser` 0 (646 passed), four new references read in both
 themes (`ai/chat--paused`, `ai/agent--tidy`). The CI walks are not run yet.
 
@@ -179,10 +179,12 @@ Deviations from the plan:
   suite caught Select All and Paste going nowhere).
 - An organise waits 2 minutes for the window, not 10 seconds: its link
   repair reads and writes every page linking to what moved.
-- Continue does not summarise older messages first, as Send does; a long
-  job past the room fails with the model's own error. Owed.
-- A page another AI holds is refused in Go and shows as a failed step, not in
-  the summary's Skipped group (locked pages are listed there). Owed.
+- Continue summarises first, as Send does. A long job is one message and its
+  replies, so when no whole turn fits the job itself is summarised and the
+  model is told to carry on from the summary (`carryOn`).
+- A page another AI holds, or that the user stopped, is refused in Go, which
+  tells the window (`organise` `skipped`) so the summary lists it under
+  Skipped with why.
 
 Review (spec-reviewer) found six blockers, all fixed with a test each:
 Stop on a paused reply holding nothing now ends it; leaving a paused chat

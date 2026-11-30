@@ -8,7 +8,8 @@ import { frontOf, pageLinks } from '../docs/markdown';
 import { resolveLink } from '../docs/links';
 import { AnswerError } from './answers';
 
-export type OrganiseArgs = { op: 'folder' | 'rename' | 'move' | 'trash'; path: string; name: string; folder: string; holder?: string };
+/** `skipped`: a page Bava refused before asking (another AI edits it, or the user stopped it), for the summary; `name` says why. */
+export type OrganiseArgs = { op: 'folder' | 'rename' | 'move' | 'trash' | 'skipped'; path: string; name: string; folder: string; holder?: string };
 
 export type OrganiseAnswer = { path: string; repaired: number; skipped: string[]; missing: string[]; locked: boolean };
 
@@ -29,6 +30,7 @@ const isLocked = (text: string) => frontOf(text).front.settings.locked === true;
 
 export async function organise(args: OrganiseArgs, deps: OrganiseDeps): Promise<OrganiseAnswer> {
   const none: OrganiseAnswer = { path: args.path, repaired: 0, skipped: [], missing: [], locked: false };
+  if (args.op === 'skipped') return none;
   if (args.op === 'folder') {
     const made = await deps.createFolder(args.folder, args.name);
     if (made.error) throw new AnswerError(made.error);

@@ -320,7 +320,7 @@ The connection code is a credential: it crosses this binding only to be shown an
 | `icons` | `{query}` | `{names}`: icon names as a canvas stores them |
 | `claim` | `{path, file}` | `{locked}`: the open page waits for a pause in typing, is held, then saved; a closed page's lock is read from `file` |
 | `apply` | `{path, edit, file, holder}` | `{text, report: {applied, refused}, stale?, locked?, file?}`: the AI's changes, in the open page's editor and scene, or for a page not on screen in the page worker, whose new `file` Go saves only if the page still reads as it did |
-| `organise` | `{op, path, name, folder, holder}` | `{path, repaired, skipped, missing, locked}`: `op` is `folder`, `rename`, `move` or `trash`, done with the Files tree's own code and its link repair. `path` is where it is now, `repaired` the links repaired, `skipped` the pages whose link could not be, `missing` the pages whose link now leads nowhere (Trash). `locked` when the page, or a page in the folder, is locked; nothing was done. Go has already refused a path outside the Space, hidden or missing, and one another holder edits |
+| `organise` | `{op, path, name, folder, holder}` | `{path, repaired, skipped, missing, locked}`: `op` is `folder`, `rename`, `move` or `trash`, done with the Files tree's own code and its link repair, or `skipped`: a page Go refused (`name` is `held`, another AI edits it, or `stopped`, the user stopped it), only listed in the summary. `path` is where it is now, `repaired` the links repaired, `skipped` the pages whose link could not be, `missing` the pages whose link now leads nowhere (Trash). `locked` when the page, or a page in the folder, is locked; nothing was done. Go has already refused a path outside the Space, hidden or missing, and one another holder edits |
 
 ### `agent:claims`, `agent:status`, `agent:step` (Go to frontend)
 
@@ -352,7 +352,7 @@ A chat with that model (`internal/chat`). The model gets the agent's menu, run a
 | `Open(space, id)` | `{records, needsPicking}`: the chat's lines, and the folders and files it attached that must be picked again before they can be read |
 | `Send(space, id, draft)` | why it could not start (`notSetUp`, `noSpace`, `noChatsFolder`, `busy`, `noConsent`, `noKey`, `pickAgain:<name>`), or empty; the reply then arrives as `chat:event`. `draft` is `{text, open, attach}`: the words, the page on screen, and `[{kind, name, path?}]` (`page`, `selection`, `folder`, `file`, `picture`) |
 | `Retry(space, id, draft)` | the same, answering the chat's last message again |
-| `Continue(space, id)` | the same, carrying on a reply paused at its step limit for 20 more steps from the chat as it stands; no message is sent |
+| `Continue(space, id)` | the same, carrying on a reply paused at its step limit for 20 more steps from the chat as it stands; no message is sent. A chat near three quarters of its room is summarised first, the whole job if need be, and the model is then told to carry on from the summary. When the last reply did not pause, an `error` event says so and nothing is sent |
 | `Stop(id)` | nothing: the reply ends; what it did stays. A reply paused at its step limit ends here: its pages are given back and `done` comes with `stopped` |
 | `Pick(kind)` | `{kind, name, path}` from the system picker for a `folder`, `file` or `picture`, readable until Bava quits; empty when cancelled |
 

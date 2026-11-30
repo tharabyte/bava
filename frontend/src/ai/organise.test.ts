@@ -55,6 +55,14 @@ describe('organising for the AI', () => {
     expect(d.relocate).not.toHaveBeenCalled();
   });
 
+  it('a page Bava refused is only noted: nothing is read or done', async () => {
+    const d = deps();
+    expect(await organise({ op: 'skipped', path: 'Notes.md', name: 'held', folder: '' }, d)).toMatchObject({ path: 'Notes.md', locked: false });
+    expect(d.index).not.toHaveBeenCalled();
+    expect(d.relocate).not.toHaveBeenCalled();
+    expect(d.trash).not.toHaveBeenCalled();
+  });
+
   it('a folder is made where asked', async () => {
     const answer = await organise({ op: 'folder', path: '', name: 'Archive', folder: 'Designs' }, deps());
     expect(answer.path).toBe('Designs/Archive');

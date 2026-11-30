@@ -56,6 +56,17 @@ describe('the round summary', () => {
     ]);
   });
 
+  it('pages another AI edits, or that the user stopped, are skipped', () => {
+    const summary = createSummary();
+    const none = { path: '', repaired: 0, skipped: [], missing: [], locked: false };
+    summary.organised({ op: 'skipped', path: 'Designs/Ingest.md', name: 'held', folder: '' }, none);
+    summary.organised({ op: 'skipped', path: 'Plan.md', name: 'stopped', folder: '' }, none);
+    expect(summary.end()?.skipped).toEqual([
+      { name: 'Ingest', what: 'being edited by another AI' },
+      { name: 'Plan', what: 'you stopped the AI on it' },
+    ]);
+  });
+
   it('a folder made counts as created', () => {
     const summary = createSummary();
     summary.organised({ op: 'folder', path: '', name: 'Archive', folder: '' }, { path: 'Archive', repaired: 0, skipped: [], missing: [], locked: false });

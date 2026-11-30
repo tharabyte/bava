@@ -1,0 +1,237 @@
+package chat
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strings"
+	"sync"
+
+	"github.com/zendev-sh/goai"
+	"github.com/zendev-sh/goai/provider"
+
+	"github.com/tharabyte/bava/internal/agent"
+	"github.com/tharabyte/bava/internal/model"
+)
+
+// MaxSteps is how many tool steps one reply may run.
+const MaxSteps = 20
+
+// drawRetries is how many times a broken diagram goes back to the model.
+const drawRetries = 2
+
+// Notes a reply leaves in the chat, by code; the window words them.
+const (
+	// NoteChecking: a diagram did not compile and went back to the model.
+	NoteChecking = "checking"
+	// NoteDiagramBroken: still broken after the retries; Args[0] is the error.
+	NoteDiagramBroken = "diagramBroken"
+	// NoteSummarised: older messages were summarised to fit the room.
+	NoteSummarised = "summarised"
+	// NotePictureLeftOut: Args[0] is the picture, Args[1] the model.
+	NotePictureLeftOut = "pictureLeftOut"
+)
+
+// Event is what a reply tells the window, as chat:event.
+type Event struct {
+	Chat string      `json:"chat"`
+	Kind string      `json:"kind"`
+	Text string      `json:"text,omitempty"`
+	Step *agent.Step `json:"step,omitempty"`
+	Note string      `json:"note,omitempty"`
+	Args []string    `json:"args,omitempty"`
+	Done *Done       `json:"done,omitempty"`
+}
+
+// Done is how a reply ended.
+type Done struct {
+	// Sent and Received are the tokens the app reported, over every step.
+	Sent     int `json:"sent"`
+	Received int `json:"received"`
+	// Prompt is the last step's sent tokens: how full the room was.
+	Prompt    int  `json:"prompt"`
+	Stopped   bool `json:"stopped"`
+	StepLimit bool `json:"stepLimit"`
+	// Failed says why the reply could not be had; empty when it was.
+	Failed string `json:"failed,omitempty"`
+	// Released is the pages the reply held, given back at its end.
+	Released []string `json:"released,omitempty"`
+}
+
+// Request is one message to answer.
+type Request struct {
+	Chat    string
+	Address string
+	Model   string
+	Editing bool
+	System  string
+	History []provider.Message
+	Message provider.Message
+	// Extra tools on the menu for this reply, such as the attached
+	// folder's.
+	Extra []agent.Tool
+}
+
+// Result is a reply as it ended: its words, and the messages to keep for
+// the next turn.
+type Result struct {
+	Text     string
+	Messages []provider.Message
+	Done     Done
+}
+
+// Replier answers messages with the user's model and Bava's tools.
+type Replier struct {
+	Look, Edit []agent.Tool
+	Claims     *agent.Claims
+	// Client talks to the model app; nil is Go's default.
+	Client *http.Client
+	Emit   func(Event)
+}
+
+func (r *Replier) emit(e Event) {
+	if r.Emit != nil {
+		r.Emit(e)
+	}
+}
+
+// Reply answers req, streaming to the window as it goes. Cancelling ctx is
+// the user's Stop. However it ends, the pages it claimed are given back.
+func (r *Replier) Reply(ctx context.Context, req Request) Result {
+	holder := "chat:" + req.Chat
+	look := append(append([]agent.Tool(nil), r.Look...), req.Extra...)
+	tools := ModelTools(look, r.Edit, req.Editing, holder)
+	known := map[string]bool{}
+	for _, t := range tools {
+		known[t.Name] = true
+	}
+	tools = r.guardDrawing(tools, req.Chat)
+
+	var mu sync.Mutex
+	subjects := map[string]string{}
+	step := func(id, tool, state, subject string) {
+		r.emit(Event{Chat: req.Chat, Kind: "step", Step: &agent.Step{ID: req.Chat + "-" + id, Tool: tool, State: state, Subject: subject}})
+	}
+
+	messages := append(append([]provider.Message(nil), req.History...), req.Message)
+	stream, err := goai.StreamText(ctx, model.Chat(r.Client, req.Address, req.Model),
+		goai.WithSystem(req.System),
+		goai.WithMessages(messages...),
+		goai.WithTools(tools...),
+		goai.WithMaxSteps(MaxSteps),
+		goai.WithMaxRetries(0),
+		goai.WithSequentialToolExecution(),
+		goai.WithOnToolCallStart(func(info goai.ToolCallStartInfo) {
+			if !known[info.ToolName] {
+				return
+			}
+			subject := agent.SubjectOf(info.Input)
+			mu.Lock()
+			subjects[info.ToolCallID] = subject
+			mu.Unlock()
+			step(info.ToolCallID, info.ToolName, agent.StepRunning, subject)
+		}),
+		goai.WithOnToolCall(func(info goai.ToolCallInfo) {
+			if errors.Is(info.Error, goai.ErrUnknownTool) {
+				step(info.ToolCallID, info.ToolName, agent.StepUnavailable, "")
+				return
+			}
+			mu.Lock()
+			subject := subjects[info.ToolCallID]
+			mu.Unlock()
+			state := agent.StepDone
+			if info.Error != nil {
+				state = agent.StepFailed
+			}
+			step(info.ToolCallID, info.ToolName, state, subject)
+		}),
+	)
+	res := Result{}
+	if err != nil {
+		res.Done.Failed = failure(req.Address, err)
+		return r.finish(ctx, req, holder, res)
+	}
+	var text strings.Builder
+	for chunk := range stream.Stream() {
+		if chunk.Type == provider.ChunkText && chunk.Text != "" {
+			text.WriteString(chunk.Text)
+			r.emit(Event{Chat: req.Chat, Kind: "text", Text: chunk.Text})
+		}
+	}
+	out := stream.Result()
+	res.Text = text.String()
+	res.Done.Sent, res.Done.Received = out.TotalUsage.InputTokens, out.TotalUsage.OutputTokens
+	if n := len(out.Steps); n > 0 {
+		res.Done.Prompt = out.Steps[n-1].Usage.InputTokens
+	}
+	res.Done.StepLimit = out.StepsExhausted
+	if err := stream.Err(); err != nil && ctx.Err() == nil {
+		res.Done.Failed = failure(req.Address, err)
+	}
+	if ctx.Err() == nil && res.Done.Failed == "" {
+		res.Messages = out.ResponseMessages
+	}
+	return r.finish(ctx, req, holder, res)
+}
+
+// finish ends the reply: Stop noted, claims given back, the window told.
+func (r *Replier) finish(ctx context.Context, req Request, holder string, res Result) Result {
+	if ctx.Err() != nil {
+		// The library does not report a Stop: the reply's context says it.
+		res.Done.Stopped = true
+		res.Done.Failed = ""
+	}
+	if r.Claims != nil {
+		res.Done.Released = r.Claims.ReleaseHolder(holder)
+	}
+	done := res.Done
+	r.emit(Event{Chat: req.Chat, Kind: "done", Done: &done})
+	return res
+}
+
+// guardDrawing lets a broken diagram go back to the model at most twice in
+// one reply: each failure shows the checking line, and after the last the
+// chat shows the error and further drawing is refused without compiling.
+func (r *Replier) guardDrawing(tools []goai.Tool, chat string) []goai.Tool {
+	failures := 0
+	var mu sync.Mutex
+	for i, t := range tools {
+		if t.Name != "draw_diagram" {
+			continue
+		}
+		run := t.Execute
+		tools[i].Execute = func(ctx context.Context, input json.RawMessage) (string, error) {
+			mu.Lock()
+			gaveUp := failures > drawRetries
+			mu.Unlock()
+			if gaveUp {
+				return "", errors.New("The diagram still did not compile after two retries, so nothing was placed. Stop drawing and tell the user what is wrong.")
+			}
+			out, err := run(ctx, input)
+			if err == nil {
+				mu.Lock()
+				failures = 0
+				mu.Unlock()
+				return out, nil
+			}
+			mu.Lock()
+			failures++
+			n := failures
+			mu.Unlock()
+			if n <= drawRetries {
+				r.emit(Event{Chat: chat, Kind: "note", Note: NoteChecking})
+			} else {
+				r.emit(Event{Chat: chat, Kind: "note", Note: NoteDiagramBroken, Args: []string{err.Error()}})
+			}
+			return out, err
+		}
+	}
+	return tools
+}
+
+// failure is why the app could not answer, as the system said; the window
+// words the rest, naming the address.
+func failure(_ string, err error) string {
+	return err.Error()
+}

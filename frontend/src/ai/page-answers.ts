@@ -35,15 +35,15 @@ export type PageAnswerDeps = {
    * locked.
    */
   claimOpen(path: string): Promise<boolean>;
-  /** The AI's changes to the open page, in its editor and scene. */
-  applyOpen(path: string, edit: PageEdit): Promise<ApplyAnswer>;
+  /** The AI's changes to the open page, in its editor and scene; `holder` is whose they are. */
+  applyOpen(path: string, edit: PageEdit, holder: string): Promise<ApplyAnswer>;
   /** The AI's changes to a page not on screen, in the page worker. */
-  applyClosed(path: string, file: { source: string; scene: Scene }, edit: PageEdit): Promise<ApplyAnswer>;
+  applyClosed(path: string, file: { source: string; scene: Scene }, edit: PageEdit, holder: string): Promise<ApplyAnswer>;
   /** Whether the AI holds the page now: a Stop between ask and answer refuses. */
   holds(path: string): boolean;
 };
 
-type ApplyArgs = { path: string; edit: PageEdit; file: { source: string; scene: Scene } | null };
+type ApplyArgs = { path: string; edit: PageEdit; file: { source: string; scene: Scene } | null; holder?: string };
 
 type ClaimArgs = { path: string; file: { source: string; scene: Scene } | null };
 
@@ -80,12 +80,12 @@ export function pageAnswers(deps: PageAnswerDeps) {
     },
 
     apply: async (args: unknown) => {
-      const { path, edit, file } = args as ApplyArgs;
+      const { path, edit, file, holder = 'agent' } = args as ApplyArgs;
       if (!deps.holds(path)) throw new AnswerError(`The user stopped the AI on ${path}; nothing was applied.`);
-      if (file) return deps.applyClosed(path, file, edit);
+      if (file) return deps.applyClosed(path, file, edit, holder);
       const open = deps.open();
       if (!open || open.path !== path) throw new AnswerError(`${path} is no longer the open page; read it again.`);
-      return deps.applyOpen(path, edit);
+      return deps.applyOpen(path, edit, holder);
     },
 
     selection: (_args?: unknown) => {

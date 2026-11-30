@@ -69,6 +69,20 @@ removed by the AI, never added or changed: an address can carry the user's
 text to another site on a click or a load. A rewrite keeps every web link it
 does not remove.
 
+## A model on this computer
+The user picks the kind of app and Bava fills in its usual address; Bava
+calls that one address only on Connect, choosing a model and sending, never
+by itself. Every app is spoken to in the common format (`internal/model`).
+Bava never asks an app for more room: it reads the room the app reports,
+else 4,096, the user can change it, and older messages are summarised
+before a chat would pass three quarters of it. One reply runs at most 20
+tool steps.
+
+## Claims have holders
+The user's agent holds its claims as `agent`, a chat's reply as
+`chat:<id>`. The other may not claim or change a held page; a reply's end
+releases only its own; Stop ends whichever holds the page.
+
 ## Transcripts are Bava's state, not work product
 `<data dir>/bava/chats/<escaped Space path>/<chat id>.jsonl`, chats per
 Space, append-only (a crash costs a line; unknown keys survive). Detached

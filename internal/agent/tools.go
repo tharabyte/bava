@@ -106,10 +106,14 @@ func (e edit) claimPage(ctx context.Context, in pathIn) (string, error) {
 		return "", err
 	}
 	path, file := at.path, at.file
-	if err := e.claims.Check(path); err == nil {
+	holder := HolderOf(ctx)
+	var held *HeldError
+	if err := e.claims.CheckFor(holder, path); err == nil {
 		return fmt.Sprintf("You already hold %s.", path), nil
 	} else if errors.Is(err, ErrStopped) {
 		return "", stoppedRefusal(path)
+	} else if errors.As(err, &held) {
+		return "", heldRefusal(path, held)
 	}
 	answer, err := ask[claimAnswer](ctx, e.page, askClaim, claimArgs{Path: path, File: file})
 	if err != nil {
@@ -122,7 +126,10 @@ func (e edit) claimPage(ctx context.Context, in pathIn) (string, error) {
 		e.claims.tell()
 		return "", refuse("%s is locked. Ask the user to unlock it if they want it changed.", path)
 	}
-	if err := e.claims.Take(path); err != nil {
+	if err := e.claims.TakeFor(holder, path); err != nil {
+		if errors.As(err, &held) {
+			return "", heldRefusal(path, held)
+		}
 		return "", stoppedRefusal(path)
 	}
 	return fmt.Sprintf("Claimed %s. It is read-only for the user until you release it. Read it with read_page before changing it.", path), nil
@@ -132,9 +139,14 @@ func stoppedRefusal(path string) error {
 	return refuse("The user stopped the AI on %s. Leave it unless they ask again.", path)
 }
 
-func (e edit) releasePage(_ context.Context, in pathIn) (string, error) {
+// heldRefusal: another AI is editing the page; it is not this one's to take.
+func heldRefusal(path string, held *HeldError) error {
+	return refuse("%s is being edited by %s. Leave it until it is released.", path, heldBy(held.Holder))
+}
+
+func (e edit) releasePage(ctx context.Context, in pathIn) (string, error) {
 	path := filepath.ToSlash(filepath.Clean(in.Path))
-	if !e.claims.Release(path) {
+	if !e.claims.ReleaseFor(HolderOf(ctx), path) {
 		return fmt.Sprintf("%s was not claimed.", path), nil
 	}
 	return fmt.Sprintf("Released %s.", path), nil

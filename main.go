@@ -17,6 +17,7 @@ import (
 	"github.com/tharabyte/bava/internal/access"
 	"github.com/tharabyte/bava/internal/agent"
 	"github.com/tharabyte/bava/internal/app"
+	"github.com/tharabyte/bava/internal/chat"
 	"github.com/tharabyte/bava/internal/config"
 	"github.com/tharabyte/bava/internal/logs"
 	"github.com/tharabyte/bava/internal/pdfprint"
@@ -92,9 +93,10 @@ func main() {
 		return true
 	}, agent.AskTimeout)
 	// The pages the AI holds, read-only for the user; the window shows them.
-	claims := agent.NewClaims(func(pages []string) {
+	var claims *agent.Claims
+	claims = agent.NewClaims(func([]string) {
 		if w := current.Load(); w != nil {
-			w.Event.Emit(app.AgentClaimsEvent, pages)
+			w.Event.Emit(app.AgentClaimsEvent, claims.List())
 		}
 	})
 	// The plug a user's own agent connects to, off until AI settings turn it on.
@@ -108,14 +110,31 @@ func main() {
 			}
 		},
 		Changed: func(status agent.Status) {
-			// With no agent left, every page is the user's again.
+			// With no agent left, every page it held is the user's again.
 			if status.Connected == 0 {
-				claims.ReleaseAll()
+				claims.ReleaseHolder(agent.Agent)
 			}
 			if w := current.Load(); w != nil {
 				w.Event.Emit(app.AgentStatusEvent, status)
 			}
 		},
+	})
+	// A chat with a model on this computer: the agent's menu, its own claims.
+	chatsDir, err := chat.ChatsDir()
+	if err != nil {
+		chatsDir = ""
+	}
+	chats := app.NewChatService(app.ChatServiceOptions{
+		Look:   agent.LookTools(asker),
+		Edit:   agent.EditTools(asker, claims),
+		Claims: claims,
+		Store:  chat.Store{Dir: chatsDir},
+		Emit: func(e chat.Event) {
+			if w := current.Load(); w != nil {
+				w.Event.Emit(app.ChatEvent, e)
+			}
+		},
+		Choose: app.ChooseForChat,
 	})
 	// Only a -tags e2e build has a driver and answers pickers itself.
 	driver, answers := smokeRun(current.Load, func() { _ = session.Close() }, func() []string {
@@ -176,6 +195,8 @@ func main() {
 		application.NewService(menus),
 		application.NewService(logService),
 		application.NewService(app.NewAgentService(app.AgentServiceOptions{Asker: asker, Plug: plug, Claims: claims})),
+		application.NewService(app.NewModelService(nil)),
+		application.NewService(chats),
 	}
 	if answers.chooseFolder != nil {
 		services = append(services, driver)

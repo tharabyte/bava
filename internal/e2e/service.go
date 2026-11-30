@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -43,6 +44,8 @@ type Service struct {
 	// the user's agent keeps it; agentAt is the address and code it used.
 	agent   *mcp.ClientSession
 	agentAt string
+	// model is the stand-in model app a walk connects AI settings to.
+	model net.Listener
 }
 
 // NewService is the service a -tags e2e build registers.

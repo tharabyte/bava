@@ -241,3 +241,24 @@ describe('a page the AI holds', () => {
     expect(history.current.elements.map((e) => e.id)).toEqual(['a']);
   });
 });
+
+describe('joining a step', () => {
+  it('folds a joined change into the step before, so one undo takes both back', () => {
+    const history = createHistory({ elements: [] });
+    history.mutate((d) => void d.elements.push({ id: 'a', type: 'rect', x: 0, y: 0, w: 10, h: 10, z: 1 } as never), 'ai');
+    history.mutate((d) => void d.elements.push({ id: 'b', type: 'rect', x: 20, y: 0, w: 10, h: 10, z: 2 } as never), 'ai', true);
+    expect(history.current.elements.map((e) => e.id)).toEqual(['a', 'b']);
+    history.undo();
+    expect(history.current.elements).toEqual([]);
+    expect(history.canUndo).toBe(false);
+    history.redo();
+    expect(history.current.elements.map((e) => e.id)).toEqual(['a', 'b']);
+  });
+
+  it('starts a step of its own with nothing before it', () => {
+    const history = createHistory({ elements: [] });
+    history.mutate((d) => void d.elements.push({ id: 'a', type: 'rect', x: 0, y: 0, w: 10, h: 10, z: 1 } as never), 'ai', true);
+    history.undo();
+    expect(history.current.elements).toEqual([]);
+  });
+});

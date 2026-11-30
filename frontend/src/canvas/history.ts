@@ -79,9 +79,10 @@ export function createHistory(initial: SceneData) {
      * Attached arrows are re-aimed inside the same recipe, so every edit path
      * gets it without remembering to ask, and the re-routing is part of the
      * step it belongs to: one undo puts the shape and its arrows back
-     * together (`.ai/rules/canvas.md`).
+     * together (`.ai/rules/canvas.md`). `join` folds the change into the
+     * step before, as a reply's changes are one step.
      */
-    mutate(recipe: (draft: SceneData) => void, from: ChangeFrom = 'user'): void {
+    mutate(recipe: (draft: SceneData) => void, from: ChangeFrom = 'user', join = false): void {
       if (held && from === 'user') return;
       const [next, forward, inverse] = produceWithPatches(current, (draft) => {
         recipe(draft);
@@ -101,7 +102,9 @@ export function createHistory(initial: SceneData) {
       if (forward.length === 0 || !differs(current, next)) return;
 
       current = next;
-      past.push({ forward, inverse });
+      const last = past.at(-1);
+      if (join && last) past[past.length - 1] = { forward: [...last.forward, ...forward], inverse: [...inverse, ...last.inverse] };
+      else past.push({ forward, inverse });
       future.length = 0;
     },
 

@@ -211,3 +211,68 @@ func (p *failingClaim) Ask(ctx context.Context, kind string, args any) (json.Raw
 	}
 	return p.standIn.Ask(ctx, kind, args)
 }
+
+func TestReplyEndReleasesOnlyItsClaims(t *testing.T) {
+	c := NewClaims(nil)
+	_ = c.Take("Agent.md")
+	_ = c.TakeFor("chat:1", "Chat.md")
+	_ = c.TakeFor("chat:1", "Other.md")
+	got := c.ReleaseHolder("chat:1")
+	if !slices.Equal(got, []string{"Chat.md", "Other.md"}) {
+		t.Fatalf("released %v", got)
+	}
+	if !slices.Equal(c.Held(), []string{"Agent.md"}) {
+		t.Fatalf("held after the reply ended: %v", c.Held())
+	}
+}
+
+func TestHeldPageRefusedToTheOther(t *testing.T) {
+	c := NewClaims(nil)
+	_ = c.Take("Notes.md")
+	var held *HeldError
+	if err := c.TakeFor("chat:1", "Notes.md"); !errors.As(err, &held) || held.Holder != Agent {
+		t.Fatalf("a chat claiming the agent's page: %v", err)
+	}
+	if err := c.CheckFor("chat:1", "Notes.md"); !errors.As(err, &held) {
+		t.Fatalf("a chat changing the agent's page: %v", err)
+	}
+	if c.ReleaseFor("chat:1", "Notes.md") {
+		t.Fatal("a chat released the agent's page")
+	}
+	_ = c.TakeFor("chat:1", "Chat.md")
+	if err := c.Take("Chat.md"); !errors.As(err, &held) || held.Holder != "chat:1" {
+		t.Fatalf("the agent claiming a chat's page: %v", err)
+	}
+}
+
+func TestStopEndsWhicheverHolds(t *testing.T) {
+	c := NewClaims(nil)
+	_ = c.TakeFor("chat:1", "Chat.md")
+	_ = c.TakeFor("chat:1", "Other.md")
+	c.Stop("Chat.md")
+	if err := c.CheckFor("chat:1", "Chat.md"); !errors.Is(err, ErrStopped) {
+		t.Fatalf("a chat's change after Stop: %v", err)
+	}
+	if !slices.Equal(c.Held(), []string{"Other.md"}) {
+		t.Fatalf("held: %v", c.Held())
+	}
+}
+
+func TestClaimsListSaysWhoHolds(t *testing.T) {
+	c := NewClaims(nil)
+	_ = c.Take("B.md")
+	_ = c.TakeFor("chat:7", "A.md")
+	want := []Claim{{Page: "A.md", Holder: "chat:7"}, {Page: "B.md", Holder: Agent}}
+	if got := c.List(); !slices.Equal(got, want) {
+		t.Fatalf("list %v", got)
+	}
+}
+
+func TestHolderTravelsInTheContext(t *testing.T) {
+	if HolderOf(context.Background()) != Agent {
+		t.Fatal("no holder is not the agent")
+	}
+	if HolderOf(WithHolder(context.Background(), "chat:3")) != "chat:3" {
+		t.Fatal("the holder was lost")
+	}
+}

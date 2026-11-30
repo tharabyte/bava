@@ -4,6 +4,7 @@
    * libraries and the wiring between them.
    */
   import { onMount, tick, untrack } from 'svelte';
+  import { SvelteMap } from 'svelte/reactivity';
   import { CanvasStage } from './canvas/stage';
   import { createViewport } from './canvas/viewport';
   import { createTools } from './canvas/tools.svelte';
@@ -155,9 +156,14 @@
   import { Browser, Events } from '@wailsio/runtime';
   import { AnswerError, listenForAsks } from './ai/answers';
   import AgentPane from './ai/AgentPane.svelte';
+  import AIPane from './ai/AIPane.svelte';
+  import { createChatPane } from './ai/chat-pane.svelte';
+  import type { Attachment, ChatEvent, ChatRecord } from './ai/chat.svelte';
+  import type { ChatInfo } from './ai/chat-list';
+  import { createLocalModel, type ModelReport } from './settings/local-model.svelte';
   import AISection from './settings/AISection.svelte';
   import { createAgentView, type AgentStatus, type Step } from './ai/agent-status.svelte';
-  import { createClaims, TYPING_PAUSE, waitForPause } from './ai/claims.svelte';
+  import { createClaims, TYPING_PAUSE, waitForPause, type Claim } from './ai/claims.svelte';
   import { createBefore } from './ai/before';
   import { createSummary } from './ai/summary.svelte';
   import ClaimBar from './ai/ClaimBar.svelte';
@@ -174,7 +180,7 @@
   import { followAction, followBeside, joinFile, outsideTarget, resolveLink, type Move } from './docs/links';
   import { relinkEdits } from './docs/page-links';
   import { addMedia, type MediaFile } from './docs/add-media';
-  import { AgentService, ExportService, FileService, IconService, LogService, MenuService, SpaceService } from '../bindings/github.com/tharabyte/bava/internal/app';
+  import { AgentService, ChatService, ExportService, FileService, IconService, LogService, MenuService, ModelService, SpaceService } from '../bindings/github.com/tharabyte/bava/internal/app';
   import { t } from './i18n/t';
   import { createSearch } from './files/search.svelte';
   import type { SearchHit } from './files/space.svelte';
@@ -534,6 +540,115 @@
   /** The user's Stop on a page the AI holds: what it changed stays, nothing more comes. */
   function stopClaim(page: string) {
     void AgentService.StopClaim(page);
+  }
+  // A model on this computer, as AI settings connect it; nothing is called before Connect.
+  const localModel = createLocalModel(
+    {
+      connect: async (kind, address) => {
+        const answer = await ModelService.Connect(kind, address);
+        return { models: answer.models ?? [], problem: answer.problem };
+      },
+      read: async (kind, address, model) => (await ModelService.Read(kind, address, model)) as ModelReport,
+    },
+    { get local() { return settingsState.local; }, setLocal: (changes) => settingsState.setLocal(changes).then(reportSettingsError).then(() => '') },
+  );
+  // The chat with that model: the open chat, the message box, the Space's chats.
+  const chatPane = createChatPane(
+    {
+      chats: async (root) => ((await ChatService.Chats(root)) ?? []) as unknown as ChatInfo[],
+      open: async (root, id) => {
+        const opened = await ChatService.Open(root, id);
+        return { records: (opened.records ?? []) as unknown as ChatRecord[], needsPicking: opened.needsPicking ?? [] };
+      },
+      newId: () => ChatService.New(),
+      send: (root, id, draft) => ChatService.Send(root, id, draft),
+      retry: (root, id, draft) => ChatService.Retry(root, id, draft),
+      stop: async (id) => void (await ChatService.Stop(id)),
+      pick: async (kind) => {
+        try {
+          const picked = await ChatService.Pick(kind);
+          return picked.path ? (picked as Attachment) : null;
+        } catch (error) {
+          void report(error, 'attach');
+          return null;
+        }
+      },
+    },
+    { space: () => space.root, openPage: () => openRel },
+  );
+  // What the AI pane shows: the chat once a model is set up, else the agent's
+  // view while agents are allowed, else the three ways in.
+  const aiMode = $derived(
+    localModel.setUp ? (chatPane.view === 'agent' ? 'agent' : chatPane.view) : settingsState.allowAgents || agentView.current.on ? 'agent' : 'setup',
+  );
+  let aiPaneShown: AIPane | undefined = $state();
+  // The Space's pages, for Attach ▸ A page from this Space.
+  let attachablePages = $state.raw<{ name: string; path: string }[]>([]);
+  $effect(() => {
+    void space.root;
+    untrack(() => {
+      void chatPane.spaceChanged();
+      void space.index(false).then((pages) => (attachablePages = (pages ?? []).map(({ name, path }) => ({ name, path }))));
+    });
+  });
+  // The selection on the page or canvas goes with a message as a chip.
+  $effect(() => {
+    const shapes = selectedIds.length;
+    untrack(() => chatPane.composer.select({ shapes, text: shapes > 0 ? '' : (docPane?.selectedText() ?? '') }));
+  });
+  $effect(() => {
+    const follow = () => {
+      if (selectedIds.length === 0) chatPane.composer.select({ shapes: 0, text: docPane?.selectedText() ?? '' });
+    };
+    document.addEventListener('selectionchange', follow);
+    return () => document.removeEventListener('selectionchange', follow);
+  });
+
+  // A chat reply's changes to the open page, by page: its later changes join
+  // the first, so one ⌘Z takes the reply's changes back. A page given back
+  // ends it.
+  const replyEdits = new SvelteMap<string, string>();
+
+  /** A change applied for the AI: counted in the summary of whoever made it. */
+  function recordChange(holder: string, path: string, report: { applied: string[]; refused: string[] }) {
+    if (holder === 'agent') roundSummary.record(path, report);
+    else if (holder === `chat:${chatPane.chat.id}`) chatPane.chat.changed(path, report);
+  }
+
+  /** View ▸ Ask AI About Selection: the pane open, the selection attached, the cursor in the box. */
+  function askAIAboutSelection() {
+    if (!view.showsAI) view.toggleAI();
+    if (localModel.setUp) chatPane.view = 'chat';
+    chatPane.composer.select({ shapes: 0, text: '' });
+    chatPane.composer.select({ shapes: selectedIds.length, text: selectedIds.length > 0 ? '' : (docPane?.selectedText() ?? '') });
+    void tick().then(() => aiPaneShown?.focus());
+  }
+
+  /** Attach's entries: this page and the selection when there are, a page of the Space, a folder, a file, a picture. */
+  const attachItems = $derived.by((): MenuNode[] => {
+    const items: MenuNode[] = [];
+    if (openRel) items.push({ kind: 'item', id: 'page', label: t('chat.attach.page'), keys: '' });
+    if (chatPane.composer.selection === null && (selectedIds.length > 0)) items.push({ kind: 'item', id: 'selection', label: t('chat.attach.selection'), keys: '' });
+    if (attachablePages.length > 0) {
+      items.push({
+        kind: 'submenu',
+        id: 'pages',
+        label: t('chat.attach.otherPage'),
+        items: attachablePages.slice(0, 200).map((page) => ({ kind: 'item' as const, id: `page:${page.path}`, label: page.name, keys: '' })),
+      });
+    }
+    items.push({ kind: 'separator' });
+    items.push({ kind: 'item', id: 'folder', label: t('chat.attach.folder'), keys: '' });
+    items.push({ kind: 'item', id: 'file', label: t('chat.attach.file'), keys: '' });
+    items.push({ kind: 'item', id: 'picture', label: t('chat.attach.picture'), keys: '' });
+    return items;
+  });
+
+  function attachChosen(id: string) {
+    if (id === 'page' && openRel) chatPane.attachPage(openRel);
+    else if (id === 'selection') chatPane.composer.select({ shapes: selectedIds.length, text: '' });
+    else if (id.startsWith('page:')) chatPane.attachPage(id.slice('page:'.length));
+    else if (id === 'folder' || id === 'file' || id === 'picture') void chatPane.attach(id);
   }
   // Pages the AI changed off screen, as they were before, for ⌘Z on opening.
   const before = createBefore();
@@ -3366,6 +3481,7 @@
     'view.canvas': () => view.setMode('canvas'),
     'view.files': () => view.toggleFiles(),
     'view.ai': () => view.toggleAI(),
+    'view.askAI': () => askAIAboutSelection(),
     'view.zoomIn': () => zoomTo(viewport.zoom * 1.2),
     'view.zoomOut': () => zoomTo(viewport.zoom / 1.2),
     'view.actualSize': () => zoomTo(1),
@@ -3992,10 +4108,18 @@
       agentView.step(step);
       if (step.tool === 'create_page' && step.state === 'done') roundSummary.created(step.subject);
     });
+    // A chat's reply: its words, steps, notes and end.
+    const offChat = Events.On('chat:event', (event) => {
+      const e = event.data as ChatEvent;
+      chatPane.chat.event(e);
+      if (e.kind === 'done' && space.root) void space.refresh();
+    });
     // A page the agent created arrives claimed: the tree is read again to show it.
     const offAgentClaims = Events.On('agent:claims', (event) => {
-      claims.set((event.data as string[] | null) ?? []);
-      roundSummary.claims(claims.pages);
+      const held = (event.data as Claim[] | null) ?? [];
+      claims.set(held);
+      for (const [page, holder] of replyEdits) if (!held.some((c) => c.page === page && c.holder === holder)) replyEdits.delete(page);
+      roundSummary.claims(claims.heldBy('agent'));
       if (space.root) void space.refresh();
     });
     // The user's own agent asks what only the window knows.
@@ -4016,20 +4140,22 @@
         // Claiming the open page: the user's words saved first, then read-only.
         // The AI's changes: the open page in its editor and scene, then saved;
         // a page not on screen in the worker, its state from before kept.
-        applyOpen: async (path, change) => {
+        applyOpen: async (path, change, holder) => {
           const view = docPane?.editorView();
           if (!view) throw new AnswerError(`${path} is not shown yet; try again.`);
           const screened = await screenAgentChange(path, change);
           const drawn = expandDiagrams(screened.edit, history.current.elements, { fit: fitArriving, resolveIcon: resolveD2Icon });
-          const answer = applyToOpen(path, { view, history, pageLocked: docPane?.pageLocked() ?? false }, drawn, fitter);
+          const join = holder.startsWith('chat:') && replyEdits.get(path) === holder;
+          const answer = applyToOpen(path, { view, history, pageLocked: docPane?.pageLocked() ?? false }, drawn, fitter, join);
+          if (holder.startsWith('chat:') && answer.report.applied.length > 0) replyEdits.set(path, holder);
           answer.report.refused.unshift(...screened.refused);
           answer.report.applied.push(...screened.notes);
-          if (!answer.stale && !answer.locked) roundSummary.record(path, answer.report);
+          if (!answer.stale && !answer.locked) recordChange(holder, path, answer.report);
           commit();
           if (answer.report.applied.length > 0) await save();
           return answer;
         },
-        applyClosed: async (path, file, change) => {
+        applyClosed: async (path, file, change, holder) => {
           const theme = Object.fromEntries(SIZING_VARIABLES.map((name) => [name, readRootVariable(name)]));
           const existing = ((file.scene as { elements?: SceneElement[] }).elements ?? []) as SceneElement[];
           const screened = await screenAgentChange(path, change);
@@ -4038,7 +4164,7 @@
           answer.report.refused.unshift(...screened.refused);
           answer.report.applied.push(...screened.notes);
           if (answer.file) before.remember(path, file);
-          if (answer.file) roundSummary.record(path, answer.report);
+          if (answer.file) recordChange(holder, path, answer.report);
           return answer;
         },
         claimOpen: async (path) => {
@@ -4056,6 +4182,7 @@
       offAgentStatus();
       offAgentStep();
       offAgentClaims();
+      offChat();
       removeErrorHandlers();
       offAppError();
       offProgress();
@@ -4302,11 +4429,22 @@
     onPortChange={(port) => void settingsState.setAgentPort(port).then(reportSettingsError).then(configureAgent)}
     onNewCode={() => void AgentService.NewCode().then((status) => agentView.status(status as AgentStatus))}
     onCopy={(text) => void copyText(text, t('settings.ai.copied'))}
+    local={settingsState.local}
+    localState={localModel.state}
+    models={localModel.models}
+    localProblem={localModel.problem}
+    roomFrom={localModel.roomFrom}
+    onPickApp={(app) => void localModel.pickApp(app)}
+    onAddress={(address) => void localModel.setAddress(address)}
+    onConnect={() => void localModel.connect()}
+    onChooseModel={(model) => void localModel.choose(model)}
+    onRoom={(room) => void localModel.setRoom(room)}
   />
 {/snippet}
 
-{#snippet aiPane()}
+{#snippet agentPane()}
   <AgentPane
+    bare
     status={agentView.current}
     lines={agentView.lines}
     claimed={claims.pages}
@@ -4320,6 +4458,24 @@
       agentView.clear();
       roundSummary.clear();
     }}
+    onClose={() => view.toggleAI()}
+  />
+{/snippet}
+
+{#snippet aiPaneView()}
+  <AIPane
+    bind:this={aiPaneShown}
+    pane={chatPane}
+    mode={aiMode}
+    model={settingsState.local.localModel}
+    {attachItems}
+    agent={agentPane}
+    onAttach={attachChosen}
+    onOpenSettings={() => {
+      settingsSection = 'ai';
+      settingsOpen = true;
+    }}
+    onOpenLink={(url) => void Browser.OpenURL(url)}
     onClose={() => view.toggleAI()}
   />
 {/snippet}
@@ -4357,7 +4513,7 @@
   {view}
   bind:settingsOpen
   {settingsSection}
-  ai={aiPane}
+  ai={aiPaneView}
   settings={[
     { value: 'files', label: t('settings.files'), icon: 'folder', content: filesSettings },
     { value: 'canvas', label: t('settings.canvas'), icon: 'grid', content: canvasSettings },

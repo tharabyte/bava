@@ -2,7 +2,8 @@
   /**
    * Settings ▸ AI: whether the AI may edit pages, and the user's own agent
    * (allowed or not, the address and the connection code with Copy and New
-   * code, how many are connected, the port).
+   * code, how many are connected, the port), and a model on this computer
+   * (the app, its address, Connect, the model and its room).
    *
    * Presentational. The caller holds the values and applies changes.
    */
@@ -12,6 +13,8 @@
   import Tooltip from '../components/Tooltip.svelte';
   import { t } from '../i18n/t';
   import type { AgentStatus } from '../ai/agent-status.svelte';
+  import Select from '../components/Select.svelte';
+  import { LOCAL_APPS, type LocalApp, type LocalSettings, type LocalState, type RoomFrom } from './local-model.svelte';
 
   type Props = {
     allowEdits: boolean;
@@ -23,9 +26,61 @@
     onPortChange: (port: number) => void;
     onNewCode: () => void;
     onCopy: (text: string) => void;
+    local: LocalSettings;
+    localState: LocalState;
+    models: string[];
+    localProblem: string;
+    roomFrom: RoomFrom;
+    onPickApp: (app: LocalApp) => void;
+    onAddress: (address: string) => void;
+    onConnect: () => void;
+    onChooseModel: (model: string) => void;
+    onRoom: (room: number) => void;
   };
 
-  let { allowEdits, allowAgents, port, status, onAllowEditsChange, onAllowAgentsChange, onPortChange, onNewCode, onCopy }: Props = $props();
+  let {
+    allowEdits,
+    allowAgents,
+    port,
+    status,
+    onAllowEditsChange,
+    onAllowAgentsChange,
+    onPortChange,
+    onNewCode,
+    onCopy,
+    local,
+    localState,
+    models,
+    localProblem,
+    roomFrom,
+    onPickApp,
+    onAddress,
+    onConnect,
+    onChooseModel,
+    onRoom,
+  }: Props = $props();
+
+  const appName = (app: string) => (app === 'ollama' || app === 'lmstudio' || app === 'other' ? t(`settings.ai.local.app.${app}`) : '');
+  const apps = LOCAL_APPS.map((app) => ({ value: app as string, label: appName(app) }));
+  const modelOptions = $derived(
+    (models.length > 0 ? models : local.localModel ? [local.localModel] : []).map((m) => ({ value: m, label: m })),
+  );
+  const localStatus = $derived(
+    localState === 'connected'
+      ? models.length === 1
+        ? t('settings.ai.local.connected.one')
+        : t('settings.ai.local.connected').replace('{count}', String(models.length))
+      : t('settings.ai.local.notConnected'),
+  );
+  const roomLine = $derived(
+    roomFrom === 'you'
+      ? t('settings.ai.local.room.you')
+      : roomFrom === 'app'
+        ? t('settings.ai.local.room.app').replaceAll('{app}', appName(local.localApp))
+        : roomFrom === 'default'
+          ? t('settings.ai.local.room.default')
+          : '',
+  );
 
   const problem = $derived(
     status.problem === 'portInUse'
@@ -85,6 +140,70 @@
     <p class="hint">{t('settings.ai.connect.hint')}</p>
     {#if !status.codeKept}<p class="hint">{t('settings.ai.codeNotKept')}</p>{/if}
   {/if}
+
+  <h3 class="heading spaced">
+    <span>{t('settings.ai.local')}</span>
+    {#if local.localApp}
+      <span class="status" data-connected={localState === 'connected' || undefined} data-local-status>
+        <span class="dot" aria-hidden="true"></span>{localStatus}
+      </span>
+    {/if}
+  </h3>
+  <p class="hint">{t('settings.ai.local.hint')}</p>
+  <div class="kv" data-local-model>
+    <span class="k">{t('settings.ai.local.app')}</span>
+    <span class="pick">
+      <Select
+        label={t('settings.ai.local.app')}
+        value={local.localApp}
+        options={local.localApp ? apps : [{ value: '', label: t('settings.ai.local.app.none') }, ...apps]}
+        onValueChange={(app) => app && onPickApp(app as LocalApp)}
+      />
+    </span>
+    <span></span>
+    {#if local.localApp}
+      <span class="k">{t('settings.ai.local.address')}</span>
+      <input
+        class="field"
+        data-local-address
+        type="text"
+        spellcheck="false"
+        value={local.localAddress}
+        placeholder={t('settings.ai.local.address.other')}
+        aria-label={t('settings.ai.local.address')}
+        onchange={(event) => onAddress((event.currentTarget as HTMLInputElement).value)}
+      />
+      <button
+        type="button"
+        class="bava-button"
+        class:primary={localState !== 'connected'}
+        data-local-connect
+        disabled={localState === 'connecting' || local.localAddress.trim() === ''}
+        onclick={onConnect}>{localState === 'connecting' ? t('settings.ai.local.connecting') : t('settings.ai.local.connect')}</button
+      >
+      {#if modelOptions.length > 0}
+        <span class="k">{t('settings.ai.local.model')}</span>
+        <span class="pick">
+          <Select label={t('settings.ai.local.model')} value={local.localModel} options={modelOptions} onValueChange={(m) => onChooseModel(m)} />
+        </span>
+        <span></span>
+        <span class="k">{t('settings.ai.local.room')}</span>
+        <span class="room">
+          <NumberField label={t('settings.ai.local.room')} value={local.localRoom} min={256} step={1024} onValueChange={(next) => next >= 256 && next !== local.localRoom && onRoom(next)} />
+          <span class="unit">{t('settings.ai.local.tokens')}</span>
+        </span>
+        <span></span>
+      {/if}
+    {/if}
+  </div>
+  {#if local.localApp && localState !== 'connected' && localState !== 'failed' && modelOptions.length === 0}
+    <p class="hint">
+      {local.localApp === 'other' ? t('settings.ai.local.before.other') : t('settings.ai.local.before').replace('{app}', appName(local.localApp))}
+    </p>
+  {/if}
+  {#if localState === 'connected' && models.length === 0}<p class="hint">{t('settings.ai.local.noModels')}</p>{/if}
+  {#if roomLine && modelOptions.length > 0}<p class="hint" data-room-from={roomFrom}>{roomLine}</p>{/if}
+  {#if localProblem}<p class="hint problem" role="alert">{localProblem}</p>{/if}
 </section>
 
 <style>
@@ -183,5 +302,33 @@
   .actions {
     display: flex;
     gap: var(--space-1);
+  }
+
+  .pick {
+    min-width: 0;
+  }
+
+  .field {
+    min-width: 0;
+    height: var(--size-field);
+    padding: 0 var(--space-2);
+    box-sizing: border-box;
+    border: var(--border-width) solid var(--color-border-strong);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    font-family: var(--font-data);
+    font-size: var(--text-mono-status);
+    color: var(--color-text-primary);
+  }
+
+  .room {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    inline-size: calc(var(--space-6) * 6);
+  }
+
+  .unit {
+    color: var(--color-text-muted);
   }
 </style>

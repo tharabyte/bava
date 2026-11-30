@@ -56,7 +56,24 @@ type Settings struct {
 	// AllowAIEdits is whether any AI may change pages; off, the AI only
 	// reads and answers. Off by default.
 	AllowAIEdits bool `json:"allowAIEdits"`
+	// LocalApp is the kind of model app on this computer the user picked:
+	// ollama, lmstudio or other; empty when none is set up.
+	LocalApp string `json:"localApp"`
+	// LocalAddress is where that app listens, as the user left it.
+	LocalAddress string `json:"localAddress"`
+	// LocalModel is the model chats use.
+	LocalModel string `json:"localModel"`
+	// LocalRoom is how many tokens a chat may hold: what the app reported,
+	// or what the user typed when LocalRoomSet.
+	LocalRoom    int  `json:"localRoom"`
+	LocalRoomSet bool `json:"localRoomSet"`
+	// LocalSees is whether the app says the model sees pictures: yes, no
+	// or unknown.
+	LocalSees string `json:"localSees"`
 }
+
+// DefaultLocalRoom is the room assumed when the app does not say.
+const DefaultLocalRoom = 4096
 
 // DefaultAgentPort is where agents connect unless the user picks another.
 const DefaultAgentPort = 7341
@@ -99,6 +116,8 @@ func Defaults() Settings {
 		AllowAgents:  false,
 		AgentPort:    DefaultAgentPort,
 		AllowAIEdits: false,
+		LocalRoom:    DefaultLocalRoom,
+		LocalSees:    "unknown",
 	}
 }
 
@@ -201,6 +220,19 @@ func sanitise(settings Settings) Settings {
 	}
 	if settings.AgentPort < MinAgentPort || settings.AgentPort > MaxAgentPort {
 		settings.AgentPort = DefaultAgentPort
+	}
+	switch settings.LocalApp {
+	case "", "ollama", "lmstudio", "other":
+	default:
+		settings.LocalApp = ""
+	}
+	if settings.LocalRoom <= 0 {
+		settings.LocalRoom = DefaultLocalRoom
+	}
+	switch settings.LocalSees {
+	case "yes", "no", "unknown":
+	default:
+		settings.LocalSees = "unknown"
 	}
 	switch {
 	case settings.AutosaveDelayMS <= 0:

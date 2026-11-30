@@ -3,6 +3,9 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as chat$0 from "../chat/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as format$0 from "../format/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -41,6 +44,15 @@ export interface CardDetails {
     "icon": string;
     "image": string;
     "error": string;
+}
+
+/**
+ * ConnectResult is the models the app offers, or why it could not be
+ * reached.
+ */
+export interface ConnectResult {
+    "models": string[] | null;
+    "problem": string;
 }
 
 /**
@@ -165,6 +177,15 @@ export interface OpResult {
     "name": string;
     "error": string;
     "code": string;
+}
+
+/**
+ * OpenChat is a chat's lines, and the folders and files it attached that
+ * must be picked again before they can be read.
+ */
+export interface OpenChat {
+    "records": chat$0.Record[] | null;
+    "needsPicking": string[] | null;
 }
 
 /**

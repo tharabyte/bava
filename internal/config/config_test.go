@@ -24,7 +24,7 @@ func TestDefaultsWhenTheFileIsAbsent(t *testing.T) {
 func TestSettingsRoundTripThroughDisk(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
 	want := config.Settings{DebounceMS: 400, LayoutEngine: "dagre", Autosave: config.AutosaveAfterDelay, AutosaveDelayMS: 2500, PageWidth: "narrow",
-		AllowAgents: true, AgentPort: 7400, AllowAIEdits: true}
+		AllowAgents: true, AgentPort: 7400, AllowAIEdits: true, LocalRoom: config.DefaultLocalRoom, LocalSees: "unknown"}
 
 	if err := config.SaveTo(path, want); err != nil {
 		t.Fatalf("SaveTo: %v", err)
@@ -301,5 +301,34 @@ func TestAgentPortOutOfRangeFallsBack(t *testing.T) {
 		if settings.AgentPort != config.DefaultAgentPort {
 			t.Errorf("agentPort %s: got %d, want the default", bad, settings.AgentPort)
 		}
+	}
+}
+
+func TestLocalModelStartsUnsetAndRoundTrips(t *testing.T) {
+	d := config.Defaults()
+	if d.LocalApp != "" || d.LocalAddress != "" || d.LocalModel != "" || d.LocalRoom != config.DefaultLocalRoom || d.LocalSees != "unknown" {
+		t.Fatalf("defaults: %+v", d)
+	}
+	path := filepath.Join(t.TempDir(), "settings.json")
+	want := config.Defaults()
+	want.LocalApp, want.LocalAddress, want.LocalModel = "ollama", "http://localhost:11434", "qwen3:8b"
+	want.LocalRoom, want.LocalRoomSet, want.LocalSees = 32768, true, "yes"
+	if err := config.SaveTo(path, want); err != nil {
+		t.Fatal(err)
+	}
+	got, err := config.LoadFrom(path)
+	if err != nil || got != want {
+		t.Fatalf("round trip: %+v, want %+v (%v)", got, want, err)
+	}
+}
+
+func TestLocalModelNonsenseFallsBack(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	if err := os.WriteFile(path, []byte(`{"localApp":"cloud","localRoom":-3,"localSees":"maybe"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := config.LoadFrom(path)
+	if got.LocalApp != "" || got.LocalRoom != config.DefaultLocalRoom || got.LocalSees != "unknown" {
+		t.Fatalf("got %+v", got)
 	}
 }

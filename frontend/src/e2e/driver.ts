@@ -14,7 +14,7 @@ import { Call } from '@wailsio/runtime';
 export type Modifier = 'shift' | 'alt' | 'mod';
 
 export type Step = {
-  do: 'click' | 'type' | 'key' | 'menu' | 'wait' | 'gone' | 'shot' | 'drag' | 'pause' | 'paste' | 'file' | 'pdf' | 'zip' | 'pdffile' | 'agent' | 'measure';
+  do: 'click' | 'type' | 'key' | 'menu' | 'wait' | 'gone' | 'shot' | 'drag' | 'pause' | 'paste' | 'file' | 'pdf' | 'zip' | 'pdffile' | 'agent' | 'measure' | 'model';
   /**
    * What a click, wait or drag acts on; for a key, what it is pressed on (else
    * whatever has focus); for a file, its path in the scratch folder.
@@ -41,6 +41,8 @@ export type DriverEnv = {
   checkPdf?(path: string, expect: string): Promise<string>;
   /** Calls a tool as the user's own agent; '' when its answer holds `expect`, else why not. */
   agent?(tool: string, args: string, expect: string): Promise<string>;
+  /** Starts the host's stand-in model app on this computer, once: its address. */
+  model?(): Promise<string>;
   timeoutMs: number;
   /** Whether a found element counts as showing; the page's layout by default. */
   visible?: (el: HTMLElement) => boolean;
@@ -342,6 +344,21 @@ async function step(s: Step, env: DriverEnv): Promise<string> {
         await new Promise((resolve) => setTimeout(resolve, 200));
       }
     }
+    // A stand-in model app, played by the host: its address typed into the
+    // field as a person would, and the field left so the change takes.
+    case 'model': {
+      if (!env.model) return 'no stand-in model app';
+      const address = await env.model();
+      if (!address) return 'the stand-in model app did not start';
+      let el: HTMLElement | undefined;
+      if (!(await until(() => (el = candidates(s.target!).find(visible)) !== undefined, timeout))) return 'not found';
+      if (!(el instanceof HTMLInputElement)) return 'not a text field';
+      el.focus();
+      el.select();
+      await type(address);
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+      return '';
+    }
     case 'pdffile': {
       if (!env.checkPdf) return 'no way to read PDFs';
       const end = Date.now() + timeout;
@@ -405,6 +422,7 @@ export async function start(): Promise<void> {
     checkZip: async (path, expect) => (await Call.ByName(`${SERVICE}.CheckZip`, path, expect)) as string,
     checkPdf: async (path, expect) => (await Call.ByName(`${SERVICE}.CheckPDF`, path, expect)) as string,
     agent: async (tool, args, expect) => (await Call.ByName(`${SERVICE}.Agent`, tool, args, expect)) as string,
+    model: async () => (await Call.ByName(`${SERVICE}.Model`)) as string,
     timeoutMs: 10_000,
   }).catch((error: unknown) => `the driver failed: ${String(error)}`);
   await Call.ByName(`${SERVICE}.Done`, failure);

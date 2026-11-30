@@ -4,7 +4,10 @@ import { createClaims, waitForPause } from './claims.svelte';
 describe('claims in the window', () => {
   it('holds the pages Go says, and only those', () => {
     const claims = createClaims();
-    claims.set(['Notes.md', 'Designs/Ingest.md']);
+    claims.set([
+      { page: 'Notes.md', holder: 'agent' },
+      { page: 'Designs/Ingest.md', holder: 'agent' },
+    ]);
     expect(claims.holds('Notes.md')).toBe(true);
     expect(claims.holds('Other.md')).toBe(false);
     claims.set([]);
@@ -21,8 +24,22 @@ describe('claims in the window', () => {
 
   it('lists the pages held, in order', () => {
     const claims = createClaims();
-    claims.set(['B.md', 'A.md']);
+    claims.set([
+      { page: 'B.md', holder: 'agent' },
+      { page: 'A.md', holder: 'agent' },
+    ]);
     expect(claims.pages).toEqual(['A.md', 'B.md']);
+  });
+
+  it('says which pages each holder has', () => {
+    const claims = createClaims();
+    claims.set([
+      { page: 'Chat.md', holder: 'chat:1' },
+      { page: 'Agent.md', holder: 'agent' },
+    ]);
+    expect(claims.heldBy('agent')).toEqual(['Agent.md']);
+    expect(claims.heldBy('chat:1')).toEqual(['Chat.md']);
+    expect(claims.holds('Chat.md')).toBe(true);
   });
 });
 

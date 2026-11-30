@@ -95,7 +95,14 @@ NumberInput (in `NumberField`), Toast, ToggleGroup. Build when a screen needs.
 
 | Component | What it is (Ark primitive) |
 |---|---|
-| `AgentPane` | The AI pane before a chat: your agent connected or not, step lines (lives in `ai/`) |
+| `AgentPane` | Your agent in the AI pane: connected or not, step lines; `bare` under the pane's header (lives in `ai/`) |
+| `AIPane` | The AI pane: header with Chats, New chat, menu; the chat, the list, setup or your agent (lives in `ai/`) |
+| `AISetup` | The AI pane before anything is set up: the three ways in (lives in `ai/`) |
+| `ChatComposer` | The AI pane's message box: chips, words, Attach, the model, Send or Stop (lives in `ai/`) |
+| `ChatMessage` | A chat message: yours with its chips, or a reply drawn from Markdown (lives in `ai/`) |
+| `ChatNote` | A quiet line between rules: stopped, step limit, summarised, picture left out (lives in `ai/`) |
+| `ChatError` | A reply that could not be had, with Retry (lives in `ai/`) |
+| `ChatList` | The Space's chats by today, this week, older (lives in `ai/`) |
 | `ClaimBar` | Across a page the AI holds: says so, Stop (lives in `ai/`) |
 | `AISection` | Settings ▸ AI: editing, your own agent with address, code, port (lives in `settings/`) |
 | `AboutDialog` | Mark, title, tagline, licence |

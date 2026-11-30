@@ -323,6 +323,13 @@
   --size-menu-gutter: 4px;
   // A short numeric field: milliseconds, a zoom percentage.
   --size-field-number: 10ch;
+  // The AI pane: a chip stops at this width, its name cut with an ellipsis;
+  // the caret a streaming reply ends with; the message box grows to eight lines.
+  --size-ai-chip-max: 160px;
+  --size-ai-caret-width: 7px;
+  --size-ai-caret-height: 14px;
+  --size-ai-composer-lines: 8;
+  --size-ai-pane: 340px;
 }
 
 // macOS draws the traffic lights over the page (MacTitleBarHiddenInset uses

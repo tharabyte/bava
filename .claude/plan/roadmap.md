@@ -82,9 +82,11 @@ unexpected network call) and the reply renderer (no network request,
 Bava's tokens and code blocks). The chat pane: streamed replies, Stop, step
 lines, the summary, the selection as a chip; chats per Space with New chat,
 as JSONL in the
-app's data folder; local servers found from AI settings; older messages
-summarised, visibly, when a chat outgrows the model; a folder attached to a
-message. Exit: tests against a local stub, never a live endpoint.
+app's data folder; a model app connected from AI settings at its kind's
+usual address, in the common format, the room as the app reports it; older
+messages summarised, visibly, when a chat outgrows the room; a page, a
+folder, a file or a picture attached to a message. Exit: tests against a
+local stub, never a live endpoint.
 
 ### 13: Online models with your key
 Keys in the OS secret store (on Flathub, the Secret portal's lock and an

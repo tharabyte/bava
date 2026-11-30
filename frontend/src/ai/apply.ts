@@ -74,12 +74,17 @@ export function applyToFile(
   };
 }
 
-/** The open page: its editor and scene, as the user's own edits are made. */
+/**
+ * The open page: its editor and scene, as the user's own edits are made.
+ * `join` folds the change into the undo step before it, so a reply's
+ * changes to a page come back with one ⌘Z.
+ */
 export function applyToOpen(
   path: string,
   open: { view: EditorView; history: History; pageLocked: boolean },
   edit: PageEdit,
   sizing: Sizing,
+  join = false,
 ): ApplyAnswer {
   const read = () => ({ doc: open.view.state.doc, elements: open.history.current.elements });
   if (open.pageLocked) return { text: pageText({ path, ...read() }), report: nothing, locked: true };
@@ -89,9 +94,11 @@ export function applyToOpen(
   if (edit.document?.length) {
     const { tr, report: docReport } = documentChanges(open.view.state, edit.document, path);
     merge(report, docReport);
-    if (tr.docChanged) open.view.dispatch(tr.setMeta(AI_CHANGE, true));
+    // Marked as following another transaction, the editor's history adds it
+    // to the step before instead of starting one.
+    if (tr.docChanged) open.view.dispatch(join ? tr.setMeta(AI_CHANGE, true).setMeta('appendedTransaction', open.view.state.tr) : tr.setMeta(AI_CHANGE, true));
   }
-  if (edit.canvas?.length) merge(report, canvasChanges(open.history, edit.canvas, sizing));
+  if (edit.canvas?.length) merge(report, canvasChanges(open.history, edit.canvas, sizing, join));
   return { text: pageText({ path, ...read() }), report };
 }
 

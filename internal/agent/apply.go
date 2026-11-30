@@ -21,6 +21,9 @@ type applyArgs struct {
 	Path string          `json:"path"`
 	Edit json.RawMessage `json:"edit"`
 	File *pageFile       `json:"file"`
+	// Holder is whose change it is, so the window counts it in the right
+	// summary.
+	Holder string `json:"holder"`
 }
 
 type applyReport struct {
@@ -43,13 +46,17 @@ func (e edit) apply(ctx context.Context, p string, change json.RawMessage) (stri
 	if err != nil {
 		return "", err
 	}
-	switch err := e.claims.Check(at.path); {
+	holder := HolderOf(ctx)
+	var held *HeldError
+	switch err := e.claims.CheckFor(holder, at.path); {
 	case errors.Is(err, ErrStopped):
 		return "", stoppedRefusal(at.path)
+	case errors.As(err, &held):
+		return "", heldRefusal(at.path, held)
 	case err != nil:
 		return "", refuse("Claim %s with claim_page before changing it.", at.path)
 	}
-	answer, err := ask[applyAnswer](ctx, e.page, askApply, applyArgs{Path: at.path, Edit: change, File: at.file})
+	answer, err := ask[applyAnswer](ctx, e.page, askApply, applyArgs{Path: at.path, Edit: change, File: at.file, Holder: holder})
 	if err != nil {
 		return "", err
 	}
@@ -61,7 +68,7 @@ func (e edit) apply(ctx context.Context, p string, change json.RawMessage) (stri
 	}
 	if at.file != nil {
 		// The user may have pressed Stop while the worker worked.
-		if err := e.claims.Check(at.path); err != nil {
+		if err := e.claims.CheckFor(holder, at.path); err != nil {
 			return "", stoppedRefusal(at.path)
 		}
 		if answer.File == nil {

@@ -1,0 +1,118 @@
+import { describe, expect, it, vi } from 'vitest';
+import { createChatPane, wordProblem, type ChatIO } from './chat-pane.svelte';
+
+function io(over: Partial<ChatIO> = {}): ChatIO {
+  let n = 0;
+  return {
+    chats: vi.fn(async () => [{ id: 'old', name: 'Old', page: '', at: '2026-11-29T10:00:00Z' }]),
+    open: vi.fn(async () => ({ records: [{ v: 1, kind: 'user', at: 't', text: 'Old', attach: [{ kind: 'folder' as const, name: 'src', path: '/src' }] }], needsPicking: ['/src'] })),
+    newId: vi.fn(async () => `new-${++n}`),
+    send: vi.fn(async () => ''),
+    retry: vi.fn(async () => ''),
+    stop: vi.fn(async () => {}),
+    pick: vi.fn(async (kind: string) => ({ kind: kind as 'folder', name: 'src', path: '/src' })),
+    ...over,
+  };
+}
+
+const deps = (open: string | null = 'Notes.md') => ({ space: () => '/S', openPage: () => open });
+
+describe('the chat pane', () => {
+  it('sends the words, the open page and the chips, and empties the box', async () => {
+    const fake = io();
+    const pane = createChatPane(fake, deps());
+    pane.composer.text = 'How often?';
+    pane.composer.attach({ kind: 'file', name: 'a.txt', path: '/a.txt' });
+    await pane.send();
+    expect(fake.send).toHaveBeenCalledWith('/S', 'new-1', { text: 'How often?', open: 'Notes.md', attach: [{ kind: 'file', name: 'a.txt', path: '/a.txt' }] });
+    expect(pane.composer.text).toBe('');
+    expect(pane.chat.items[0]).toMatchObject({ kind: 'user', text: 'How often?' });
+    expect(pane.chat.answering).toBe(true);
+  });
+
+  it('a message Go refused shows why, in words', async () => {
+    const pane = createChatPane(io({ send: vi.fn(async () => 'pickAgain:orders-service') }), deps());
+    pane.composer.text = 'Hi';
+    await pane.send();
+    expect(pane.chat.items.at(-1)).toMatchObject({ kind: 'error', retry: false, text: 'Pick orders-service again: Bava can read it only after you choose it.' });
+    expect(wordProblem('notSetUp')).toBe('Set up a model on this computer in AI settings first.');
+    expect(wordProblem('dial tcp: refused')).toBe('dial tcp: refused');
+    expect(pane.chat.answering).toBe(false);
+  });
+
+  it('nothing is sent without words', async () => {
+    const fake = io();
+    const pane = createChatPane(fake, deps());
+    await pane.send();
+    expect(fake.send).not.toHaveBeenCalled();
+  });
+
+  it('the chat list and an old chat', async () => {
+    const fake = io();
+    const pane = createChatPane(fake, deps());
+    await pane.showList();
+    expect(pane.view).toBe('list');
+    expect(pane.list.map((c) => c.id)).toEqual(['old']);
+    await pane.openChat('old');
+    expect(pane.view).toBe('chat');
+    expect(pane.chat.id).toBe('old');
+    const user = pane.chat.items[0];
+    expect(user.kind === 'user' && user.attach[0].needsPick).toBe(true);
+  });
+
+  it('picking again makes an old folder readable', async () => {
+    const fake = io();
+    const pane = createChatPane(fake, deps());
+    await pane.openChat('old');
+    await pane.pickAgain({ kind: 'folder', name: 'src', path: '/src', needsPick: true });
+    expect(fake.pick).toHaveBeenCalledWith('folder');
+    const user = pane.chat.items[0];
+    expect(user.kind === 'user' && user.attach[0].needsPick).toBe(false);
+  });
+
+  it('New chat starts empty', async () => {
+    const pane = createChatPane(io(), deps());
+    await pane.openChat('old');
+    await pane.newChat();
+    expect(pane.chat.items).toEqual([]);
+    expect(pane.chat.id).toBe('new-1');
+  });
+
+  it('attaching from the menu adds a chip; cancelling adds none', async () => {
+    const pane = createChatPane(io({ pick: vi.fn(async () => null) }), deps());
+    await pane.attach('folder');
+    expect(pane.composer.chips).toEqual([]);
+    pane.attachPage('Designs/Payments.md');
+    expect(pane.composer.chips).toEqual([{ kind: 'page', name: 'Payments', path: 'Designs/Payments.md' }]);
+  });
+
+  it('Retry sends the last message again', async () => {
+    const fake = io();
+    const pane = createChatPane(fake, deps());
+    pane.composer.text = 'Hi';
+    await pane.send();
+    pane.chat.event({ chat: 'new-1', kind: 'done', done: { sent: 0, received: 0, prompt: 0, stopped: false, stepLimit: false, failed: 'nothing answered' } });
+    await pane.retry();
+    expect(fake.retry).toHaveBeenCalledWith('/S', 'new-1', { text: '', open: 'Notes.md', attach: [] });
+    expect(pane.chat.items.some((i) => i.kind === 'error')).toBe(false);
+  });
+
+  it('Stop asks Go to end the reply', async () => {
+    const fake = io();
+    const pane = createChatPane(fake, deps());
+    pane.composer.text = 'Hi';
+    await pane.send();
+    await pane.stop();
+    expect(fake.stop).toHaveBeenCalledWith('new-1');
+  });
+
+  it('another Space starts a new chat', async () => {
+    let space = '/S';
+    const pane = createChatPane(io(), { space: () => space, openPage: () => null });
+    await pane.openChat('old');
+    space = '/T';
+    await pane.spaceChanged();
+    expect(pane.chat.items).toEqual([]);
+    expect(pane.view).toBe('chat');
+  });
+});

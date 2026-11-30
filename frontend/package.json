@@ -40,6 +40,7 @@
     "@lucide/svelte": "1.44.0",
     "@wailsio/runtime": "3.0.0-beta.28",
     "codemirror": "^6.0.2",
+    "dompurify": "3.5.0",
     "entities": "4.5.0",
     "immer": "^11.1.18",
     "katex": "0.18.9",
@@ -60,6 +61,7 @@
     "prosemirror-tables": "1.8.5",
     "prosemirror-transform": "1.12.2",
     "prosemirror-view": "1.42.6",
+    "remend": "1.5.1",
     "unicode-emoji-json": "0.9.0"
   },
   "devDependencies": {

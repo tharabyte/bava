@@ -373,6 +373,60 @@ click or by a picture loading; removing can send nothing anywhere.
     move them. Go writes no page text and holds no Markdown reader. Agreed
     by the owner on 2026-11-16.
 
+## A model on your computer (12)
+
+Settled with the owner on 2026-11-30.
+
+34. **The user picks the kind of model app; Bava fills in its usual
+    address.** AI settings offers Ollama (`http://localhost:11434`), LM
+    Studio (`http://localhost:1234`) and Other (empty); the address can be
+    changed. Bava contacts that one address only when the user presses
+    Connect, never by itself and never another address. Connected, it
+    lists the models the app offers and keeps the address and the chosen
+    model in Bava's settings. This replaces the drawn "Found at" and "Look
+    again"; it follows what common chat apps do.
+
+35. **Attach offers this page, the selection, another page of the Space, a
+    folder, a file and a picture.** A picture sent to a model that cannot
+    see pictures is left out of the message, and the chat says so.
+
+36. **An attached folder or file is readable until Bava quits.** Bava keeps
+    no lasting permission for it. Reopened after a restart, the chat shows
+    the attachment as needing to be picked again, with a button that opens
+    the picker on it.
+
+37. **One reply runs at most 20 tool steps.** At the limit the reply stops
+    with a line saying so, and the summary of what was done (decision 31).
+    Tasks of several steps get their own limit (14).
+
+38. **Bava talks to every model app in the common format** most of them
+    understand (Ollama, LM Studio, llama.cpp), so any app works and
+    pictures reach it. Bava never asks an app for more room: the room is
+    set in the app. This replaces the first step of decision 11; a chat
+    that outgrows the room is summarised as decision 11 says.
+
+39. **Bava learns the room the common way for chat apps:** it reads it from
+    the model app where the app reports it for the model in use, shows it in
+    AI settings as Room, and the user can change it. Where the app reports
+    nothing, Room starts at 4,096 tokens, the usual default, and the user
+    sets it. Bava summarises before a message would pass the room, so an
+    app never cuts a chat silently. Chosen by Bava's makers on the owner's
+    request to follow common practice.
+
+40. **The trials, 2026-11-30.** `goai` v0.11.0 passed against a stand-in
+    model app: replies stream word by word, tools run with a start and an
+    end Bava hears, the 20-step limit holds and is reported, Stop ends the
+    request at once (not reported as an error, so Bava keeps it), and only
+    the given address is called. Its own Ollama route drops pictures and is
+    not used (decision 38). A hosted model is tried in 13.
+    `markstream-svelte` failed: by default it loads web pictures (raw HTML
+    included), draws D2 itself, and previews HTML code. Replies are
+    formatted with the fallback: `markdown-it` (already in Bava) with raw
+    HTML off and pictures shown as their alt text, `remend` to close
+    half-written formatting while a reply streams, and `DOMPurify` as a
+    second guard. A script, a frame or a picture in a reply shows as text;
+    a `javascript:` link stays text.
+
 ## Before Milestone 11
 
 - A trial: canvas text measured in a worker matches the window on macOS,

@@ -37,6 +37,20 @@ vi.mock('../bindings/github.com/tharabyte/bava/internal/app', () => ({
     SaveTemplate: vi.fn().mockResolvedValue({ path: '', error: '' }),
     CreatePageFrom: vi.fn().mockResolvedValue({ path: '', error: '' }),
   },
+  ChatService: {
+    Chats: vi.fn().mockResolvedValue([]),
+    New: vi.fn().mockResolvedValue('chat-1'),
+    Open: vi.fn().mockResolvedValue({ records: [], needsPicking: [] }),
+    Send: vi.fn().mockResolvedValue(''),
+    Retry: vi.fn().mockResolvedValue(''),
+    Stop: vi.fn().mockResolvedValue(undefined),
+    Pick: vi.fn().mockResolvedValue({ kind: '', name: '' }),
+  },
+  ModelService: {
+    Connect: vi.fn().mockResolvedValue({ models: [], problem: '' }),
+    Read: vi.fn().mockResolvedValue({ room: 4096, roomTold: false, sees: 'unknown' }),
+    UsualAddress: vi.fn().mockResolvedValue(''),
+  },
   AgentService: {
     Answer: vi.fn().mockResolvedValue(undefined),
     Configure: vi.fn().mockResolvedValue({ on: false, address: '', code: '', codeKept: false, connected: 0, editing: false, problem: '' }),

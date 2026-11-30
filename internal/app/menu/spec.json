@@ -99,6 +99,7 @@
         { "kind": "separator" },
         { "kind": "checkbox", "id": "view.files", "label": "Files" },
         { "kind": "checkbox", "id": "view.ai", "label": "AI Pane" },
+        { "kind": "command", "id": "view.askAI", "label": "Ask AI About Selection" },
         { "kind": "separator" },
         { "kind": "command", "id": "view.zoomIn", "label": "Zoom In", "shortcut": "CmdOrCtrl+=", "nativeOn": ["darwin"] },
         { "kind": "command", "id": "view.zoomOut", "label": "Zoom Out", "shortcut": "CmdOrCtrl+-", "nativeOn": ["darwin"] },

@@ -143,6 +143,14 @@ Start Bava as if it had never run:
 - [ ] Canvas text the agent adds to a closed page looks the same once the page is opened as the same text typed by hand.
 - [ ] The Keychain, Credential Manager or the Flatpak portal keeps the code across a restart; on first use a Mac may ask once to allow Bava its own item.
 
+## A model on this computer
+
+- [ ] With Ollama and with LM Studio running a model, AI settings connect at the usual address, list the models, and show the room each app reports; Other with llama.cpp's server reads its room too. Nothing is called before Connect.
+- [ ] A chat in the AI pane streams its reply, shows the steps, stops on Stop, and keeps the chat in Chats after a restart; a folder attached before the restart asks to be picked again.
+- [ ] Asked to change a page, the model claims it, the bar shows, the changes land, the summary lists them, and ⌘Z takes the reply's changes back in one step.
+- [ ] A picture goes to a model that sees (such as a vision model in Ollama) and is left out, with the note, for one that does not.
+- [ ] A long chat with a small room (set Room to 2,048) shows "Summarised earlier messages" and carries on; the app never cuts the chat silently.
+
 ## Logs and errors
 
 - [ ] In a release build, a forced Go panic and a frontend exception both land in the log folder.

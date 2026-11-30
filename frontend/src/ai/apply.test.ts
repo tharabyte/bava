@@ -104,3 +104,32 @@ describe('a drawn diagram', () => {
     expect(applyToFile('Notes.md', { source: PAGE, scene: { version: 1, elements: SCENE } }, change, sizing).stale).toBe(true);
   });
 });
+
+describe('a reply’s changes to the open page', () => {
+  it('come back with one undo when joined, in the document and on the canvas', () => {
+    const { editor, view } = openEditor(PAGE);
+    const history = createHistory({ elements: structuredClone(SCENE) });
+    editor.setHeld(true);
+    history.hold(true);
+    const first: PageEdit = {
+      version: versionFor(PAGE, SCENE),
+      document: [{ op: 'replace', block: 'b2', markdown: 'First, changed.' }],
+      canvas: [{ op: 'update', id: 'e1', set: { label: 'One' } }],
+    };
+    applyToOpen('Notes.md', { view, history, pageLocked: false }, first, sizing);
+    const now = versionOf({ doc: view.state.doc, elements: history.current.elements });
+    const second: PageEdit = {
+      version: now,
+      document: [{ op: 'insert', after: 'b3', markdown: 'Far below.' }],
+      canvas: [{ op: 'update', id: 'e1', set: { label: 'Two' } }],
+    };
+    applyToOpen('Notes.md', { view, history, pageLocked: false }, second, sizing, true);
+    editor.setHeld(false);
+    history.hold(false);
+    history.undo();
+    expect((history.current.elements[0] as { label?: string }).label).toBe('Writer');
+    editor.undo();
+    expect(view.state.doc.textContent).toContain('First paragraph.');
+    expect(view.state.doc.textContent).not.toContain('Far below.');
+  });
+});

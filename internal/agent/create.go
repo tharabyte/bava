@@ -57,7 +57,7 @@ func (e edit) createPage(ctx context.Context, in createIn) (string, error) {
 		}
 		return "", refusal{msg}
 	}
-	if err := e.claims.Take(created); err != nil {
+	if err := e.claims.TakeFor(HolderOf(ctx), created); err != nil {
 		return "", stoppedRefusal(created)
 	}
 	return fmt.Sprintf("Created %s, empty and claimed. Read it with read_page, fill it with change_document and change_canvas, and release it when done.", created), nil

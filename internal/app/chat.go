@@ -1,0 +1,247 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"sync"
+	"time"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+
+	"github.com/tharabyte/bava/internal/agent"
+	"github.com/tharabyte/bava/internal/chat"
+	"github.com/tharabyte/bava/internal/config"
+)
+
+// ChatEvent carries a chat.Event as a reply goes: its words, steps, notes
+// and end.
+const ChatEvent = "chat:event"
+
+// Why a message could not start, as codes the window words.
+const (
+	ProblemNotSetUp      = "notSetUp"
+	ProblemNoSpace       = "noSpace"
+	ProblemNoChatsFolder = "noChatsFolder"
+	ProblemBusy          = "busy"
+	// ProblemPickAgain is followed by the name of what must be picked again.
+	ProblemPickAgain = "pickAgain:"
+)
+
+// ChatServiceOptions wire the chat to Bava's tools, made in main.
+type ChatServiceOptions struct {
+	// Look and Edit are the agent's menu, which a chat's model gets too.
+	Look, Edit []agent.Tool
+	Claims     *agent.Claims
+	Store      chat.Store
+	Picked     *chat.Picked
+	// Settings reads AI settings as they are when a message is sent.
+	Settings func() config.Settings
+	Emit     func(chat.Event)
+	// Choose shows the system picker for a folder, file or picture; an
+	// empty path means the user cancelled.
+	Choose func(kind string) (string, error)
+	Now    func() time.Time
+}
+
+// ChatService is the AI pane's side of a chat with a model on this
+// computer.
+type ChatService struct {
+	opts    ChatServiceOptions
+	replier *chat.Replier
+
+	mu      sync.Mutex
+	running map[string]context.CancelFunc
+}
+
+// NewChatService constructs the service registered with the application.
+func NewChatService(opts ChatServiceOptions) *ChatService {
+	if opts.Picked == nil {
+		opts.Picked = chat.NewPicked()
+	}
+	if opts.Now == nil {
+		opts.Now = time.Now
+	}
+	if opts.Settings == nil {
+		opts.Settings = func() config.Settings { s, _ := config.Load(); return s }
+	}
+	return &ChatService{
+		opts:    opts,
+		replier: &chat.Replier{Look: opts.Look, Edit: opts.Edit, Claims: opts.Claims, Emit: opts.Emit},
+		running: map[string]context.CancelFunc{},
+	}
+}
+
+// Chats is the Space's chats, the most recently used first.
+func (s *ChatService) Chats(space string) []chat.Info {
+	list, _ := s.opts.Store.List(space)
+	return list
+}
+
+// New is a fresh chat's id; nothing is written until its first message.
+func (s *ChatService) New() string {
+	return s.opts.Store.New(s.opts.Now())
+}
+
+// OpenChat is a chat's lines, and the folders and files it attached that
+// must be picked again before they can be read.
+type OpenChat struct {
+	Records      []chat.Record `json:"records"`
+	NeedsPicking []string      `json:"needsPicking"`
+}
+
+// Open reads a chat of the Space.
+func (s *ChatService) Open(space, id string) OpenChat {
+	recs, _ := s.opts.Store.Read(space, id)
+	return OpenChat{Records: recs, NeedsPicking: chat.NeedsPicking(recs, s.opts.Picked)}
+}
+
+// Pick shows the system picker for a folder, file or picture to attach;
+// Bava may read what is picked until it quits. An empty attachment means
+// the user cancelled.
+func (s *ChatService) Pick(kind string) (chat.Attachment, error) {
+	if s.opts.Choose == nil {
+		return chat.Attachment{}, errors.New("no picker")
+	}
+	path, err := s.opts.Choose(kind)
+	if err != nil || path == "" {
+		return chat.Attachment{}, err
+	}
+	s.opts.Picked.Add(path)
+	return chat.Attachment{Kind: kind, Name: filepath.Base(path), Path: path}, nil
+}
+
+// Send keeps the message and answers it in the background, telling the
+// window as it goes (chat:event). It answers why it could not start, or
+// nothing.
+func (s *ChatService) Send(space, id string, draft chat.Draft) string {
+	return s.start(space, id, func(ctx context.Context, c *chat.Conversation, set chat.Settings, p chat.Prepared) error {
+		_, err := c.Send(ctx, p.Outgoing, set)
+		return err
+	}, draft)
+}
+
+// Retry answers the chat's last message again.
+func (s *ChatService) Retry(space, id string, draft chat.Draft) string {
+	return s.start(space, id, func(ctx context.Context, c *chat.Conversation, set chat.Settings, p chat.Prepared) error {
+		_, err := c.Retry(ctx, set, p.Outgoing.Parts)
+		return err
+	}, draft)
+}
+
+// Stop ends the chat's reply; what it already did stays.
+func (s *ChatService) Stop(id string) {
+	s.mu.Lock()
+	cancel := s.running[id]
+	s.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+}
+
+type answer func(ctx context.Context, c *chat.Conversation, set chat.Settings, p chat.Prepared) error
+
+func (s *ChatService) start(space, id string, run answer, draft chat.Draft) string {
+	settings := s.opts.Settings()
+	if settings.LocalAddress == "" || settings.LocalModel == "" {
+		return ProblemNotSetUp
+	}
+	if space == "" {
+		return ProblemNoSpace
+	}
+	if s.opts.Store.Dir == "" {
+		return ProblemNoChatsFolder
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	s.mu.Lock()
+	if s.running[id] != nil {
+		s.mu.Unlock()
+		cancel()
+		return ProblemBusy
+	}
+	s.running[id] = cancel
+	s.mu.Unlock()
+	finish := func() {
+		s.mu.Lock()
+		delete(s.running, id)
+		s.mu.Unlock()
+		cancel()
+	}
+
+	recs, _ := s.opts.Store.Read(space, id)
+	var earlier []chat.Attachment
+	for _, r := range recs {
+		earlier = append(earlier, r.Attach...)
+	}
+	prepared, err := chat.Prepare(ctx, s.opts.Look, draft, earlier, s.opts.Picked, settings.LocalSees, settings.LocalModel)
+	var again *chat.PickAgainError
+	if errors.As(err, &again) {
+		finish()
+		return ProblemPickAgain + again.Name
+	}
+	if err != nil {
+		finish()
+		return err.Error()
+	}
+	c := &chat.Conversation{Store: s.opts.Store, Space: space, ID: id, Replier: s.replier, Now: s.opts.Now}
+	for _, note := range prepared.Notes {
+		note.Chat = id
+		_ = s.opts.Store.Append(space, id, chat.Record{Kind: chat.KindNote, At: s.opts.Now(), Note: note.Note, Args: note.Args})
+		s.emit(note)
+	}
+	set := chat.Settings{
+		Address: settings.LocalAddress,
+		Model:   settings.LocalModel,
+		Room:    settings.LocalRoom,
+		Editing: settings.AllowAIEdits,
+		System:  s.system(ctx),
+		Extra:   prepared.Extra,
+	}
+	go func() {
+		defer finish()
+		if err := run(ctx, c, set, prepared); err != nil {
+			s.emit(chat.Event{Chat: id, Kind: "error", Text: err.Error()})
+		}
+	}()
+	return ""
+}
+
+func (s *ChatService) emit(e chat.Event) {
+	if s.opts.Emit != nil {
+		s.opts.Emit(e)
+	}
+}
+
+// rulesPage is the page of house rules the model reads first, when the
+// Space has one at its top.
+const rulesPage = "AI rules.md"
+
+// system is what the model reads first: Bava's own words, today, the
+// Space's outline and its AI rules page.
+func (s *ChatService) system(ctx context.Context) string {
+	outline := chat.LookText(ctx, s.opts.Look, "list_pages", map[string]any{})
+	rules := chat.LookText(ctx, s.opts.Look, "read_page", map[string]any{"path": rulesPage})
+	return chat.System(s.opts.Now(), outline, rules)
+}
+
+// ChooseForChat shows the system picker for something to attach to a
+// message: a folder, a file, or a picture.
+func ChooseForChat(kind string) (string, error) {
+	dialog := application.Get().Dialog.OpenFile()
+	switch kind {
+	case "folder":
+		dialog.SetTitle("Attach a Folder")
+		dialog.CanChooseDirectories(true)
+		dialog.CanChooseFiles(false)
+	case "picture":
+		dialog.SetTitle("Attach a Picture")
+		dialog.CanChooseDirectories(false)
+		dialog.CanChooseFiles(true)
+		dialog.AddFilter("Pictures", "*.png;*.jpg;*.jpeg;*.gif;*.webp")
+	default:
+		dialog.SetTitle("Attach a File")
+		dialog.CanChooseDirectories(false)
+		dialog.CanChooseFiles(true)
+	}
+	return dialog.PromptForSingleSelection()
+}

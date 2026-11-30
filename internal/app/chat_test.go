@@ -1,0 +1,196 @@
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/tharabyte/bava/internal/agent"
+	"github.com/tharabyte/bava/internal/chat"
+	"github.com/tharabyte/bava/internal/config"
+	"github.com/tharabyte/bava/internal/testutil"
+)
+
+// wordsApp answers every chat with the same words, streamed; held, it
+// waits after the first word until the request ends.
+func wordsApp(t *testing.T, held bool, words ...string) (string, *[]map[string]any) {
+	var mu sync.Mutex
+	var bodies []map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		mu.Lock()
+		bodies = append(bodies, body)
+		mu.Unlock()
+		w.Header().Set("Content-Type", "text/event-stream")
+		for i, word := range words {
+			b, _ := json.Marshal(map[string]any{"choices": []any{map[string]any{"index": 0, "delta": map[string]any{"content": word}}}})
+			fmt.Fprintf(w, "data: %s\n\n", b)
+			w.(http.Flusher).Flush()
+			if held && i == 0 {
+				<-r.Context().Done()
+				return
+			}
+		}
+		fmt.Fprint(w, "data: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
+	}))
+	t.Cleanup(srv.Close)
+	return srv.URL, &bodies
+}
+
+type heard struct {
+	mu   sync.Mutex
+	list []chat.Event
+}
+
+func (h *heard) emit(e chat.Event) {
+	h.mu.Lock()
+	h.list = append(h.list, e)
+	h.mu.Unlock()
+}
+
+func (h *heard) kind(k string) []chat.Event {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	var out []chat.Event
+	for _, e := range h.list {
+		if e.Kind == k {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+func (h *heard) wait(t *testing.T, k string) chat.Event {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		if got := h.kind(k); len(got) > 0 {
+			return got[0]
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("never heard %s", k)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+func textTool(name, text string) agent.Tool {
+	return agent.Tool{
+		Def: &mcp.Tool{Name: name, InputSchema: map[string]any{"type": "object"}},
+		Handle: func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: text}}}, nil
+		},
+	}
+}
+
+func chatService(t *testing.T, address string, h *heard) *ChatService {
+	settings := config.Defaults()
+	settings.LocalApp, settings.LocalAddress, settings.LocalModel = "ollama", address, "m"
+	return NewChatService(ChatServiceOptions{
+		Look:     []agent.Tool{textTool("list_pages", "Space: Shop\nNotes.md\n"), textTool("read_page", "v1\nb1 Notes")},
+		Claims:   agent.NewClaims(nil),
+		Store:    chat.Store{Dir: t.TempDir()},
+		Settings: func() config.Settings { return settings },
+		Emit:     h.emit,
+		Choose:   func(kind string) (string, error) { return "/picked/" + kind, nil },
+	})
+}
+
+func TestChatServiceAnswersAndKeepsTheChat(t *testing.T) {
+	address, bodies := wordsApp(t, false, "Payments ", "are weekly.")
+	h := &heard{}
+	s := chatService(t, address, h)
+	id := s.New()
+	if problem := s.Send("/S", id, chat.Draft{Text: "How often?", Open: "Notes.md"}); problem != "" {
+		t.Fatal(problem)
+	}
+	done := h.wait(t, "done")
+	if done.Chat != id || done.Done.Failed != "" {
+		t.Fatalf("done %+v", done)
+	}
+	list := s.Chats("/S")
+	if len(list) != 1 || list[0].Name != "How often?" || list[0].Page != "Notes.md" {
+		t.Fatalf("chats %+v", list)
+	}
+	open := s.Open("/S", id)
+	if len(open.Records) != 2 || open.Records[1].Text != "Payments are weekly." {
+		t.Fatalf("open %+v", open)
+	}
+	// The model read the outline first, and the open page went with the message.
+	sent := fmt.Sprint((*bodies)[0]["messages"])
+	if !strings.Contains(sent, "Notes.md") || !strings.Contains(sent, "Attached page Notes.md") {
+		t.Fatalf("sent %s", sent)
+	}
+}
+
+func TestChatServiceStops(t *testing.T) {
+	address, _ := wordsApp(t, true, "I'll ", "add")
+	h := &heard{}
+	s := chatService(t, address, h)
+	id := s.New()
+	_ = s.Send("/S", id, chat.Draft{Text: "Add it"})
+	h.wait(t, "text")
+	problem := s.Send("/S", id, chat.Draft{Text: "again"})
+	// Stopped first: the stand-in holds the reply open until it ends.
+	s.Stop(id)
+	if problem != ProblemBusy {
+		t.Fatalf("a second message while answering: %q", problem)
+	}
+	if done := h.wait(t, "done"); !done.Done.Stopped {
+		t.Fatalf("done %+v", done)
+	}
+}
+
+func TestChatServiceNeedsAModel(t *testing.T) {
+	h := &heard{}
+	s := NewChatService(ChatServiceOptions{Store: chat.Store{Dir: t.TempDir()}, Settings: config.Defaults, Emit: h.emit})
+	if problem := s.Send("/S", s.New(), chat.Draft{Text: "hi"}); problem != ProblemNotSetUp {
+		t.Fatalf("problem %q", problem)
+	}
+}
+
+func TestChatServicePickedIsReadable(t *testing.T) {
+	s := chatService(t, "http://localhost:1", &heard{})
+	got, err := s.Pick("folder")
+	if err != nil || got.Kind != "folder" || got.Name != "folder" || got.Path != "/picked/folder" {
+		t.Fatalf("picked %+v %v", got, err)
+	}
+	if !s.opts.Picked.Has("/picked/folder") {
+		t.Fatal("not readable after picking")
+	}
+}
+
+func TestChatServiceRefusesWithoutAChatsFolder(t *testing.T) {
+	s := chatService(t, "http://localhost:1", &heard{})
+	s.opts.Store = chat.Store{}
+	if problem := s.Send("/S", s.New(), chat.Draft{Text: "hi"}); problem != ProblemNoChatsFolder {
+		t.Fatalf("problem %q", problem)
+	}
+}
+
+func TestChatServiceAsksToPickAgain(t *testing.T) {
+	s := chatService(t, "http://localhost:1", &heard{})
+	draft := chat.Draft{Text: "look", Attach: []chat.Attachment{{Kind: "folder", Name: "orders-service", Path: "/old/orders-service"}}}
+	if problem := s.Send("/S", s.New(), draft); problem != ProblemPickAgain+"orders-service" {
+		t.Fatalf("problem %q", problem)
+	}
+}
+
+func TestChatAnswersKeepTheirJSONKeys(t *testing.T) {
+	testutil.AssertJSONKeys(t, OpenChat{}, "needsPicking", "records")
+	testutil.AssertJSONKeys(t, chat.Info{}, "at", "id", "name", "page")
+	// Keys left out when empty are not seen by the check.
+	testutil.AssertJSONKeys(t, chat.Attachment{}, "kind", "name")
+	testutil.AssertJSONKeys(t, chat.Draft{}, "attach", "open", "text")
+	testutil.AssertJSONKeys(t, chat.Event{}, "chat", "kind")
+	testutil.AssertJSONKeys(t, chat.Done{}, "prompt", "received", "sent", "stepLimit", "stopped")
+}

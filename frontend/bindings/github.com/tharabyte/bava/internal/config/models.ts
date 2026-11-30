@@ -79,4 +79,33 @@ export interface Settings {
      * reads and answers. Off by default.
      */
     "allowAIEdits": boolean;
+
+    /**
+     * LocalApp is the kind of model app on this computer the user picked:
+     * ollama, lmstudio or other; empty when none is set up.
+     */
+    "localApp": string;
+
+    /**
+     * LocalAddress is where that app listens, as the user left it.
+     */
+    "localAddress": string;
+
+    /**
+     * LocalModel is the model chats use.
+     */
+    "localModel": string;
+
+    /**
+     * LocalRoom is how many tokens a chat may hold: what the app reported,
+     * or what the user typed when LocalRoomSet.
+     */
+    "localRoom": number;
+    "localRoomSet": boolean;
+
+    /**
+     * LocalSees is whether the app says the model sees pictures: yes, no
+     * or unknown.
+     */
+    "localSees": string;
 }

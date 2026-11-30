@@ -1,0 +1,142 @@
+package chat
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"time"
+
+	"github.com/zendev-sh/goai/provider"
+
+	"github.com/tharabyte/bava/internal/agent"
+)
+
+// Conversation is one chat of a Space: what is sent, how the reply goes,
+// and every line of it kept.
+type Conversation struct {
+	Store   Store
+	Space   string
+	ID      string
+	Replier *Replier
+	Now     func() time.Time
+}
+
+// Outgoing is the user's message: its words, the page open when it was
+// sent, what went with it by name, and the content sent with it (page
+// text, a selection, a picture).
+type Outgoing struct {
+	Text   string
+	Page   string
+	Attach []Attachment
+	Parts  []provider.Part
+}
+
+// Settings are the model and room a message is sent with.
+type Settings struct {
+	Address string
+	Model   string
+	Room    int
+	Editing bool
+	System  string
+	Extra   []agent.Tool
+}
+
+func (c *Conversation) now() time.Time {
+	if c.Now != nil {
+		return c.Now()
+	}
+	return time.Now()
+}
+
+// Send keeps the message, summarises older lines when the chat would
+// outgrow the room, answers, and keeps the reply.
+func (c *Conversation) Send(ctx context.Context, out Outgoing, set Settings) (Result, error) {
+	recs, err := c.Store.Read(c.Space, c.ID)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return Result{}, err
+	}
+	r := c.replier()
+	chars := len(out.Text)
+	for _, p := range out.Parts {
+		chars += len(p.Text)
+	}
+	if NeedsCompact(recs, set.Room, chars) {
+		if keep := Split(recs, set.Room); Summarisable(recs, keep) {
+			summary, err := summarise(ctx, r.Client, set.Address, set.Model, historyBefore(recs, keep))
+			if err == nil && summary != "" {
+				compact := Record{Kind: KindCompact, At: c.now(), Text: summary, Upto: keep}
+				if err := c.Store.Append(c.Space, c.ID, compact); err == nil {
+					recs = append(recs, compact)
+					r.Emit(Event{Chat: c.ID, Kind: "note", Note: NoteSummarised})
+				}
+			}
+		}
+	}
+
+	user := Record{Kind: KindUser, At: c.now(), Text: out.Text, Page: out.Page, Attach: out.Attach}
+	if err := c.Store.Append(c.Space, c.ID, user); err != nil {
+		return Result{}, err
+	}
+	message := provider.Message{Role: provider.RoleUser, Content: append([]provider.Part{{Type: provider.PartText, Text: userText(user)}}, out.Parts...)}
+	res := r.Reply(ctx, Request{
+		Chat: c.ID, Address: set.Address, Model: set.Model, Editing: set.Editing, System: set.System,
+		History: History(recs), Message: message, Extra: set.Extra,
+	})
+	return res, c.keepReply(res)
+}
+
+// replier is the chat's replier, keeping each finished step and each note
+// as a line as it tells the window.
+func (c *Conversation) replier() *Replier {
+	r := *c.Replier
+	emit := r.Emit
+	r.Emit = func(e Event) {
+		switch {
+		case e.Kind == "step" && e.Step != nil && e.Step.State != agent.StepRunning:
+			_ = c.Store.Append(c.Space, c.ID, Record{Kind: KindStep, At: c.now(), Step: e.Step})
+		case e.Kind == "note":
+			_ = c.Store.Append(c.Space, c.ID, Record{Kind: KindNote, At: c.now(), Note: e.Note, Args: e.Args})
+		}
+		if emit != nil {
+			emit(e)
+		}
+	}
+	return &r
+}
+
+func (c *Conversation) keepReply(res Result) error {
+	reply := Record{Kind: KindReply, At: c.now(), Text: res.Text, Done: &res.Done}
+	if len(res.Messages) > 0 {
+		if raw, err := json.Marshal(res.Messages); err == nil {
+			reply.Messages = raw
+		}
+	}
+	return c.Store.Append(c.Space, c.ID, reply)
+}
+
+// Retry answers the chat's last message again, as after an error: the
+// message is not kept twice, and parts are what goes with it this time.
+func (c *Conversation) Retry(ctx context.Context, set Settings, parts []provider.Part) (Result, error) {
+	recs, err := c.Store.Read(c.Space, c.ID)
+	if err != nil {
+		return Result{}, err
+	}
+	last := -1
+	for i := len(recs) - 1; i >= 0; i-- {
+		if recs[i].Kind == KindUser {
+			last = i
+			break
+		}
+	}
+	if last < 0 {
+		return Result{}, errors.New("nothing was asked in this chat yet")
+	}
+	r := c.replier()
+	message := provider.Message{Role: provider.RoleUser, Content: append([]provider.Part{{Type: provider.PartText, Text: userText(recs[last])}}, parts...)}
+	res := r.Reply(ctx, Request{
+		Chat: c.ID, Address: set.Address, Model: set.Model, Editing: set.Editing, System: set.System,
+		History: historyBefore(recs, last), Message: message, Extra: set.Extra,
+	})
+	return res, c.keepReply(res)
+}

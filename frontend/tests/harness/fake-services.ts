@@ -149,8 +149,17 @@ export function createFakes(first: FakeSpace = seedSpace()) {
     allowAgents: false,
     agentPort: 7341,
     allowAIEdits: false,
+    localApp: '',
+    localAddress: '',
+    localModel: '',
+    localRoom: 4096,
+    localRoomSet: false,
+    localSees: 'unknown',
   };
   let settingsRead = false;
+  /** Chats as Go's ChatService keeps them, by Space then id. */
+  const chats = new Map<string, { id: string; name: string; page: string; at: string; records: unknown[]; needsPicking: string[] }>();
+  let chatIds = 0;
   /** The agent plug, as Go's AgentService keeps it. */
   const agent = { on: false, port: 0, editing: false, code: 'K7Q2-9XFM-T4WD-3HNP', connected: 0, portInUse: false };
   const agentStatus = () => ({
@@ -548,9 +557,9 @@ export function createFakes(first: FakeSpace = seedSpace()) {
         sendAgent('agent:ask', { id, kind, args });
       });
     },
-    /** The pages the AI holds, as Go tells the window. */
+    /** The pages the user's agent holds, as Go tells the window. */
     agentClaims(pages: string[]) {
-      sendAgent('agent:claims', pages);
+      sendAgent('agent:claims', pages.map((page) => ({ page, holder: 'agent' })));
     },
     /** Stops asked for, by page, as Go's StopClaim hears them. */
     stopped: [] as string[],
@@ -571,6 +580,20 @@ export function createFakes(first: FakeSpace = seedSpace()) {
     agentPortBusy(busy: boolean) {
       agent.portInUse = busy;
     },
+    /** Messages the pane sent to Go, in order. */
+    chatSends: [] as { space: string; id: string; draft: { text: string; open: string; attach: unknown[] } }[],
+    /** A reply's event, as Go tells the window. */
+    chatEvent(event: unknown) {
+      sendAgent('chat:event', event);
+    },
+    /** A chat of the Space, kept as Go would read it back. */
+    addChat(chat: { id: string; name: string; page: string; at: string; records: unknown[]; needsPicking?: string[] }) {
+      chats.set(chat.id, { needsPicking: [], ...chat });
+    },
+    /** What the system picker answers next; empty, the user cancels. */
+    nextPick: '',
+    /** The model app at the address: its models, or nothing answering. */
+    modelApp: { models: ['qwen3:8b', 'llama3.2:3b'], room: 32768, roomTold: true, sees: 'yes', down: false },
     /** The settings as last saved, for a test to read what a control changed. */
     settings: () => ({ ...settings }),
     /** The canvas embeds' pictures saved, in base64, by name. */
@@ -956,6 +979,47 @@ export function createFakes(first: FakeSpace = seedSpace()) {
       },
       async ShowFolder() {
         return { error: '', code: '' };
+      },
+    },
+    ChatService: {
+      async Chats(_space: string) {
+        return [...chats.values()].map(({ id, name, page, at }) => ({ id, name, page, at })).sort((a, b) => b.at.localeCompare(a.at));
+      },
+      async New() {
+        chatIds += 1;
+        return `chat-${chatIds}`;
+      },
+      async Open(_space: string, id: string) {
+        const chat = chats.get(id);
+        return { records: chat?.records ?? [], needsPicking: chat?.needsPicking ?? [] };
+      },
+      async Send(space: string, id: string, draft: { text: string; open: string; attach: unknown[] }) {
+        harness.chatSends.push({ space, id, draft });
+        return '';
+      },
+      async Retry(space: string, id: string, draft: { text: string; open: string; attach: unknown[] }) {
+        harness.chatSends.push({ space, id, draft });
+        return '';
+      },
+      async Stop(id: string) {
+        sendAgent('chat:event', { chat: id, kind: 'done', done: { sent: 0, received: 0, prompt: 0, stopped: true, stepLimit: false } });
+      },
+      async Pick(kind: string) {
+        const path = harness.nextPick;
+        harness.nextPick = '';
+        return path ? { kind, name: path.replace(/^.*\//, ''), path } : { kind: '', name: '' };
+      },
+    },
+    ModelService: {
+      async Connect(_kind: string, address: string) {
+        return harness.modelApp.down ? { models: [], problem: `nothing answered at ${address}` } : { models: harness.modelApp.models, problem: '' };
+      },
+      async Read(_kind: string, _address: string, _name: string) {
+        const app = harness.modelApp;
+        return { room: app.roomTold ? app.room : 4096, roomTold: app.roomTold, sees: app.sees };
+      },
+      async UsualAddress(kind: string) {
+        return kind === 'ollama' ? 'http://localhost:11434' : kind === 'lmstudio' ? 'http://localhost:1234' : '';
       },
     },
     AgentService: {

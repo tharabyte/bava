@@ -276,8 +276,8 @@ function sized(element: SceneElement, sizing: Sizing): void {
   sizing.refit(element);
 }
 
-/** The canvas changes as one step in the page's history, the AI's. */
-export function canvasChanges(history: History, ops: CanvasOp[], sizing: Sizing): Report {
+/** The canvas changes as one step in the page's history, the AI's; `join` folds it into the step before. */
+export function canvasChanges(history: History, ops: CanvasOp[], sizing: Sizing, join = false): Report {
   const report: Report = { applied: [], refused: [] };
   history.mutate((draft: SceneData) => {
     const taken = new Set(draft.elements.map((e) => e.id));
@@ -458,6 +458,6 @@ export function canvasChanges(history: History, ops: CanvasOp[], sizing: Sizing)
         }
       }
     }
-  }, 'ai');
+  }, 'ai', join);
   return report;
 }

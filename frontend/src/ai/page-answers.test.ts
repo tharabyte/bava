@@ -87,7 +87,7 @@ describe('pageAnswers', () => {
     expect(await pageAnswers(d).apply({ path: 'Notes.md', edit: change, file: null })).toMatchObject({ text: 'open' });
     const file = { source: '# Other\n', scene: { version: 1, elements: [] } };
     expect(await pageAnswers(d).apply({ path: 'Other.md', edit: change, file })).toMatchObject({ text: 'closed' });
-    expect(d.applyClosed).toHaveBeenCalledWith('Other.md', file, change);
+    expect(d.applyClosed).toHaveBeenCalledWith('Other.md', file, change, 'agent');
     await expect(pageAnswers(deps({ open: () => null })).apply({ path: 'Notes.md', edit: change, file: null })).rejects.toBeInstanceOf(AnswerError);
     // Stopped while the change was on its way: nothing is applied.
     const stopped = deps({ holds: () => false });

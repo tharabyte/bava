@@ -2,7 +2,7 @@
 
 The Go services the frontend calls, registered in `main.go`: `RenderService`,
 `FileService`, `SpaceService`, `ExportService`, `MenuService`,
-`LogService` and `AgentService`. Generated bindings land in
+`LogService`, `AgentService`, `ModelService` and `ChatService`. Generated bindings land in
 `frontend/bindings/github.com/tharabyte/bava/internal/app/`. Keep the surface
 small: every method must survive a Wails beta upgrade.
 
@@ -299,12 +299,12 @@ The page's side of the agent plug: an MCP server on `127.0.0.1` (`internal/agent
 
 | Method | Returns |
 |---|---|
-| `Configure(allowAgents, port, allowEdits)` | `{on, address, code, codeKept, connected, editing, problem}`; the page calls it at launch and on each change to AI settings. `problem` is `portInUse` (another program holds the port), `start` (it could not be opened otherwise) or empty; a safe that cannot be read gives a code for this run only (`codeKept` false). Agents or edits off release every claim |
+| `Configure(allowAgents, port, allowEdits)` | `{on, address, code, codeKept, connected, editing, problem}`; the page calls it at launch and on each change to AI settings. `problem` is `portInUse` (another program holds the port), `start` (it could not be opened otherwise) or empty; a safe that cannot be read gives a code for this run only (`codeKept` false). Edits off release every claim; agents off, the agent's |
 | `NewCode()` | the status, with a fresh connection code kept in the password safe; agents using the old one are dropped |
 | `Status()` | the status now |
 | `Answer(id, result, failure)` | nothing: the page's answer to `agent:ask`, `result` as JSON or `failure` saying why; a late answer is dropped |
 | `StopClaim(page)` | nothing: the user's Stop; the changes made stay, the page refuses more this round |
-| `Claims()` | the pages the AI holds now |
+| `Claims()` | `[{page, holder}]`: the pages the AI holds now, and who holds each |
 
 The connection code is a credential: it crosses this binding only to be shown and copied, and is never logged.
 
@@ -319,8 +319,37 @@ The connection code is a credential: it crosses this binding only to be shown an
 | `selection` | none | `{text}`: the selected elements or words |
 | `icons` | `{query}` | `{names}`: icon names as a canvas stores them |
 | `claim` | `{path, file}` | `{locked}`: the open page waits for a pause in typing, is held, then saved; a closed page's lock is read from `file` |
-| `apply` | `{path, edit, file}` | `{text, report: {applied, refused}, stale?, locked?, file?}`: the AI's changes, in the open page's editor and scene, or for a page not on screen in the page worker, whose new `file` Go saves only if the page still reads as it did |
+| `apply` | `{path, edit, file, holder}` | `{text, report: {applied, refused}, stale?, locked?, file?}`: the AI's changes, in the open page's editor and scene, or for a page not on screen in the page worker, whose new `file` Go saves only if the page still reads as it did |
 
 ### `agent:claims`, `agent:status`, `agent:step` (Go to frontend)
 
-`agent:claims` carries the pages the AI holds after each change: each is read-only in the window, marked in the tree, listed in the AI pane. `agent:status` carries the status when an agent connects or goes. `agent:step` carries `{id, tool, state, subject}` as each tool call starts and ends (`running`, `done`, `failed`, `unavailable`).
+`agent:claims` carries `[{page, holder}]` after each change: each page is read-only in the window, marked in the tree, listed in the AI pane. `holder` is `agent`, or `chat:<id>` for a chat's reply; a change's summary counts toward its holder's. `agent:status` carries the status when an agent connects or goes. `agent:step` carries `{id, tool, state, subject}` as each tool call starts and ends (`running`, `done`, `failed`, `unavailable`).
+
+## ModelService
+
+A model app on this computer, as AI settings connect it. It calls the address the user left in AI settings, and only when asked: on Connect and on choosing a model. It never looks for an app by itself and never calls another address. With the chat, this is the third place Bava touches the network, on an address the user chose.
+
+| Method | Returns |
+|---|---|
+| `UsualAddress(kind)` | where an app of that kind usually listens: `ollama` `http://localhost:11434`, `lmstudio` `http://localhost:1234`, `other` empty |
+| `Connect(kind, address)` | `{models, problem}`: the models the app offers (`GET <address>/v1/models`), or why nothing answered |
+| `Read(kind, address, model)` | `{room, roomTold, sees}`: the room the app runs the model with and whether it sees pictures (`yes`, `no`, `unknown`), where the app says (Ollama `/api/ps` and `/api/show`, LM Studio `/api/v0/models`, llama.cpp `/props`); else 4,096 and `unknown` |
+
+## ChatService
+
+A chat with that model (`internal/chat`). The model gets the agent's menu, run as the reply's own holder; the reply's end releases its claims. Chats are kept per Space as described in `file-format.md`, "Not in a file".
+
+| Method | Returns |
+|---|---|
+| `Chats(space)` | `[{id, name, page, at}]`, the most recently used first |
+| `New()` | a fresh chat id; nothing is written until its first message |
+| `Open(space, id)` | `{records, needsPicking}`: the chat's lines, and the folders and files it attached that must be picked again before they can be read |
+| `Send(space, id, draft)` | why it could not start, or empty; the reply then arrives as `chat:event`. `draft` is `{text, open, attach}`: the words, the page on screen, and `[{kind, name, path?}]` (`page`, `selection`, `folder`, `file`, `picture`) |
+| `Retry(space, id, draft)` | the same, answering the chat's last message again |
+| `Stop(id)` | nothing: the reply ends; what it did stays |
+| `Pick(kind)` | `{kind, name, path}` from the system picker for a `folder`, `file` or `picture`, readable until Bava quits; empty when cancelled |
+
+### `chat:event` (Go to frontend)
+
+`{chat, kind, …}` as a reply goes: `text` (a piece of the words), `step` (the `agent:step` shape), `note` (`checking`, `diagramBroken`, `summarised`, `pictureLeftOut`, with `args`), `error`, and `done` with `{sent, received, prompt, stopped, stepLimit, failed?, released?}`.
+

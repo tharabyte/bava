@@ -47,3 +47,20 @@ func TestAgentServiceConfiguresThePlug(t *testing.T) {
 		t.Fatalf("still on: %+v", off)
 	}
 }
+
+func TestTurningAgentsOffKeepsAChatsPages(t *testing.T) {
+	claims := agent.NewClaims(nil)
+	plug := agent.NewPlug(agent.PlugOptions{Safe: secrets.NewMemory()})
+	service := NewAgentService(AgentServiceOptions{Plug: plug, Claims: claims})
+	_ = claims.Take("Agent.md")
+	_ = claims.TakeFor("chat:1", "Chat.md")
+	service.Configure(false, 0, true)
+	if got := claims.Held(); len(got) != 1 || got[0] != "Chat.md" {
+		t.Fatalf("held after agents off: %v", got)
+	}
+	// Edits off gives every page back.
+	service.Configure(false, 0, false)
+	if got := claims.Held(); len(got) != 0 {
+		t.Fatalf("held after edits off: %v", got)
+	}
+}

@@ -8,7 +8,8 @@ const (
 	AgentStatusEvent = "agent:status"
 	// AgentStepEvent carries an agent.Step as each tool call starts and ends.
 	AgentStepEvent = "agent:step"
-	// AgentClaimsEvent carries the pages the AI holds, after each change.
+	// AgentClaimsEvent carries the pages the AI holds and who holds each
+	// ([]agent.Claim), after each change.
 	AgentClaimsEvent = "agent:claims"
 )
 
@@ -44,9 +45,9 @@ func (s *AgentService) StopClaim(page string) {
 	s.claims.Stop(page)
 }
 
-// Claims is the pages the AI holds now.
-func (s *AgentService) Claims() []string {
-	return s.claims.Held()
+// Claims is the pages the AI holds now, and who holds each.
+func (s *AgentService) Claims() []agent.Claim {
+	return s.claims.List()
 }
 
 // Answer is the page's answer to the question with that id (agent:ask):
@@ -59,9 +60,12 @@ func (s *AgentService) Answer(id, result, failure string) {
 // Configure follows AI settings: agents allowed or not, on which port,
 // and whether the AI may edit pages.
 func (s *AgentService) Configure(allowAgents bool, port int, allowEdits bool) agent.Status {
-	// Turning agents or edits off gives every page back to the user.
-	if !allowAgents || !allowEdits {
+	// Turning edits off gives every page back to the user; turning agents
+	// off, the pages the agent held.
+	if !allowEdits {
 		s.claims.ReleaseAll()
+	} else if !allowAgents {
+		s.claims.ReleaseHolder(agent.Agent)
 	}
 	return s.plug.Configure(allowAgents, port, allowEdits)
 }

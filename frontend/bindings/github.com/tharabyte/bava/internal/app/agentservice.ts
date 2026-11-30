@@ -24,9 +24,9 @@ export function Answer(id: string, result: string, failure: string): $Cancellabl
 }
 
 /**
- * Claims is the pages the AI holds now.
+ * Claims is the pages the AI holds now, and who holds each.
  */
-export function Claims(): $CancellablePromise<string[] | null> {
+export function Claims(): $CancellablePromise<agent$0.Claim[] | null> {
     return $Call.ByID(3688348228);
 }
 

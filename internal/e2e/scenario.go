@@ -12,7 +12,9 @@ import (
 	"sync"
 )
 
-// Step is one thing the driver does in the page. Target is a CSS selector,
+// Step is one thing the driver does in the page; "model" starts a stand-in
+// model app on this computer and types its address into Target. Target is a
+// CSS selector,
 // a menu command id for "menu", a path in the scratch folder for "file",
 // "zip" and "pdffile" (whose Text is what the file the app wrote must hold),
 // a tool for "agent" (whose Name is its arguments as JSON and Text what its
@@ -161,6 +163,10 @@ func check(step Step) error {
 	case "agent":
 		if step.Target == "" || step.Text == "" {
 			return errors.New(`"agent" needs a tool as the target and what its answer must hold`)
+		}
+	case "model":
+		if step.Target == "" {
+			return errors.New(`"model" needs the address field as the target`)
 		}
 	case "pdf":
 		if step.Target == "" || step.Name == "" || step.Text == "" {

@@ -242,8 +242,10 @@ func (p *Plug) step(s Step) {
 	}
 }
 
-// subjectOf is what a call is about, for its step line: a page's name, or
+// SubjectOf is what a call is about, for its step line: a page's name, or
 // the words searched for.
+func SubjectOf(raw json.RawMessage) string { return subjectOf(raw) }
+
 func subjectOf(raw json.RawMessage) string {
 	var args struct {
 		Path  string `json:"path"`

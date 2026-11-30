@@ -25,9 +25,11 @@
     onOpenSettings: () => void;
     onClear: () => void;
     onClose: () => void;
+    /** Shown inside the AI pane, under its header rather than its own. */
+    bare?: boolean;
   };
 
-  let { status, lines, claimed = [], summary = null, onStop = () => {}, onOpenSettings, onClear, onClose }: Props = $props();
+  let { status, lines, claimed = [], summary = null, onStop = () => {}, onOpenSettings, onClear, onClose, bare = false }: Props = $props();
 
   const pageName = (path: string) => path.replace(/^.*\//, '').replace(/\.md$/i, '');
 
@@ -35,6 +37,7 @@
 </script>
 
 <section class="agent-pane" aria-label={t('agent.pane')} data-agent-pane>
+  {#if !bare}
   <header class="header">
     <span class="title">{t('agent.pane.title')}</span>
     <span class="grow"></span>
@@ -48,14 +51,20 @@
       <ToolIcon id="close" size="sm" />
     </Tooltip>
   </header>
+  {/if}
   <div class="scroll">
     {#if !status.on}
       <p class="note">{t('agent.pane.off')}</p>
       <div><button type="button" class="bava-button" onclick={onOpenSettings}>{t('agent.pane.openSettings')}</button></div>
     {:else}
-      <div class="status" data-connected={connected || undefined}>
-        <span class="dot" aria-hidden="true"></span>
-        {connected ? t('agent.pane.connected') : t('agent.pane.waiting')}
+      <div class="status-row">
+        <div class="status" data-connected={connected || undefined}>
+          <span class="dot" aria-hidden="true"></span>
+          {connected ? t('agent.pane.connected') : t('agent.pane.waiting')}
+        </div>
+        {#if bare && lines.length > 0}
+          <button type="button" class="bava-button ghost" onclick={onClear}>{t('agent.pane.clear')}</button>
+        {/if}
       </div>
       {#if claimed.length > 0}
         <div class="editing-block">
@@ -112,6 +121,13 @@
 
   .grow {
     flex: 1;
+  }
+
+  .status-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
   }
 
   .scroll {

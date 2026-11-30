@@ -25,8 +25,12 @@ export function waitForPause(lastEdit: () => number, { quietMs, maxMs }: { quiet
   });
 }
 
+/** One page held, and by whom: `agent`, or a chat's reply as `chat:<id>`. */
+export type Claim = { page: string; holder: string };
+
 export function createClaims() {
   let held = $state.raw<string[]>([]);
+  let holders: Record<string, string> = {};
 
   return {
     /** The pages held now, sorted. */
@@ -36,9 +40,14 @@ export function createClaims() {
     holds(page: string | null): boolean {
       return page !== null && held.includes(page);
     },
-    /** Go's list: the pages held now. */
-    set(pages: string[]): void {
-      held = [...pages].sort();
+    /** The pages one holder has now, sorted. */
+    heldBy(holder: string): string[] {
+      return held.filter((page) => holders[page] === holder);
+    },
+    /** Go's list: the pages held now, and by whom. */
+    set(list: Claim[]): void {
+      holders = Object.fromEntries(list.map((c) => [c.page, c.holder]));
+      held = list.map((c) => c.page).sort();
     },
     /** A page being claimed, held before Go's list arrives. */
     holdNow(page: string): void {

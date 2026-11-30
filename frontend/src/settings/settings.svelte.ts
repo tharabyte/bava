@@ -40,6 +40,12 @@ export const SETTINGS_DEFAULTS: Settings = {
   allowAgents: false,
   agentPort: 7341,
   allowAIEdits: false,
+  localApp: '',
+  localAddress: '',
+  localModel: '',
+  localRoom: 4096,
+  localRoomSet: false,
+  localSees: 'unknown',
 };
 
 function isMode(value: string): value is AutosaveMode {
@@ -117,6 +123,18 @@ export function createSettings(io: SettingsIO = overIPC) {
     setMidpointSnap: (on: boolean) => update({ midpointSnap: on }),
     setObjectSnap: (on: boolean) => update({ objectSnap: on }),
     setPageWidth: (width: 'narrow' | 'wide' | 'full') => update({ pageWidth: width }),
+    /** A model on this computer, as AI settings keep it. */
+    get local() {
+      return {
+        localApp: values.localApp ?? '',
+        localAddress: values.localAddress ?? '',
+        localModel: values.localModel ?? '',
+        localRoom: values.localRoom || SETTINGS_DEFAULTS.localRoom,
+        localRoomSet: values.localRoomSet === true,
+        localSees: values.localSees || 'unknown',
+      };
+    },
+    setLocal: (changes: Partial<Pick<Settings, 'localApp' | 'localAddress' | 'localModel' | 'localRoom' | 'localRoomSet' | 'localSees'>>) => update(changes),
     setAllowAgents: (on: boolean) => update({ allowAgents: on }),
     setAgentPort: (port: number) => update({ agentPort: port }),
     setAllowAIEdits: (on: boolean) => update({ allowAIEdits: on }),

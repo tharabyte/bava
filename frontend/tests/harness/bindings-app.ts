@@ -6,4 +6,4 @@
 import { createFakes } from './fake-services';
 
 export const fakes = createFakes();
-export const { AgentService, ExportService, FileService, IconService, LogService, MenuService, RenderService, SpaceService } = fakes;
+export const { AgentService, ChatService, ExportService, FileService, IconService, LogService, MenuService, ModelService, RenderService, SpaceService } = fakes;

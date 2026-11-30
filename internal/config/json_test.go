@@ -13,5 +13,6 @@ func TestSettingsKeepTheirJSONKeys(t *testing.T) {
 	testutil.AssertJSONKeys(t, config.Settings{},
 		"agentPort", "allowAIEdits", "allowAgents",
 		"arrowBinding", "autosave", "autosaveDelayMs", "debounceMs", "layoutEngine",
+		"localAddress", "localApp", "localModel", "localRoom", "localRoomSet", "localSees",
 		"midpointSnap", "objectSnap", "pageWidth", "verboseLogging")
 }

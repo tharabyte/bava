@@ -43,6 +43,7 @@ export const COMMAND_IDS = [
   'view.canvas',
   'view.files',
   'view.ai',
+  'view.askAI',
   'view.zoomIn',
   'view.zoomOut',
   'view.actualSize',

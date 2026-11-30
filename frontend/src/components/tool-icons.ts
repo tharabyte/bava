@@ -23,6 +23,10 @@ import Maximize2 from '@lucide/svelte/icons/maximize-2';
 import Plug from '@lucide/svelte/icons/plug';
 import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 import LoaderCircle from '@lucide/svelte/icons/loader-circle';
+import History from '@lucide/svelte/icons/history';
+import Paperclip from '@lucide/svelte/icons/paperclip';
+import ArrowUp from '@lucide/svelte/icons/arrow-up';
+import Monitor from '@lucide/svelte/icons/monitor';
 import Bold from '@lucide/svelte/icons/bold';
 import Italic from '@lucide/svelte/icons/italic';
 import Underline from '@lucide/svelte/icons/underline';
@@ -246,6 +250,12 @@ export const LUCIDE_ICONS = {
   plug: Plug,
   refresh: RefreshCw,
   loader: LoaderCircle,
+  // The AI pane: the chat list, attaching, sending, stopping a reply, a model on this computer.
+  history: History,
+  attach: Paperclip,
+  send: ArrowUp,
+  stop: Square,
+  monitor: Monitor,
 } satisfies Record<string, Component>;
 
 export type IconId =

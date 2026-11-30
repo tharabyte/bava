@@ -624,7 +624,19 @@ Every file pages show or link to, one folder per Space.
 
 - Cursor, zoom, pane widths, view mode, recent Spaces and files, a Space's
   open folders and last page: per viewer, in `localStorage`.
-- Chat transcripts: JSONL in the platform data directory (`.ai/rules/ai.md`).
+- Chats: one file per chat, `<data dir>/bava/chats/<Space>/<id>.jsonl`, the
+  data directory being Application Support on macOS, `%APPDATA%` on Windows
+  and `$XDG_DATA_HOME` (else `~/.local/share`) on Linux. `<Space>` is the
+  Space's path with every byte but letters, digits, `.`, `_` and `-` written
+  `%XX`, a long one cut and ended `~` and a hash. `<id>` is when the chat
+  began and four random bytes. One JSON object a line, only ever added to:
+  `{"v":1,"kind":...,"at":...}` with `kind` `user` (`text`, `page`, `attach`
+  as `[{kind, name, path?, text?}]`), `step` (`step`), `note` (`note`,
+  `args`), `reply` (`text`, `done`, `messages`: the reply's tool calls and
+  answers for the next turn) or `compact` (`text`, the summary of every line
+  before line `upto`). A line cut short by a crash is skipped; a newer
+  Bava's keys stay because no line is written twice. A Space moved outside
+  Bava leaves its chats where they are.
 - Credentials: the OS secret store, under the service `com.tharabyte.bava`:
   the Keychain on macOS; Credential Manager on Windows, a value over 2,560
   bytes kept in parts (`<name>`, `<name>#1`, ...), the first noting how

@@ -15,12 +15,12 @@ const steps = [
 
 for (const theme of THEMES) {
   test.describe(`The agent view, ${theme}`, () => {
-    test('agents off', async ({ page }) => {
+    test('agents off and no model: the three ways in', async ({ page }) => {
       await openApp(page, theme);
       await openSpace(page);
       await menu(page, 'view.ai');
-      const pane = page.locator('[data-agent-pane]');
-      await expect(pane.getByText('Agents are not allowed.', { exact: false })).toBeVisible();
+      const pane = page.locator('[data-ai-pane]');
+      await expect(pane.locator('[data-ai-setup]')).toBeVisible();
       await restPointer(page);
       await shotPane(pane, shot('ai', 'agent', 'off', theme));
     });
@@ -39,18 +39,18 @@ for (const theme of THEMES) {
       // The spinner is stopped for the picture: a running step is a still frame.
       await page.addStyleTag({ content: '[data-agent-pane] .spin { animation: none !important; }' });
       await restPointer(page);
-      await shotPane(pane, shot('ai', 'agent', 'connected', theme));
+      await shotPane(page.locator('[data-ai-pane]'), shot('ai', 'agent', 'connected', theme));
       await pane.getByRole('button', { name: 'Read 3 pages' }).click();
       await expect(pane.getByText('Ledger')).toBeVisible();
       await restPointer(page);
-      await shotPane(pane, shot('ai', 'agent', 'run-open', theme));
+      await shotPane(page.locator('[data-ai-pane]'), shot('ai', 'agent', 'run-open', theme));
     });
 
     test('Open AI settings lands on AI', async ({ page }) => {
       await openApp(page, theme);
       await openSpace(page);
       await menu(page, 'view.ai');
-      await page.locator('[data-agent-pane]').getByRole('button', { name: 'Open AI settings' }).first().click();
+      await page.locator('[data-ai-pane]').getByRole('button', { name: 'Open AI settings' }).first().click();
       await expect(page.getByRole('tab', { name: 'AI' })).toHaveAttribute('aria-selected', 'true');
     });
   });
@@ -89,7 +89,7 @@ for (const theme of THEMES) {
       const pane = page.locator('[data-agent-pane]');
       await expect(pane.locator('[data-agent-editing]')).toContainText('Roadmap');
       await restPointer(page);
-      await shotPane(pane, shot('ai', 'agent', 'editing', theme));
+      await shotPane(page.locator('[data-ai-pane]'), shot('ai', 'agent', 'editing', theme));
 
       const read = (await harness('pageText', { path: 'Roadmap.md', file: null })) as { result: { text: string } };
       const version = /^Version: ([0-9a-f]{8})$/m.exec(read.result.text)?.[1];
@@ -103,7 +103,7 @@ for (const theme of THEMES) {
       await page.evaluate(() => (window as unknown as AskHarness).__bava.fakes.harness.agentClaims([]));
       await expect(pane.locator('[data-agent-summary]')).toContainText('b99: no such block');
       await restPointer(page);
-      await shotPane(pane, shot('ai', 'agent', 'summary', theme));
+      await shotPane(page.locator('[data-ai-pane]'), shot('ai', 'agent', 'summary', theme));
     });
   });
 }

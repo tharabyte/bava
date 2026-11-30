@@ -240,6 +240,20 @@ describe('the smoke driver', () => {
     expect(await runScenario([step], never)).toMatch(/There is no page/);
   });
 
+  // A stand-in model app, as the host plays it: started, and its address
+  // typed into the field, which hears the change.
+  it('types the stand-in model app’s address into the field', async () => {
+    document.body.innerHTML = '<input id="address" value="http://localhost:11434">';
+    const field = document.getElementById('address') as HTMLInputElement;
+    const changed = vi.fn();
+    field.addEventListener('change', changed);
+    const model = vi.fn(async () => 'http://127.0.0.1:50123');
+    expect(await runScenario([{ do: 'model', target: '#address' }], { ...env(), model })).toBe('');
+    expect(field.value).toBe('http://127.0.0.1:50123');
+    expect(changed).toHaveBeenCalled();
+    expect(await runScenario([{ do: 'model', target: '#address' }], env())).toMatch(/no stand-in model app/);
+  });
+
   // A zip the app wrote, read back by the host until it holds what it must.
   it('reads a zip back until it holds what it must, and fails with why not', async () => {
     const answers = ['zip Smoke.zip: no such file', ''];

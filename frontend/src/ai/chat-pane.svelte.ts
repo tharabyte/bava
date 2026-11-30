@@ -1,0 +1,119 @@
+/**
+ * The AI pane's chat side: the chat shown, the message box, the Space's
+ * chats, and what goes to Go and back. Go answers in `chat:event`, which the
+ * window hands to `chat.event`.
+ */
+import { createChat, type Attachment, type ChatRecord, type ShownAttachment } from './chat.svelte';
+import type { ChatInfo } from './chat-list';
+import { createComposer } from './composer.svelte';
+import { t } from '../i18n/t';
+
+export type ChatDraft = { text: string; open: string; attach: Attachment[] };
+
+/** Go's ChatService, as the pane needs it. */
+export type ChatIO = {
+  chats(space: string): Promise<ChatInfo[]>;
+  open(space: string, id: string): Promise<{ records: ChatRecord[]; needsPicking: string[] }>;
+  newId(): Promise<string>;
+  /** Why it could not start, or ''. */
+  send(space: string, id: string, draft: ChatDraft): Promise<string>;
+  retry(space: string, id: string, draft: ChatDraft): Promise<string>;
+  stop(id: string): Promise<void>;
+  /** The system picker; null when cancelled. */
+  pick(kind: string): Promise<Attachment | null>;
+};
+
+export type PaneView = 'chat' | 'list' | 'agent';
+
+/** Go's reason a message could not start, in the user's words; anything else as Go said it. */
+export function wordProblem(problem: string): string {
+  if (problem.startsWith('pickAgain:')) return t('chat.problem.pickAgain').replace('{name}', problem.slice('pickAgain:'.length));
+  const known = { notSetUp: 'chat.problem.notSetUp', noSpace: 'chat.problem.noSpace', noChatsFolder: 'chat.problem.noChatsFolder', busy: 'chat.problem.busy' } as const;
+  return problem in known ? t(known[problem as keyof typeof known]) : problem;
+}
+
+const pageName = (path: string) => path.replace(/^.*\//, '').replace(/\.md$/i, '');
+
+export function createChatPane(io: ChatIO, deps: { space(): string | null; openPage(): string | null }) {
+  const chat = createChat();
+  const composer = createComposer();
+  let view = $state<PaneView>('chat');
+  let list = $state.raw<ChatInfo[]>([]);
+
+  async function ensure(): Promise<string> {
+    if (!chat.id) chat.start(await io.newId());
+    return chat.id;
+  }
+
+  return {
+    chat,
+    composer,
+    get view() {
+      return view;
+    },
+    set view(next: PaneView) {
+      view = next;
+    },
+    get list() {
+      return list;
+    },
+    async send() {
+      const space = deps.space();
+      if (!space || !composer.canSend(chat.answering)) return;
+      const id = await ensure();
+      const draft = composer.draft();
+      chat.sent(draft);
+      composer.sent();
+      const problem = await io.send(space, id, { text: draft.text, open: deps.openPage() ?? '', attach: draft.attach });
+      if (problem) chat.refused(wordProblem(problem));
+    },
+    async retry() {
+      const space = deps.space();
+      if (!space || !chat.id) return;
+      chat.retrying();
+      const problem = await io.retry(space, chat.id, { text: '', open: deps.openPage() ?? '', attach: [] });
+      if (problem) chat.refused(wordProblem(problem));
+    },
+    async stop() {
+      if (chat.id) await io.stop(chat.id);
+    },
+    async showList() {
+      const space = deps.space();
+      list = space ? ((await io.chats(space)) ?? []) : [];
+      view = 'list';
+    },
+    async openChat(id: string) {
+      const space = deps.space();
+      if (!space) return;
+      const opened = await io.open(space, id);
+      chat.load(id, opened.records ?? [], opened.needsPicking ?? []);
+      view = 'chat';
+    },
+    async newChat() {
+      chat.start(await io.newId());
+      view = 'chat';
+    },
+    async attach(kind: 'folder' | 'file' | 'picture') {
+      const picked = await io.pick(kind);
+      if (picked) composer.attach(picked);
+    },
+    attachPage(path: string) {
+      composer.attach({ kind: 'page', name: pageName(path), path });
+    },
+    /** A folder or file from an earlier run, picked again so it can be read. */
+    async pickAgain(attachment: ShownAttachment) {
+      const picked = await io.pick(attachment.kind);
+      if (!picked?.path) return;
+      if (picked.path === attachment.path) chat.picked(picked.path);
+      else composer.attach(picked);
+    },
+    /** Another Space opened: its chats, starting with a new one, named when first sent. */
+    async spaceChanged() {
+      list = [];
+      chat.start('');
+      view = view === 'agent' ? 'agent' : 'chat';
+    },
+  };
+}
+
+export type ChatPane = ReturnType<typeof createChatPane>;

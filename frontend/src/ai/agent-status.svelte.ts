@@ -48,7 +48,7 @@ function foldLabel(tool: string, count: number): string {
 }
 
 /** Calls in the order they started, a run of done calls of one tool folded. */
-function linesOf(steps: Step[]): StepLine[] {
+export function linesOf(steps: Step[]): StepLine[] {
   const lines: StepLine[] = [];
   let i = 0;
   while (i < steps.length) {

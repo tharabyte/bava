@@ -10,6 +10,7 @@ require (
 	github.com/pdfcpu/pdfcpu v0.16.1
 	github.com/rymdport/portal v0.4.3-0.20260923164458-f5459091ff06
 	github.com/wailsapp/wails/v3 v3.0.0-beta.28
+	github.com/zendev-sh/goai v0.11.0
 	golang.design/x/clipboard v0.11.0
 	golang.org/x/net v0.58.0
 	golang.org/x/sys v0.48.0
@@ -52,7 +53,7 @@ require (
 	golang.org/x/exp/shiny v0.0.0-20250606033433-dcc06ee1d476 // indirect
 	golang.org/x/image v0.46.0 // indirect
 	golang.org/x/mobile v0.0.0-20250606033058-a2a15c67f36f // indirect
-	golang.org/x/oauth2 v0.35.0 // indirect
+	golang.org/x/oauth2 v0.36.0 // indirect
 	golang.org/x/sync v0.23.0 // indirect
 	golang.org/x/text v0.42.0 // indirect
 	golang.org/x/time v0.15.0 // indirect

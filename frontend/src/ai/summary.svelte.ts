@@ -61,6 +61,24 @@ export function createSummary() {
     clear(): void {
       shown = null;
     },
+    /** Ends the round now, as a reply's end does: its record, or null when it changed nothing. */
+    end(): Summary | null {
+      held = false;
+      const record =
+        created.length > 0 || Object.keys(changes).length > 0 || skipped.length > 0
+          ? {
+              created: created.map((name) => ({ name, what: t('agent.summary.newPage') })),
+              changed: Object.entries(changes).map(([path, n]) => ({
+                name: nameOf(path),
+                what: n === 1 ? t('agent.summary.oneChange') : t('agent.summary.changes').replace('{count}', String(n)),
+              })),
+              skipped,
+            }
+          : null;
+      if (record) shown = record;
+      reset();
+      return record;
+    },
   };
 }
 

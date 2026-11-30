@@ -260,6 +260,15 @@ resize or erase is one undo step. Shapes without a key (diamond, cylinder,
 hexagon, parallelogram, document, person, cloud) are in the insert panel and
 Canvas ▸ Tools.
 
+## The AI pane
+
+| Key | Does |
+|---|---|
+| `Enter` in the message box | Send |
+| `⇧Enter` in the message box | A new line |
+| `Enter` on a link in a reply | Open it in the browser |
+| View ▸ Ask AI About Selection | Open the pane with the selection attached and the cursor in the box (no key) |
+
 ## Caveats
 
 - The Delete hint shows `⌫` everywhere; on Windows and Linux it is Backspace.

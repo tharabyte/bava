@@ -25,10 +25,10 @@ Go emits `menu:command` with an id and never decides what it does. The ids in
 `internal/web` (`SpaceService.FetchCard`) is the only web fetch; besides it,
 Go reaches only the AI endpoint the user configured (`internal/model`,
 `internal/chat`). A card's details come on paste or Refresh, never on draw. 8 s, 5 redirects, 1 MB
-page, 2 MB picture, no cookies, `User-Agent: Bava`. Any other fetch goes here or
+page, 2 MB picture, no cookies, `User-Agent: bava`. Any other fetch goes here or
 is raised first.
 
 ## Every path the user picks or drops is kept
-A store's sandbox lets Bava reach only what the user chose. Every dialog
+A store's sandbox lets bava reach only what the user chose. Every dialog
 result and drop goes through `allow` (`internal/app/access.go`), so a later
 launch can reach it again; ask `Reachable` before assuming a path opens.

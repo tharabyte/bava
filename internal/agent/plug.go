@@ -20,7 +20,7 @@ const (
 	StepRunning = "running"
 	StepDone    = "done"
 	StepFailed  = "failed"
-	// StepUnavailable: the agent named a tool not on Bava's menu.
+	// StepUnavailable: the agent named a tool not on bava's menu.
 	StepUnavailable = "unavailable"
 )
 
@@ -33,7 +33,7 @@ const (
 )
 
 // editingOff answers a call to a tool that changes pages while editing is off.
-const editingOff = "Editing pages is turned off in Bava. Ask the user to turn on Allow the AI to edit pages in AI settings."
+const editingOff = "Editing pages is turned off in bava. Ask the user to turn on Allow the AI to edit pages in AI settings."
 
 // Step is one tool call, as the agent view lists it. Subject is the page
 // or words the call was about.
@@ -50,7 +50,7 @@ type Status struct {
 	Address string `json:"address"`
 	Code    string `json:"code"`
 	// CodeKept is false when there is no password safe: the code then lasts
-	// until Bava quits.
+	// until bava quits.
 	CodeKept  bool   `json:"codeKept"`
 	Connected int    `json:"connected"`
 	Editing   bool   `json:"editing"`

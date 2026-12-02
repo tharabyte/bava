@@ -127,7 +127,7 @@ describe('App shell integration', () => {
     const { target } = render(App);
     const mark = target.querySelector('header .mark svg');
     expect(mark, 'no mark in the title bar').not.toBeNull();
-    expect(mark?.getAttribute('aria-label')).toBe('Bava');
+    expect(mark?.getAttribute('aria-label')).toBe('bava');
   });
 
   // The status bar names the engine the document is laid out with, which is
@@ -155,7 +155,7 @@ describe('App shell integration', () => {
 });
 
 describe('launch', () => {
-  // Bava launches with nothing open: the regions are hidden, not unmounted,
+  // bava launches with nothing open: the regions are hidden, not unmounted,
   // and the way out is on screen.
   it('launches with no file open', () => {
     const { target } = render(App);
@@ -521,7 +521,7 @@ describe('launch', () => {
     expect(units()).toBe('several');
   });
 
-  // Settings lives in the native menu (Bava or File ▸ Settings…), not the window.
+  // Settings lives in the native menu (bava or File ▸ Settings…), not the window.
   it('the title bar has no Settings button, open or not', async () => {
     const { target } = render(App);
     expect(titleBarButtons(target)).not.toContain('Settings');

@@ -58,7 +58,7 @@ describe('an imported page’s addresses', () => {
     expect(attach).toHaveBeenCalledWith('C:/docs/pics/x.png');
   });
 
-  it('keep a picture Bava cannot reach as written', async () => {
+  it('keep a picture bava cannot reach as written', async () => {
     const brought = folderImport([{ path: 'Notes/Page.md', origin: 0, from: 'Notes/Page.md' }]);
     expect(await importedText(brought.pages[0], '![](../../pics/x.png)\n', brought, none)).toBeNull();
   });

@@ -1,5 +1,5 @@
 /**
- * Builds the Bava Design System's files from the app's code into
+ * Builds the bava Design System's files from the app's code into
  * `designs/out/project/`: `tokens.json`, `tokens.css`, `components/bundle.css`
  * and the fonts. Run it with `npm run design` in `frontend/` after a token or
  * a component's styles change, then publish the files to the design system.

@@ -21,10 +21,10 @@ const (
 // (--size-titlebar), which the macOS window's draggable strip matches.
 const TitleBarHeight = 36
 
-// MainWindowOptions are the options for Bava's one window.
+// MainWindowOptions are the options for bava's one window.
 func MainWindowOptions() application.WebviewWindowOptions {
 	return application.WebviewWindowOptions{
-		Title:  "Bava",
+		Title:  "bava",
 		Width:  WindowWidth,
 		Height: WindowHeight,
 		Mac: application.MacWindow{
@@ -32,7 +32,7 @@ func MainWindowOptions() application.WebviewWindowOptions {
 			InvisibleTitleBarHeight: TitleBarHeight,
 			Backdrop:                application.MacBackdropTranslucent,
 			// Not the inset variant: its toolbar places the traffic lights for a
-			// ~52pt bar, below the content of Bava's 36px one.
+			// ~52pt bar, below the content of bava's 36px one.
 			TitleBar: application.MacTitleBarHidden,
 		},
 		URL: "/",

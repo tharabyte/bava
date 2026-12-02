@@ -5,11 +5,11 @@ version: '3'
 
 # This information is used to generate the build assets.
 info:
-  companyName: "Tharabyte" # The name of the company
-  productName: "Bava" # The name of the application
+  companyName: "tharabyte" # The name of the company
+  productName: "bava" # The name of the application
   productIdentifier: "com.tharabyte.bava" # The unique product identifier
   description: "Local-only diagrams and docs" # The application description
-  copyright: "© 2026 Tharabyte" # Copyright text
+  copyright: "© 2026 tharabyte" # Copyright text
   comments: "Diagrams and documents, on your own disk." # Comments
   version: "0.0.1" # The application version
 

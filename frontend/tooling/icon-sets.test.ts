@@ -31,8 +31,8 @@ describe('the bundled icon sets', () => {
     expect(buildSet('solid')).toHaveLength(1054);
   });
 
-  // A logo under a licence Bava cannot ship never reaches the app.
-  it('hold only the logos whose licence Bava can ship', () => {
+  // A logo under a licence bava cannot ship never reaches the app.
+  it('hold only the logos whose licence bava can ship', () => {
     const shipped = new Set(buildSet('logo').map((logo) => logo.name));
     const refused = logoData.filter((logo) => logo.license?.type !== undefined && !SHIPPABLE_LICENCES.has(logo.license.type));
     expect(refused.length).toBeGreaterThan(100);

@@ -94,7 +94,7 @@ type Result struct {
 	Done     Done
 }
 
-// Replier answers messages with the user's model and Bava's tools.
+// Replier answers messages with the user's model and bava's tools.
 type Replier struct {
 	Look, Edit []agent.Tool
 	Claims     *agent.Claims

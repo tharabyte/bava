@@ -1,5 +1,5 @@
 /**
- * A D2 `icon:` found among Bava's own icons, by name: never fetched. The
+ * A D2 `icon:` found among bava's own icons, by name: never fetched. The
  * name is the value itself or, for an address, its file name.
  */
 import { iconEntry, loadedSet } from './sets';

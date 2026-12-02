@@ -21,8 +21,8 @@ func TestLogDirFollowsEachPlatform(t *testing.T) {
 		env  logs.Env
 		want string
 	}{
-		{"macOS", "darwin", logs.Env{Home: "/Users/a"}, "/Users/a/Library/Logs/Bava"},
-		{"Windows", "windows", logs.Env{Home: `C:\Users\a`, LocalAppData: `C:\Users\a\AppData\Local`}, filepath.Join(`C:\Users\a\AppData\Local`, "Bava", "logs")},
+		{"macOS", "darwin", logs.Env{Home: "/Users/a"}, "/Users/a/Library/Logs/bava"},
+		{"Windows", "windows", logs.Env{Home: `C:\Users\a`, LocalAppData: `C:\Users\a\AppData\Local`}, filepath.Join(`C:\Users\a\AppData\Local`, "bava", "logs")},
 		{"Linux with XDG", "linux", logs.Env{Home: "/home/a", XDGStateHome: "/state"}, "/state/bava/logs"},
 		{"Linux default", "linux", logs.Env{Home: "/home/a"}, "/home/a/.local/state/bava/logs"},
 	}
@@ -291,7 +291,7 @@ func TestWailsLoggerNeverRecordsValuesOrDebug(t *testing.T) {
 	}
 }
 
-// Two windows of Bava at once must not report each other as crashed, nor
+// Two windows of bava at once must not report each other as crashed, nor
 // prune each other's live logs.
 func TestAnotherRunningSessionIsNeitherACrashNorPruned(t *testing.T) {
 	dir := t.TempDir()

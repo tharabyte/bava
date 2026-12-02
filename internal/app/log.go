@@ -62,7 +62,7 @@ type LogServiceOptions struct {
 	SaveVerbose func(on bool) error
 }
 
-// LogService is the frontend's way into Bava's log. Nothing it does leaves
+// LogService is the frontend's way into bava's log. Nothing it does leaves
 // the machine: Diagnostics returns text for the user to copy, and
 // OpenLogsFolder opens a local folder.
 type LogService struct {
@@ -127,7 +127,7 @@ func (s *LogService) Report(entry LogEntry) {
 // the platform, and the session's recent log lines, already redacted.
 func (s *LogService) Diagnostics(userAgent string) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Bava diagnostics\n\n")
+	fmt.Fprintf(&b, "bava diagnostics\n\n")
 	fmt.Fprintf(&b, "Version: %s\n", buildVersion())
 	fmt.Fprintf(&b, "OS: %s %s (%s)\n", runtime.GOOS, s.options.OSVersion(), runtime.GOARCH)
 	fmt.Fprintf(&b, "Webview: %s\n", userAgent)

@@ -1,6 +1,6 @@
 # Keyboard shortcuts
 
-Every shortcut in Bava. The menu table is checked row by row against
+Every shortcut in bava. The menu table is checked row by row against
 `internal/app/menu/spec.json` by `frontend/src/shell/shortcuts-doc.test.ts`,
 and the same data drives Help ▸ Keyboard Shortcuts.
 
@@ -21,7 +21,7 @@ only platform that right-aligns text after a tab).
 
 | Menu | Item | macOS | Windows / Linux |
 |---|---|---|---|
-| Bava | Settings | `⌘,` | none |
+| bava | Settings | `⌘,` | none |
 | File | New Page | `⌘N` | `Ctrl+N` |
 | File | Open Space | `⌘O` | `Ctrl+O` |
 | File | Open File | `⇧⌘O` | `Ctrl+Shift+O` |
@@ -86,7 +86,7 @@ check (`RoleAccelerators` in `internal/app/menu/spec.go`).
 | `⌘W` / `Ctrl+W` | Close window |
 | `⌘M` / `Ctrl+M` | Minimise |
 | `⌃⌘F` | Enter full screen |
-| `⌘H` / `⌥⌘H` | Hide Bava / hide others (macOS) |
+| `⌘H` / `⌥⌘H` | Hide bava / hide others (macOS) |
 | `⌘Q` | Quit (macOS) |
 
 ## Reserved

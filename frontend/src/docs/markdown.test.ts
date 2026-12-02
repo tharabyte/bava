@@ -12,7 +12,7 @@ const tidy = (markdown: string) => {
   return writePage(page.doc, page.front);
 };
 
-/** Written in Bava's style already, so a save must leave it as it is. */
+/** Written in bava's style already, so a save must leave it as it is. */
 const same = (markdown: string) => expect(tidy(markdown)).toBe(markdown);
 
 // What a page means is what any Markdown viewer shows. A soft line break
@@ -294,7 +294,7 @@ describe('equations', () => {
 
 describe('footnotes', () => {
   it('reads references and notes, and writes the notes at the foot', () => {
-    same('Bava keeps files plain.[^1] And local.[^2]\n\n[^1]: No database.\n\n[^2]: No service.\n');
+    same('bava keeps files plain.[^1] And local.[^2]\n\n[^1]: No database.\n\n[^2]: No service.\n');
     const doc = parsePage('Plain.[^1]\n\n[^1]: No database.\n').doc;
     expect(doc.lastChild!.type.name).toBe('footnotes');
     expect(doc.firstChild!.child(1).type.name).toBe('footnote_ref');
@@ -333,7 +333,7 @@ describe('the contents block', () => {
 });
 
 describe('front matter', () => {
-  it('reads Bava\'s settings', () => {
+  it('reads bava\'s settings', () => {
     const page = parsePage('---\nbava:\n  locked: true\n  width: wide\n---\n# Title\n');
     expect(page.front.settings).toEqual({ locked: true, width: 'wide' });
   });
@@ -874,7 +874,7 @@ describe('canvas embeds', () => {
     expect(first(page).attrs).toMatchObject({ frame: 'f7', page: '../Engineering/Architecture.md' });
   });
 
-  it("writes its keys in Bava's order, keeping one it does not know", () => {
+  it("writes its keys in bava's order, keeping one it does not know", () => {
     expect(tidy('<!-- bava: caption="c" align=right page="A.md" zoom=2 embed=f1 width=small -->\n![a](.bava/attachments/a.png)\n')).toBe(
       '<!-- bava: embed=f1 page="A.md" width=small align=right caption="c" zoom=2 -->\n![a](.bava/attachments/a.png)\n',
     );
@@ -911,7 +911,7 @@ describe('images and videos', () => {
     expect(image.attrs).toMatchObject({ src: '.bava/attachments/editor.png', alt: 'The new editor', title: null });
   });
 
-  it('reads its settings from the mark above, and writes them in Bava\'s order', () => {
+  it('reads its settings from the mark above, and writes them in bava\'s order', () => {
     same('<!-- bava: width=medium ratio=16:9 align=left caption="The new editor" -->\n![The new editor](.bava/attachments/editor.png)\n');
     expect(first('<!-- bava: width=medium ratio=16:9 align=left caption="The new editor" -->\n![a](a.png)\n').attrs).toMatchObject({
       width: 'medium',

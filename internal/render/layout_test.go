@@ -91,7 +91,7 @@ func TestLayoutCarriesEveryNodeAndConnection(t *testing.T) {
 	}
 }
 
-// Colours are deliberately absent: a generated shape arrives in Bava's own
+// Colours are deliberately absent: a generated shape arrives in bava's own
 // style, so nothing downstream can come to depend on D2's palette.
 func TestLayoutCarriesNoColours(t *testing.T) {
 	result, err := render.Render(context.Background(), containersSource(t), render.Options{})
@@ -125,7 +125,7 @@ func TestLayoutIsEmptyWhenTheSourceDoesNotCompile(t *testing.T) {
 	}
 }
 
-// A SQL table and a UML class carry their rows as Bava writes them, so the
+// A SQL table and a UML class carry their rows as bava writes them, so the
 // canvas can make them tables and classes rather than plain boxes.
 func TestLayoutCarriesTableAndClassRows(t *testing.T) {
 	source := `users: {
@@ -202,7 +202,7 @@ users -> teams`
 	}
 }
 
-// What D2 allows that Bava's rows must still say: a constraint Bava does not
+// What D2 allows that bava's rows must still say: a constraint bava does not
 // draw (kept as a word before the keys, part of the type), a column name with
 // a space (quoted), and a method's void return (left out, as D2 draws a
 // method with no return).

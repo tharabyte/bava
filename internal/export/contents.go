@@ -39,7 +39,7 @@ const (
 
 // contentsPage is a combined PDF's contents: its title, then each folder
 // as a heading and each page with the sheet it starts on at the right, in
-// Bava's font. The names are text, never markup.
+// bava's font. The names are text, never markup.
 func contentsPage(title string, entries []Entry, c Colours, src Sources) string {
 	var rows strings.Builder
 	for _, e := range entries {
@@ -59,10 +59,10 @@ func contentsPage(title string, entries []Entry, c Colours, src Sources) string 
 	if ink == "" {
 		ink = text
 	}
-	css := inlineCSS(`@font-face { font-family: "Bava Contents"; src: url("/fonts/Geist-Variable.woff2") format("woff2"); }`, src)
+	css := inlineCSS(`@font-face { font-family: "bava Contents"; src: url("/fonts/Geist-Variable.woff2") format("woff2"); }`, src)
 	return `<!doctype html><html><head><meta charset="utf-8">` + policy + `<style>` + css +
 		` html, body { margin: 0; }` +
-		` body { font: ` + contentsBody + ` "Bava Contents", sans-serif; color: ` + text + `; }` +
+		` body { font: ` + contentsBody + ` "bava Contents", sans-serif; color: ` + text + `; }` +
 		fmt.Sprintf(` h1 { font-size: %s; font-weight: %d; margin: 0 0 %s; }`, contentsTitle, contentsStrong, contentsTitleGap) +
 		` ol { list-style: none; margin: 0; padding: 0; }` +
 		fmt.Sprintf(` li { display: flex; gap: 1em; padding-inline-start: calc(var(--depth) * %sem); break-inside: avoid; }`, num(contentsIndentEm)) +

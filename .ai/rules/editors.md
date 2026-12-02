@@ -39,7 +39,7 @@ try/catch. A fold attribute would mark the page unsaved.
 floating panel shows a copy (`{#each x ? [x] : []}`), never `{@const}` of state
 its own close clears.
 
-## Tables merge and toggle Bava's way
+## Tables merge and toggle bava's way
 A cell holds one paragraph, so `tables.merge` joins texts with line breaks
 (the package's merge would drop text). Header row and column toggle
 independently. The writer picks the table form on each save (`needsHtml`).

@@ -27,7 +27,7 @@ var work sync.WaitGroup
 
 // Go runs fn on a new goroutine that cannot take the app down. A panic is
 // logged with its stack and reported through emit; the goroutine ends and the
-// app carries on. Every goroutine Bava starts goes through here: Wails only
+// app carries on. Every goroutine bava starts goes through here: Wails only
 // recovers the ones it starts itself, and its default reaction is to exit.
 func Go(logger *slog.Logger, emit func(AppError), fn func()) {
 	work.Add(1)
@@ -46,7 +46,7 @@ func Go(logger *slog.Logger, emit func(AppError), fn func()) {
 // shutdown and tests.
 func WaitForWork() { work.Wait() }
 
-// PanicHandler is Bava's application.Options.PanicHandler. Wails has already
+// PanicHandler is bava's application.Options.PanicHandler. Wails has already
 // recovered the goroutine by the time it is called, so logging and telling the
 // user is enough (with one exception, below), and unlike Wails' default it
 // does not exit.
@@ -79,7 +79,7 @@ func PanicHandlerWithExit(logger *slog.Logger, emit func(AppError), exit func(in
 
 // report logs a recovered panic. The panic value is logged as it is: panic
 // messages are written by code, never built from user content, a rule for
-// every panic in Bava (.ai/rules/logging.md).
+// every panic in bava (.ai/rules/logging.md).
 func report(logger *slog.Logger, emit func(AppError), err error, stack string) {
 	id := newErrorID()
 	logger.Error("recovered from a panic", "errorId", id, "err", err, "stack", stack)

@@ -19,7 +19,7 @@ export interface Status {
 
     /**
      * CodeKept is false when there is no password safe: the code then lasts
-     * until Bava quits.
+     * until bava quits.
      */
     "codeKept": boolean;
     "connected": number;

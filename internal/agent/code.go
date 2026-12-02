@@ -33,7 +33,7 @@ func randomCode() (string, error) {
 }
 
 // LoadCode is the connection code kept in the safe, made and kept on first
-// use. With no safe it still gives a code, good until Bava quits, together
+// use. With no safe it still gives a code, good until bava quits, together
 // with secrets.ErrNoSafe.
 func LoadCode(safe secrets.Safe) (string, error) {
 	code, err := safe.Get(codeName)

@@ -16,7 +16,7 @@ export interface Canvas {
 
 /**
  * Page is what is printed of a page: the HTML its editor shows, the styles
- * it is shown with, and its width in Bava.
+ * it is shown with, and its width in bava.
  */
 export interface Page {
     "html": string;

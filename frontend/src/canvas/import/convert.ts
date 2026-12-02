@@ -1,7 +1,7 @@
 /**
  * A D2 layout, converted into ordinary canvas elements.
  *
- * D2 lays the diagram out once and Bava takes the geometry; from then on the
+ * D2 lays the diagram out once and bava takes the geometry; from then on the
  * shapes *are* the diagram, and the source is not kept. Nothing marks an
  * element as generated, because
  * from the moment it lands it is not: it moves, restyles, connects and
@@ -39,7 +39,7 @@ export type ConvertOptions = {
   /** Called on each shape as it arrives, before its arrows: a shape grown to its label. */
   fit?: (element: SceneElement) => void;
   /**
-   * The icon a D2 `icon:` names among Bava's own, as an element stores it, or
+   * The icon a D2 `icon:` names among bava's own, as an element stores it, or
    * null when there is none; never an address. Without it, icons are left out.
    */
   resolveIcon?: (value: string) => string | null;
@@ -50,7 +50,7 @@ export const ICON_IN_FRAME = 24;
 export const ICON_IN_FRAME_INSET = 8;
 
 /**
- * The names of the D2 icons none of Bava's sets holds, once each, as the
+ * The names of the D2 icons none of bava's sets holds, once each, as the
  * dialog lists them; a picture carried as data, briefly. A table or class
  * takes no icon, so its icon is not looked for.
  */
@@ -100,7 +100,7 @@ function meetSquare(end: Point, before: Point, box: Box): Point {
 }
 
 /**
- * Every arrowhead D2 v0.9.0 can produce, as Bava's file format spells it.
+ * Every arrowhead D2 v0.9.0 can produce, as bava's file format spells it.
  *
  * Taken from `d2target`'s own constants, not from memory: a name that does not
  * match is not an error anywhere, the head simply becomes the default. The
@@ -108,7 +108,7 @@ function meetSquare(end: Point, before: Point, box: Box): Point {
  * loudly rather than quietly dropping a head.
  *
  * Filled and unfilled are different drawings and stay different. The
- * crow's-foot heads have no Bava drawing yet: "one" is a bar across the line
+ * crow's-foot heads have no bava drawing yet: "one" is a bar across the line
  * and "many" keeps the arrow, which is what those notations mean.
  */
 export const D2_ARROWHEADS: Record<string, string> = {
@@ -130,7 +130,7 @@ export const D2_ARROWHEADS: Record<string, string> = {
   'cf-many-required': 'arrow',
 };
 
-/** The Bava head for a D2 one, or `fallback` for a name this build predates. */
+/** The bava head for a D2 one, or `fallback` for a name this build predates. */
 export function arrowheadFor(name: string | undefined, fallback: string): string {
   return name === undefined ? fallback : (D2_ARROWHEADS[name] ?? fallback);
 }
@@ -138,7 +138,7 @@ export function arrowheadFor(name: string | undefined, fallback: string): string
 /**
  * How many connections name an endpoint that is not a shape.
  *
- * D2 features Bava cannot place yet do this: a sequence diagram's lifelines
+ * D2 features bava cannot place yet do this: a sequence diagram's lifelines
  * end at ids that never appear among the shapes. The caller says so rather
  * than the user finding stray half-attached lines in their canvas.
  */
@@ -155,7 +155,7 @@ function isContainer(shape: LayoutShape, layout: Layout): boolean {
 /**
  * The layout as elements, centred on `at`.
  *
- * Ids are Bava's own: D2's are absolute paths into a source that is about to
+ * Ids are bava's own: D2's are absolute paths into a source that is about to
  * be thrown away, and an element id has to be unique in the file rather than
  * in one diagram. Bindings and frame membership are rewritten to the new ids
  * as they are built.
@@ -288,7 +288,7 @@ export function toElements(layout: Layout, options: ConvertOptions): SceneElemen
   return elements;
 }
 
-/** Bava's element for a D2 shape that is a table or a class; null for any other. */
+/** bava's element for a D2 shape that is a table or a class; null for any other. */
 function tableKind(type: string): 'table' | 'class' | null {
   return type === 'sql_table' ? 'table' : type === 'class' ? 'class' : null;
 }

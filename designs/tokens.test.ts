@@ -65,7 +65,7 @@ describe('tokensFrom', () => {
 
   it('declares every token in tokens.css, dark values under the dark theme', () => {
     const { css } = tokensFrom(CSS);
-    expect(css.split('\n')[0]).toBe('/* Bava Design System — generated from tokens.json */');
+    expect(css.split('\n')[0]).toBe('/* bava Design System — generated from tokens.json */');
     expect(css).toMatch(/\[data-theme="dark"\] \{[^}]*--color-surface: #0a0a0a;/);
     expect(css).toContain('--space-1: 4px;');
     expect(css).toContain("@font-face { font-family: 'Geist Mono'");

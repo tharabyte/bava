@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { withoutRemoteRefs } from './safe-svg';
 
-// Bava makes no network calls the user did not configure (CLAUDE.md,
+// bava makes no network calls the user did not configure (CLAUDE.md,
 // non-negotiable 1). D2 puts a remote URL in its output for `icon:` and
 // `link:`, and injecting that into the webview would fetch it as the user
 // types, and could navigate the app window away on a click.

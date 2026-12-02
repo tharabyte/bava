@@ -28,7 +28,7 @@ func replier(ev *events, look, edit []agent.Tool, claims *agent.Claims) *Replier
 }
 
 func request(address string) Request {
-	return Request{Chat: "c1", Address: address, Model: "m", System: "You are in Bava.", Message: userSays("Hello")}
+	return Request{Chat: "c1", Address: address, Model: "m", System: "You are in bava.", Message: userSays("Hello")}
 }
 
 func TestReplyStreamsInPieces(t *testing.T) {
@@ -219,7 +219,7 @@ func TestEditToolsOnlyWhileEditing(t *testing.T) {
 func TestSystemTextHasOutlineDateAndRules(t *testing.T) {
 	day := time.Date(2026, 11, 30, 9, 0, 0, 0, time.UTC)
 	got := System(day, "Space: Shop\nDesigns/\nDesigns/Payments.md\n", "Always use British spelling.")
-	for _, want := range []string{"Bava", "2026-11-30", "Monday", "Designs/Payments.md", "Always use British spelling.", "claim_page"} {
+	for _, want := range []string{"bava", "2026-11-30", "Monday", "Designs/Payments.md", "Always use British spelling.", "claim_page"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("system text lacks %q", want)
 		}

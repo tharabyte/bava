@@ -107,7 +107,7 @@ func TestPathIsUnderTheUsersConfigDirectory(t *testing.T) {
 	}
 }
 
-// Bava's own folder holds the settings and the custom icon library side by side.
+// bava's own folder holds the settings and the custom icon library side by side.
 func TestDirHoldsTheSettingsAndTheIcons(t *testing.T) {
 	dir, err := config.Dir()
 	if err != nil {

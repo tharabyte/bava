@@ -29,7 +29,7 @@ describe('D2 arrowheads', () => {
     expect(Object.keys(D2_ARROWHEADS).sort()).toEqual([...V0_9_0].sort());
   });
 
-  it('only ever maps to a head Bava draws', () => {
+  it('only ever maps to a head bava draws', () => {
     const drawable = new Set(PROPERTY_OPTIONS.endArrowhead.options.map((option) => String(option.value)));
     for (const name of V0_9_0) expect(drawable.has(arrowheadFor(name, 'arrow'))).toBe(true);
   });

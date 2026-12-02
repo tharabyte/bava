@@ -55,7 +55,7 @@ const roadmap: FakePage = {
 };
 
 const launchPlan: FakePage = {
-  source: '---\ntags: [launch, q4, design]\n---\n# Launch plan\n\nHow we take Bava 1.0 to the first thousand users: goals, dates, and who owns what.\n',
+  source: '---\ntags: [launch, q4, design]\n---\n# Launch plan\n\nHow we take bava 1.0 to the first thousand users: goals, dates, and who owns what.\n',
   scene: { version: 1, elements: [] },
 };
 

@@ -50,7 +50,7 @@ there that a menu item does nothing is a plausible bug.
 
 ## A stale Assets.car keeps the template icon
 `CFBundleIconName` resolves through `Assets.car` and wins over `icons.icns`.
-Bava ships neither; `wails3 update build-assets` can restore the key
+bava ships neither; `wails3 update build-assets` can restore the key
 (`TestNoAssetsCarShipsSoMacOSUsesTheIcns`).
 
 ## `wails3 generate icons` takes one input for every platform
@@ -68,7 +68,7 @@ without Shift or Option may be native (`nativeOn: ["darwin"]`), and the page's
 matcher must stand down.
 
 ## The default PanicHandler exits
-Bava's `app.PanicHandler` logs, emits `app:error` and carries on, except inside
+bava's `app.PanicHandler` logs, emits `app:error` and carries on, except inside
 `InvokeSync*` (the caller would block forever, so it exits). Window-event and
 event hooks are not recovered; the next launch reports via the session marker.
 

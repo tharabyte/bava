@@ -52,7 +52,7 @@ export type SvgOptions = {
   monoAdvance?: number;
   /**
    * Elements carried inside the picture, as the file stores them: the
-   * clipboard's copy, so Bava pastes them back as shapes (`clipboard-read.ts`).
+   * clipboard's copy, so bava pastes them back as shapes (`clipboard-read.ts`).
    */
   carry?: SceneElement[];
   /**

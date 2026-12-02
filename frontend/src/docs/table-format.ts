@@ -1,7 +1,7 @@
 /**
  * Tables as the file holds them (docs/file-format.md, "Tables"): the HTML
- * form's reader, for Bava's own shape only, and its cell writer; and the
- * Markdown form's row splitting. Anything outside Bava's shape is refused, so
+ * form's reader, for bava's own shape only, and its cell writer; and the
+ * Markdown form's row splitting. Anything outside bava's shape is refused, so
  * the table is kept as written.
  */
 import { dateTag, isDay, plainDateWords } from './dates';
@@ -45,7 +45,7 @@ export type Piece =
   | { kind: 'math'; tex: string }
   | { kind: 'footnote'; label: string }
   | { kind: 'date'; date: string; text: string }
-  /** Inline HTML or an image Bava keeps as written. */
+  /** Inline HTML or an image bava keeps as written. */
   | { kind: 'kept'; text: string };
 
 export type HtmlCell = {
@@ -124,7 +124,7 @@ const INLINE: Record<string, MarkName> = { strong: 'strong', em: 'em', u: 'under
 /** The marks each closing tag can end. */
 const CLOSES: Record<string, MarkName[]> = { strong: ['strong'], em: ['em'], u: ['underline'], s: ['s'], a: ['link'], span: ['color', 'highlight'] };
 
-/** A cell's inner HTML as pieces; null for anything a cell of Bava's cannot hold. */
+/** A cell's inner HTML as pieces; null for anything a cell of bava's cannot hold. */
 function cellPieces(inner: Tag[]): Piece[] | null {
   const out: Piece[] = [];
   const open: MarkName[] = [];
@@ -231,13 +231,13 @@ function textPieces(raw: string): Piece[] {
   return out;
 }
 
-/** The largest span read; anything larger is not a table Bava can hold. */
+/** The largest span read; anything larger is not a table bava can hold. */
 const MAX_SPAN = 1000;
 
 /**
  * Places each cell in the grid, counting cells spanning down from rows above.
  * False unless every row covers the same columns exactly once, as a table
- * Bava edits must.
+ * bava edits must.
  */
 function placeCells(rows: HtmlCell[][]): boolean {
   const taken: boolean[][] = rows.map(() => []);
@@ -260,7 +260,7 @@ function placeCells(rows: HtmlCell[][]): boolean {
   return taken.every((row) => row.length === width && row.every(Boolean));
 }
 
-/** An HTML table in Bava's shape, or null for any other. */
+/** An HTML table in bava's shape, or null for any other. */
 export function readHtmlTable(html: string): HtmlTable | null {
   const all = tags(html.trim());
   if (!all) return null;

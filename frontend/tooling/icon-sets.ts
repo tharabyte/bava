@@ -4,7 +4,7 @@
  * becomes its own module, `virtual:bava-icons/<set>`, loaded only when a
  * canvas or the picker needs it.
  *
- * Logos whose own licence is not one Bava can ship are left out here, so
+ * Logos whose own licence is not one bava can ship are left out here, so
  * they never reach the app.
  */
 import { readFileSync } from 'node:fs';
@@ -133,7 +133,7 @@ export function logoCredits(): string {
   return [
     'Logos with licences of their own',
     '',
-    "These product logos, among those Bava draws in an icon element, are each under the licence named beside it. Each logo's copyright belongs to its owner, as stated at its source. The licence texts follow the list.",
+    "These product logos, among those bava draws in an icon element, are each under the licence named beside it. Each logo's copyright belongs to its owner, as stated at its source. The licence texts follow the list.",
     '',
     ...credited.map((logo) => `${logo.title}: ${logo.license!.type}, ${logo.source ?? 'no source listed'}`),
     '',

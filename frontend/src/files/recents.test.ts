@@ -128,7 +128,7 @@ describe('recents by kind', () => {
   });
 
   // A rename onto a path already listed (a stale entry for a folder deleted
-  // outside Bava) keeps one entry, the one just moved.
+  // outside bava) keeps one entry, the one just moved.
   it('never lists a path twice after a rename', () => {
     const recents = createRecents({ storage: memoryStorage() });
     recents.add('/w/B', 'space');

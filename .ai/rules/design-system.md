@@ -192,7 +192,7 @@ Toast, ToggleGroup. Build when a screen needs.
 - The panda is paper on ink, always (`--color-mark`, `--color-mark-tile`):
   never inverted, recoloured or set on `accent`. Use `Mark`, never an `<img>`.
 - One drawing at every size; 20px (`--size-mark-brand`) is the floor for brand
-  placements. Wordmark: lowercase `bava`, Geist Medium; in prose, `Bava`.
+  placements. Wordmark: lowercase `bava`, Geist Medium; in prose, `bava`.
 
 ## The D2 preview's theme
 The D2 diagram's preview is Go-rendered SVG and ignores CSS; the frontend

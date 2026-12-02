@@ -91,7 +91,7 @@ func TestRoundTripIsIdempotent(t *testing.T) {
 	}
 }
 
-// Another tool's .d2 file goes home unchanged. Bava writes nothing of its own
+// Another tool's .d2 file goes home unchanged. bava writes nothing of its own
 // into a file it did not create.
 func TestForeignD2FileIsWrittenBackUnchanged(t *testing.T) {
 	source := "# a comment\nusers -> web: request\nweb -> db\n"
@@ -192,7 +192,7 @@ func TestRoundTripEveryShapeWithLabelAndColours(t *testing.T) {
 
 // Style keys the writer models none of: they survive only
 // through the raw element. A regression here is silent data loss in a file
-// written by a newer Bava, or by this one after the frontend adds a key.
+// written by a newer bava, or by this one after the frontend adds a key.
 func TestRoundTripStylePropertiesAndLiteralColours(t *testing.T) {
 	source := "# Styles\n\n```bava-canvas\n{\n  \"elements\": [\n" + strings.Join([]string{
 		`    {
@@ -382,7 +382,7 @@ func TestRoundTripCodeBlocks(t *testing.T) {
 }
 
 // A picture names its attachment, never a path, and takes the keys every
-// element takes; a key from a later Bava rides along untouched
+// element takes; a key from a later bava rides along untouched
 // (docs/file-format.md, "Pictures").
 func TestRoundTripPictures(t *testing.T) {
 	source := "# Menu\n\n```bava-canvas\n" + `{
@@ -436,7 +436,7 @@ func TestRoundTripPictures(t *testing.T) {
 }
 
 // An icon names its set and icon, never its drawing; a label keeps its
-// measured size, a logo its brand colour, and a key from a later Bava
+// measured size, a logo its brand colour, and a key from a later bava
 // rides along (docs/file-format.md, "Icons").
 func TestRoundTripIcons(t *testing.T) {
 	source := "# Stack\n\n```bava-canvas\n" + `{

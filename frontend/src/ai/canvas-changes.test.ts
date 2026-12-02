@@ -98,8 +98,8 @@ describe('canvas changes refused, saying which and why', () => {
     expect(refusal([{ op: 'update', id: 'pen', set: { stroke: 'blue', strokeWidth: 4 } }])).toEqual([]);
   });
 
-  it('a literal colour or a size off Bava’s steps', () => {
-    expect(refusal([{ op: 'update', id: 'a', set: { fill: '#ff0000' } }])[0]).toMatch(/fill must be one of Bava's colours/);
+  it('a literal colour or a size off bava’s steps', () => {
+    expect(refusal([{ op: 'update', id: 'a', set: { fill: '#ff0000' } }])[0]).toMatch(/fill must be one of bava's colours/);
     expect(refusal([{ op: 'update', id: 'a', set: { fontSize: 17 } }])[0]).toMatch(/fontSize must be one of 16, 20, 28, 36/);
     expect(refusal([{ op: 'update', id: 'a', set: { strokeWidth: 3 } }])[0]).toMatch(/strokeWidth must be one of 1, 2, 4/);
   });

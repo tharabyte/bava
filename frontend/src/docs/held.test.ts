@@ -10,7 +10,7 @@ describe('a page the AI holds', () => {
     expect(view.editable).toBe(false);
     expect(editor.locked).toBe(true);
     expect(editor.pageLocked).toBe(false);
-    // The AI's change is a transaction dispatched by Bava, not typing.
+    // The AI's change is a transaction dispatched by bava, not typing.
     view.dispatch(view.state.tr.insertText('Typed ', 3));
     expect(editor.markdown()).not.toContain('Typed');
     view.dispatch(view.state.tr.insertText('More ', view.state.doc.content.size - 2).setMeta(AI_CHANGE, true));

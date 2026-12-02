@@ -1,7 +1,7 @@
 /**
  * The AI's renames and moves in the open Space, newest last, for ⌘Z in the
  * Files tree: each is taken back through the tree's own rename or move,
- * links repaired back. Kept in memory until Bava quits or another Space
+ * links repaired back. Kept in memory until bava quits or another Space
  * opens. The user's own renames and moves are not on it, and one that
  * touches what the AI moved takes that off it: ⌘Z never moves the user's
  * work.

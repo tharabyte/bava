@@ -81,7 +81,7 @@ describe('a reply on screen', () => {
     expect(languageOf('cobol')).toBeUndefined();
   });
 
-  it('code uses Bava’s highlighter', async () => {
+  it('code uses bava’s highlighter', async () => {
     const root = dom(renderReply('```json\n{"a": 1}\n```', false));
     await colourCode(root);
     const spans = [...root.querySelectorAll('pre code span')].map((s) => s.className);

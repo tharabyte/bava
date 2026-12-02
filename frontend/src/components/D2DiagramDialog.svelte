@@ -31,7 +31,7 @@
     pending: boolean;
     /** How many shapes the last good layout holds. Nothing to insert at zero. */
     shapes: number;
-    /** The D2 icons Bava has none of: named, and their shapes left plain. */
+    /** The D2 icons bava has none of: named, and their shapes left plain. */
     iconsMissing?: string[];
     /** The layout the preview is drawn with, and the insert will use. */
     engine: LayoutEngine;

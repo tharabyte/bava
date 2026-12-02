@@ -1,5 +1,5 @@
 // Package icons is the custom icon library: SVG files the user adds, kept in
-// Bava's config folder for every Space, cleaned before the page draws them.
+// bava's config folder for every Space, cleaned before the page draws them.
 package icons
 
 import (
@@ -79,7 +79,7 @@ var (
 	classNameInList = regexp.MustCompile(`\S+`)
 )
 
-// ErrNotAnIcon is a file that is not an SVG drawing Bava can size.
+// ErrNotAnIcon is a file that is not an SVG drawing bava can size.
 var ErrNotAnIcon = errors.New("not an SVG icon")
 
 // MaxDepth is how deep a drawing's elements may nest: far past any real

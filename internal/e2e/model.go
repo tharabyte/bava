@@ -109,7 +109,7 @@ func standInModel(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprint(w, "data: [DONE]\n\n")
 }
 
-// NoKey searches Bava's settings and chats for key: "" when no file holds
+// NoKey searches bava's settings and chats for key: "" when no file holds
 // it, else the first that does.
 func (s *Service) NoKey(key string) string {
 	if key == "" {

@@ -779,7 +779,7 @@ test.describe('tags on the page', () => {
     await page.keyboard.press('Escape');
     const saved = await savedSource(page);
     expect(saved).toContain('tags: [launch, q4, design, road-map]');
-    expect(saved).toContain('# Launch plan\n\nHow we take Bava 1.0');
+    expect(saved).toContain('# Launch plan\n\nHow we take bava 1.0');
   });
 
   test('a tag removed by its own button', async ({ page }) => {

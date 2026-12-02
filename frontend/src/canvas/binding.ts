@@ -492,7 +492,7 @@ export function targetAt(scene: SceneData, point: Point, exclude: ElementId, rea
 
 /**
  * Whether an element hides what is behind it from attaching: a shape or a
- * code block, which Bava always fills; text and frames do not.
+ * code block, which bava always fills; text and frames do not.
  */
 function opaque(element: SceneElement): boolean {
   return isShapeType(element.type) || element.type === 'code';

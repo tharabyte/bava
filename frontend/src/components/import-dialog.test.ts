@@ -105,8 +105,8 @@ describe('ImportDialog', () => {
   });
 
   it('shows why an import cannot be made', async () => {
-    const { text, button } = await setup({ plan: { plan: null, error: 'That is not a page, a folder or a zip Bava can open.' } });
-    expect(text()).toContain('That is not a page, a folder or a zip Bava can open.');
+    const { text, button } = await setup({ plan: { plan: null, error: 'That is not a page, a folder or a zip bava can open.' } });
+    expect(text()).toContain('That is not a page, a folder or a zip bava can open.');
     expect(button('Import')!.disabled).toBe(true);
   });
 });

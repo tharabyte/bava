@@ -1,7 +1,7 @@
 /**
  * What the AI may set on each canvas element: everything the
- * user can set with Bava's own controls, in Bava's own terms. Colours are
- * swatches, sizes are Bava's steps; a picture moves and is removed only; a
+ * user can set with bava's own controls, in bava's own terms. Colours are
+ * swatches, sizes are bava's steps; a picture moves and is removed only; a
  * pen stroke is moved, restyled or removed, never drawn; nothing is locked
  * or unlocked; nothing loads from the web.
  */
@@ -55,7 +55,7 @@ function valueProblem(type: string, key: string, value: unknown): string | null 
     if (key === 'color' && type === 'icon' && value === 'brand') return null;
     return typeof value === 'string' && (SWATCHES as readonly string[]).includes(value)
       ? null
-      : `${key} must be one of Bava's colours: ${SWATCHES.join(', ')}`;
+      : `${key} must be one of bava's colours: ${SWATCHES.join(', ')}`;
   }
   if (key === 'opacity') return isNumber(value) && value >= 0 && value <= 100 && value % 10 === 0 ? null : 'opacity is 0 to 100 in steps of 10';
   if (key === 'type') return typeof value === 'string' && SHAPES.has(value) ? null : `a shape changes only to another shape: ${SHAPE_TYPES.join(', ')}`;

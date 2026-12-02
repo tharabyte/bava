@@ -8,7 +8,7 @@ import { DocEditor, type DocEditorOptions } from './editor';
 import type { MediaPlace } from './media';
 import type { PageWidth } from './page-settings';
 
-/** A page as printed: its HTML, and its width in Bava (0 for full width). */
+/** A page as printed: its HTML, and its width in bava (0 for full width). */
 export type PrintedPage = { html: string; widthPx: number };
 
 export type RenderOptions = {

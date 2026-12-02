@@ -28,7 +28,7 @@ func TestTranscriptRoundTripKeepsUnknownKeys(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// A newer Bava's key on a line of its own.
+	// A newer bava's key on a line of its own.
 	path := s.path(space, id)
 	f, _ := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o600)
 	_, _ = f.WriteString(`{"v":1,"kind":"note","at":"2026-11-30T09:03:00Z","note":"later","colour":"teal"}` + "\n")
@@ -112,7 +112,7 @@ func TestDetachedChatsAreKept(t *testing.T) {
 	s := Store{Dir: t.TempDir()}
 	id := s.New(at(0))
 	_ = s.Append("/Old/Shop", id, Record{Kind: KindUser, At: at(0), Text: "hi"})
-	// The Space moved outside Bava: its new path has no chats, the old keep theirs.
+	// The Space moved outside bava: its new path has no chats, the old keep theirs.
 	if list, _ := s.List("/New/Shop"); len(list) != 0 {
 		t.Fatalf("new path %+v", list)
 	}

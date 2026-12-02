@@ -96,7 +96,7 @@ export function endTextPlacement(
     : dy >= 0
       ? { anchor: [0.5, 0], align: 'center' }
       : { anchor: [0.5, 1], align: 'center' };
-  // A gap past the tip along the arrow: Bava keeps the gap along the ray
+  // A gap past the tip along the arrow: bava keeps the gap along the ray
   // from the anchor, so the attached end lands back on the tip.
   const gap = gapOf();
   return { at: { x: tip.x + (dx / length) * gap, y: tip.y + (dy / length) * gap }, ...side };

@@ -1,5 +1,5 @@
 /**
- * Frontend errors, into Bava's log.
+ * Frontend errors, into bava's log.
  *
  * Everything goes to Go's `LogService.Report`, which writes the session log on
  * the user's machine. Nothing is sent anywhere else; there is nowhere else.
@@ -48,7 +48,7 @@ export function createReporter(send: (entry: LogEntry) => Promise<unknown>): Rep
     } catch (sendError) {
       if (warned) return;
       warned = true;
-      console.error('Bava could not write to its log', sendError);
+      console.error('bava could not write to its log', sendError);
     }
   };
 }

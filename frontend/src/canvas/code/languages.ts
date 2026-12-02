@@ -72,7 +72,7 @@ export const LANGUAGES: LanguageEntry[] = [
     load: async () => (await import('@codemirror/lang-markdown')).markdown().language.parser,
     support: async () => (await import('@codemirror/lang-markdown')).markdown(),
   },
-  // Bava's own: the D2 the D2 diagram dialog is typed in (`editor/d2-language.ts`).
+  // bava's own: the D2 the D2 diagram dialog is typed in (`editor/d2-language.ts`).
   {
     name: 'd2',
     label: 'D2',
@@ -95,7 +95,7 @@ export function resetLanguageCache(): void {
 /**
  * The parser for a language name, or null for plain text and for a language
  * this build does not bundle. A null parser is not an error: the file names a
- * language Bava cannot colour, and the code is drawn plain.
+ * language bava cannot colour, and the code is drawn plain.
  */
 export async function loadParser(
   name: string | undefined,

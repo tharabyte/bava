@@ -55,7 +55,7 @@ describe('organising for the AI', () => {
     expect(d.relocate).not.toHaveBeenCalled();
   });
 
-  it('a page Bava refused is only noted: nothing is read or done', async () => {
+  it('a page bava refused is only noted: nothing is read or done', async () => {
     const d = deps();
     expect(await organise({ op: 'skipped', path: 'Notes.md', name: 'held', folder: '' }, d)).toMatchObject({ path: 'Notes.md', locked: false });
     expect(d.index).not.toHaveBeenCalled();

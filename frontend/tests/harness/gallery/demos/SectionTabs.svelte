@@ -16,7 +16,7 @@
 </script>
 
 {#snippet appearance()}
-  <p class="text">How Bava looks: the theme, and the page's width.</p>
+  <p class="text">How bava looks: the theme, and the page's width.</p>
 {/snippet}
 
 {#snippet canvas()}

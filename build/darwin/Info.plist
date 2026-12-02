@@ -4,7 +4,7 @@
         <key>CFBundlePackageType</key>
             <string>APPL</string>
         <key>CFBundleName</key>
-            <string>Bava</string>
+            <string>bava</string>
         <key>CFBundleExecutable</key>
             <string>bava</string>
         <key>CFBundleIdentifier</key>
@@ -22,6 +22,6 @@
         <key>NSHighResolutionCapable</key>
             <string>true</string>
         <key>NSHumanReadableCopyright</key>
-            <string>© 2026 Tharabyte</string>
+            <string>© 2026 tharabyte</string>
     </dict>
 </plist>

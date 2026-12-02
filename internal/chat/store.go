@@ -40,7 +40,7 @@ type Attachment struct {
 }
 
 // Record is one line of a transcript. Lines are only ever added; a newer
-// Bava's keys stay in the file because no line is written twice.
+// bava's keys stay in the file because no line is written twice.
 type Record struct {
 	V      int          `json:"v"`
 	Kind   string       `json:"kind"`
@@ -87,7 +87,7 @@ func DataDir() (string, error) {
 	return os.UserConfigDir()
 }
 
-// ChatsDir is where Bava keeps chats.
+// ChatsDir is where bava keeps chats.
 func ChatsDir() (string, error) {
 	d, err := DataDir()
 	if err != nil {

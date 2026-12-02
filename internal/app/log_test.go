@@ -84,7 +84,7 @@ func TestDiagnosticsNamesTheBuildAndRedacts(t *testing.T) {
 	session.Logger.Warn("opened /Users/someone/secret-plans.md")
 
 	report := service.Diagnostics("Mozilla/5.0 AppleWebKit/605.1.15")
-	for _, want := range []string{"Bava", "unstamped development build", "OS:", "15.6", "AppleWebKit/605.1.15", "~/secret-plans.md"} {
+	for _, want := range []string{"bava", "unstamped development build", "OS:", "15.6", "AppleWebKit/605.1.15", "~/secret-plans.md"} {
 		if !strings.Contains(report, want) {
 			t.Errorf("diagnostics missing %q:\n%s", want, report)
 		}

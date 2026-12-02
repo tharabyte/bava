@@ -13,7 +13,7 @@ returned Go `error` means the request itself was malformed. Cancelling a
 dialog returns an empty path, not an error.
 
 **Every path the user picks or drops is kept** for a store's sandbox
-(`internal/access`), so Bava can reach it again; `SpaceService.Reachable`
+(`internal/access`), so bava can reach it again; `SpaceService.Reachable`
 says whether a path opens now.
 
 **Long tasks are stopped by name.** `Import`, `ExportZip` and `SpacePDF`
@@ -55,13 +55,13 @@ type Diagnostic = { message: string; from: number; to: number; line: number };
   empty. `from`/`to` are **UTF-16 code units** (`UTF16Pos`), never bytes;
   `line` is **1-indexed**.
 - **`layout`**: each shape's `id`, `type`, `parent`, position, size and
-  label, a `sql_table`'s or `class`'s `rows` as Bava writes them ("id int
+  label, a `sql_table`'s or `class`'s `rows` as bava writes them ("id int
   pk", "+ save(): bool"), and its `icon` as written (a name or an address,
   never fetched: the canvas looks it up by name among its own icons); each
   connection's `id`, `src`, `dst`, arrowheads, label, `route`, and
   `srcColumn` and `dstColumn`, the `sql_table` columns it joins by index
   when it joins columns rather than whole tables. No colours,
-  opacity, dashes, tooltips or links: inserted diagrams take Bava's style. `parent` comes from the dotted absolute id resolved against existing
+  opacity, dashes, tooltips or links: inserted diagrams take bava's style. `parent` comes from the dotted absolute id resolved against existing
   ids, so a dot in a label cannot invent a container. SVG and layout come from
   one compile and never disagree.
 - **Fixed options:** `NoXMLTag` and `OmitVersion` (D2's stamped version is
@@ -138,18 +138,18 @@ A Space on disk (`docs/file-format.md`, "Spaces"), changed through one
 | `SaveTemplate(root, group, name, source, scene, replace)` | `OpResult`: the template's `path`, written as a page; a taken name is `exists` unless `replace` |
 | `CreatePageFrom(root, folder, name, source, scene)` | `OpResult`: the new page's `path` |
 | `Attachments(root)` | `AttachmentList`: each file in `.bava/attachments` (no folders, links or hidden files) with size and date modified |
-| `FetchCard(root, address)` | `CardDetails`: a web page's title, description, and icon and picture saved as attachments (their names; none outside a Space). Only on the user's paste or Refresh details. At most 8 s, 5 redirects, 1 MB of page, 2 MB per picture; no cookies; `User-Agent: Bava` |
+| `FetchCard(root, address)` | `CardDetails`: a web page's title, description, and icon and picture saved as attachments (their names; none outside a Space). Only on the user's paste or Refresh details. At most 8 s, 5 redirects, 1 MB of page, 2 MB per picture; no cookies; `User-Agent: bava` |
 | `Apply(root, op)` | `OpResult`: new path, Trash item id, renamed Space root, or attachment name (below) |
 | `Index(root, withText)` | `SpaceIndex`: every page (path, name without `.md`, and with `withText` its text, or `unreadable` set, meaning its links are unknown) in tree order; `folders`, every folder by path, sorted, an empty one too (what Import's Into and Export Space's What offer); never hidden entries or `.bava`. The frontend reads links from the text |
 | `Search(root, query, open)` | `SpaceSearch`: `hits` and `more` (over 50 found). Each hit: `kind`, `path`, `name`, `folder`, `count`, `best` (`where`: `name`, `document` or `canvas`; `text`, about 80 characters around the match; `word`; `occurrence`, earlier matches of the word in the Document; `element`, the canvas element id). Every query word must start a word (case ignored) in the name, Document or Canvas. Names first, then count, then tree order. Pages and folders only. `open` (`path`, `source`, `scene`) is searched instead of its file. Writes nothing |
 | `ZipPlan(root, scope)` | `ZipPlanResult`: `files` (`path` in the zip, `size`), sorted by path. `scope`: `kind` (`space`, `folder`, `page`), `path`, `attachments` (names the pages use). A Space's zip is every file with `.bava` minus its Trash; a folder's or page's keeps its place with only the named attachments. Hidden files and links never followed |
 | `ExportZip(root, run, scope, out)` | `Problem`: writes that zip to `out` via a temporary file renamed into place, sending `progress` (`task: "zip"`). `Cancel(run)` leaves nothing at `out`, `code` `cancelled` |
-| `ImportPlan(root, sources, into)` | `ImportPlanResult`: `plan` (`into`; `origins`, each pick's `path` and the `root` its entries' `from` start in, `""` for a zip; `entries`, each `kind` (`page`, `folder`, `file`, `template`), `origin`, `from`, `entry` (its path in a zip), `to` (a path in the Space, a file's name for the attachments, a template's path under the templates folder) and `size`; `renames` (`from`, `to`) for what is numbered to keep both, names inside what comes in that differ only in case included; `skipped`, what stays behind because a Space cannot hold its name, by its path in its pick, a folder once (never what is hidden or a link); `pages`, `files`, `templates`, `bytes`). `sources`: pages, folders or zips the user picked, refused (`outside`) if not; anything else is `notImport`. A folder comes in whole, pages land in `into`, a zip keeps its folders; hidden files, links (a linked `.bava` or its folders too) and names a Space cannot hold as they are (one it would trim) stay behind, while a page or folder picked by such a name lands under the name the Space holds; a zip's file at its top goes to the attachments; a Space's or Bava zip's attachments and templates come, never its settings or Trash. Writes nothing |
+| `ImportPlan(root, sources, into)` | `ImportPlanResult`: `plan` (`into`; `origins`, each pick's `path` and the `root` its entries' `from` start in, `""` for a zip; `entries`, each `kind` (`page`, `folder`, `file`, `template`), `origin`, `from`, `entry` (its path in a zip), `to` (a path in the Space, a file's name for the attachments, a template's path under the templates folder) and `size`; `renames` (`from`, `to`) for what is numbered to keep both, names inside what comes in that differ only in case included; `skipped`, what stays behind because a Space cannot hold its name, by its path in its pick, a folder once (never what is hidden or a link); `pages`, `files`, `templates`, `bytes`). `sources`: pages, folders or zips the user picked, refused (`outside`) if not; anything else is `notImport`. A folder comes in whole, pages land in `into`, a zip keeps its folders; hidden files, links (a linked `.bava` or its folders too) and names a Space cannot hold as they are (one it would trim) stay behind, while a page or folder picked by such a name lands under the name the Space holds; a zip's file at its top goes to the attachments; a Space's or bava zip's attachments and templates come, never its settings or Trash. Writes nothing |
 | `Import(root, run, sources, into)` | `ImportResult`: `result` (`plan` as carried out, `pages` written with their `path`, `origin` and `from`, `attached` mapping `"<origin>:<from>"` to the attachment each file became). Planned afresh, so a name taken since is numbered, never overwritten. Pages byte for byte; identical bytes reuse an attachment. Sends `progress` (`task: "import"`). `Cancel(run)` removes what it made, folders it made included, and the result's `code` is `cancelled` |
 | `Cancel(run)` | nothing: stops the `Import`, `ExportZip` or `SpacePDF` named `run`, now or as it starts; that call answers `cancelled` |
 | `Trash(root)` | `TrashList`: items (`id`, `path`, `kind`, `deletedAt`, `size`) and total size |
 | `ChooseFolder(title, near)` | `DialogResult`: native folder picker (can make a folder), opening at `near` or the nearest folder above it still there; empty when cancelled |
-| `Reachable(paths)` | `[]bool`: whether Bava may reach each path now |
+| `Reachable(paths)` | `[]bool`: whether bava may reach each path now |
 | `Reveal(root, path)` | `Problem` (`error`, `code`), empty on success: the Space folder, or an item selected in it (an attachment as `.bava/attachments/<name>`; other hidden paths refused); `revealUnavailable` with no file manager |
 
 `Apply` operations (`op.kind`, with its fields):
@@ -210,7 +210,7 @@ open file, its stamp or history.
 
 ## IconService
 
-The custom icon library (`internal/icons`): SVG files in Bava's config folder
+The custom icon library (`internal/icons`): SVG files in bava's config folder
 (`<config>/bava/icons/`), shared by every Space, named by file; `<name>.dark.svg`
 is `<name>`'s dark copy. Every SVG is cleaned as it is added and again as it
 is read, so a file dropped in the folder by hand is held to the same rules:
@@ -277,7 +277,7 @@ the menu is installed does nothing.
 
 ## LogService
 
-The frontend's way into Bava's own log. Nothing leaves the machine.
+The frontend's way into bava's own log. Nothing leaves the machine.
 
 | Method | Returns |
 |---|---|
@@ -330,7 +330,7 @@ The connection code is a credential: it crosses this binding only to be shown an
 
 ## ModelService
 
-The models AI settings set up: a model app on this computer, and online services with the user's keys. It calls an address the user left in AI settings, and only when asked: on Connect, on choosing a model, and on Check key. It never looks for an app by itself and never calls another address. With the chat, this is how Bava reaches a model, on an address the user chose. An online model's key goes only to its own address, never follows a redirect, and is never read from the environment.
+The models AI settings set up: a model app on this computer, and online services with the user's keys. It calls an address the user left in AI settings, and only when asked: on Connect, on choosing a model, and on Check key. It never looks for an app by itself and never calls another address. With the chat, this is how bava reaches a model, on an address the user chose. An online model's key goes only to its own address, never follows a redirect, and is never read from the environment.
 
 | Method | Returns |
 |---|---|
@@ -338,7 +338,7 @@ The models AI settings set up: a model app on this computer, and online services
 | `Connect(kind, address)` | `{models, problem}`: the models the app offers (`GET <address>/v1/models`), or why nothing answered |
 | `Services()` | the online services AI settings offer, `[{id, name, address, format}]`: OpenAI, Anthropic, Google, OpenRouter, Mistral, xAI, DeepSeek, Other; `format` is `common` or `anthropic` |
 | `CheckKey(service, address, key)` | `{models, rooms, problem, cause}`: the models the key can use and each room where the service says, or a code (`badKey`, `quota`, `rateLimit`, `unreachable`, `modelGone`) and the cause with the key taken out. Sends the key and nothing else, to that address only |
-| `AddOnline(model, key)` | `{id, kept, problem}`: the key kept in the password safe as `online:<id>` (`kept` false where there is none: it lasts until Bava quits); `noConsent` before the user agreed. The window then saves the model, without its key |
+| `AddOnline(model, key)` | `{id, kept, problem}`: the key kept in the password safe as `online:<id>` (`kept` false where there is none: it lasts until bava quits); `noConsent` before the user agreed. The window then saves the model, without its key |
 | `RemoveOnline(id)` | why the password safe kept the model's key, or empty once it is deleted |
 | `Withdraw()` | why the password safe kept a key, or empty once every online model's key is deleted; only then does the window clear the models and the consent |
 | `Read(kind, address, model)` | `{room, roomTold, sees}`: the room the app runs the model with and whether it sees pictures (`yes`, `no`, `unknown`), where the app says (Ollama `/api/ps` and `/api/show`, LM Studio `/api/v0/models`, llama.cpp `/props`); else 4,096 and `unknown` |
@@ -356,7 +356,7 @@ A chat with that model (`internal/chat`). The model gets the agent's menu, run a
 | `Retry(space, id, draft)` | the same, answering the chat's last message again |
 | `Continue(space, id)` | the same, carrying on a reply paused at its step limit for 20 more steps from the chat as it stands; no message is sent. A chat near three quarters of its room is summarised first, the whole job if need be, and the model is then told to carry on from the summary. When the last reply did not pause, an `error` event says so and nothing is sent |
 | `Stop(id)` | nothing: the reply ends; what it did stays. A reply paused at its step limit ends here: its pages are given back and `done` comes with `stopped` |
-| `Pick(kind)` | `{kind, name, path}` from the system picker for a `folder`, `file` or `picture`, readable until Bava quits; empty when cancelled; a returned error when no picker is available |
+| `Pick(kind)` | `{kind, name, path}` from the system picker for a `folder`, `file` or `picture`, readable until bava quits; empty when cancelled; a returned error when no picker is available |
 
 ### `chat:event` (Go to frontend)
 

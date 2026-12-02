@@ -1,6 +1,6 @@
-// Package format reads and writes Bava files.
+// Package format reads and writes bava files.
 //
-// A Bava file is Markdown: prose, fenced `d2` blocks, and one trailing
+// A bava file is Markdown: prose, fenced `d2` blocks, and one trailing
 // `bava-canvas` block. See docs/file-format.md, which is the specification
 // this package implements and which is written before any change here.
 package format

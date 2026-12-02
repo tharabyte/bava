@@ -1,6 +1,6 @@
 # Testing
 
-How Bava is checked, where each check runs, and how to run it.
+How bava is checked, where each check runs, and how to run it.
 
 ## The four layers
 
@@ -83,7 +83,7 @@ the browser tests' forced states.
 | `export-proof` | System printing to PDF: A4 portrait, Letter landscape, A3 no margins, and a page over 2 MB |
 | `import` | Imports the zip `reopen` wrote into a new folder of that Space: pages, their picture address rewritten, a link kept, a template numbered to keep both |
 | `agent` | Turns on Allow agents and Allow the AI to edit pages, connects as the user's own agent with the shown address and code, lists, reads and searches; claims a closed page, adds a text through the page worker, releases it, and checks the stored size is what the window measures; the AI pane shows the steps; makes a folder and moves the page into it, then ⌘Z in Files moves it back, each checked on disk |
-| `online` | Adds an online model (Other, at the stand-in, with a made-up key), ticking the consent; checks the key, picks the model in the message box, asks a question, sees the reply name its model; then finds the key in no file of Bava's settings or chats |
+| `online` | Adds an online model (Other, at the stand-in, with a made-up key), ticking the consent; checks the key, picks the model in the message box, asks a question, sees the reply name its model; then finds the key in no file of bava's settings or chats |
 | `chat` | Connects AI settings to a stand-in model app on this computer (never a real model), asks a question in the AI pane, sees the model list the pages as a step and answer, then finds the chat in Chats and reopens it from its file |
 
 | Step | Takes |
@@ -100,7 +100,7 @@ the browser tests' forced states.
 | `pdf` | `target`, `name` as `paper/orientation/margins[/heavy]`, `text` as `pages=2 size=210x297` |
 | `agent` | `target` (a tool), `name` (its arguments as JSON; `${VERSION}` is the last version read), `text` its answer must hold; every agent step of a walk shares one connection, so a claim lasts until released |
 | `model` | `target` (the address field), optional `text` (a path after the address): starts the stand-in model app the walk talks to and types its address in |
-| `nokey` | `text` (a key): no file in Bava's settings or chats folders holds it |
+| `nokey` | `text` (a key): no file in bava's settings or chats folders holds it |
 | `measure` | `target` (a page in the scratch folder), `name` (a text element's id): its stored size equals what the window measures |
 
 Inside the Mac App Store's sandbox, the `store walks (macos)` job packs

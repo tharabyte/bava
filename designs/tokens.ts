@@ -1,5 +1,5 @@
 /**
- * Bava's tokens, read from its compiled global stylesheet, in the design
+ * bava's tokens, read from its compiled global stylesheet, in the design
  * system's format: `tokens.json`, the `tokens.css` built from it, and what the
  * format cannot hold (component sizes, motion, opacity, aliases), kept for
  * the stylesheet per theme.
@@ -144,8 +144,8 @@ export function tokensFrom(css: string, notes: Map<string, string> = new Map()):
     families: { ui: at('font-ui', "'Geist', system-ui, sans-serif"), mono, label: mono, data: mono },
     groups: [
       { name: 'Chrome', family: 'ui', styles: [
-        style('wordmark', 'text-wordmark', 600, 1.2, 'The name beside the mark: the start screen, About.', 'Bava', { letterSpacing: at('tracking-wordmark', '0') }),
-        style('title-about', 'text-title-about', 600, 1.2, "The About dialog's title.", 'About Bava'),
+        style('wordmark', 'text-wordmark', 600, 1.2, 'The name beside the mark: the start screen, About.', 'bava', { letterSpacing: at('tracking-wordmark', '0') }),
+        style('title-about', 'text-title-about', 600, 1.2, "The About dialog's title.", 'About bava'),
         style('title', 'text-title', 600, 1.2, "A dialog's title; the start screen's tagline and recent names; a pane with nothing open.", 'Export Space'),
         style('body', 'text-body', 400, 1.45, 'The base: rows, menus, buttons and messages.', 'Pick a page in Files, or make a new one.'),
         style('control', 'text-control', 400, 1.45, 'Inside compact controls and a small empty state.', 'No results'),
@@ -171,7 +171,7 @@ export function tokensFrom(css: string, notes: Map<string, string> = new Map()):
   };
 
   const json: Tokens['json'] = {
-    name: 'Bava Design System',
+    name: 'bava Design System',
     version: 1,
     color: { themes: [{ id: 'light', name: 'Light' }, { id: 'dark', name: 'Dark' }], tokens: colors },
     type,
@@ -184,7 +184,7 @@ export function tokensFrom(css: string, notes: Map<string, string> = new Map()):
   // tokens.css, laid out as the design system compiles it from tokens.json.
   const themed = (token: Token, theme: 'light' | 'dark') => (typeof token.value === 'string' ? token.value : (theme === 'dark' && token.value.dark) || token.value.light);
   const plain = [...spacing.tokens, ...radius.tokens, ...Object.values(others).flatMap((f) => f.tokens)];
-  const lines = ['/* Bava Design System — generated from tokens.json */', ':root, [data-theme="light"] {'];
+  const lines = ['/* bava Design System — generated from tokens.json */', ':root, [data-theme="light"] {'];
   for (const token of [...colors, ...shadow.tokens]) lines.push(`  --${token.name}: ${themed(token, 'light')};`);
   lines.push('}', '[data-theme="dark"] {');
   for (const token of [...colors, ...shadow.tokens]) if (typeof token.value !== 'string' && token.value.dark) lines.push(`  --${token.name}: ${token.value.dark};`);

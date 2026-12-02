@@ -95,7 +95,7 @@ export type MediaContext = {
   watchPlace: (redraw: () => void) => () => void;
   /** Points the block at `pos` at a new address, as one edit. */
   relink: (pos: number, src: string) => void;
-  /** Whether a site's videos play inside Bava's window; one that does not opens in the browser. */
+  /** Whether a site's videos play inside bava's window; one that does not opens in the browser. */
   playsInPage?: (provider: OnlineVideo['provider']) => boolean;
   /** Opens an address in the browser. */
   openExternal?: (href: string) => void;
@@ -106,7 +106,7 @@ type State = 'loading' | 'ready' | 'missing' | 'unplayable' | 'waiting';
 /**
  * An online video: a placeholder that contacts no one until play is
  * pressed, then the site's player in its place, kept while the page is
- * edited. From a site that will not play inside Bava, play opens the browser.
+ * edited. From a site that will not play inside bava, play opens the browser.
  */
 function onlineView(node: Node, online: OnlineVideo, context: MediaContext): NodeView {
   const dom = document.createElement('figure');

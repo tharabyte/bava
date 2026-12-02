@@ -65,7 +65,7 @@ func TestFolderToolsOnlyWhileAttached(t *testing.T) {
 	if tools := AttachedTools(nil, NewPicked()); len(tools) != 0 {
 		t.Fatalf("tools with nothing attached: %d", len(tools))
 	}
-	// Attached in an earlier run of Bava and not picked again: not reachable.
+	// Attached in an earlier run of bava and not picked again: not reachable.
 	if tools := AttachedTools([]Attachment{{Kind: "folder", Name: "x", Path: t.TempDir()}}, NewPicked()); len(tools) != 0 {
 		t.Fatalf("tools for a folder not picked this run: %d", len(tools))
 	}

@@ -19,7 +19,7 @@ export type EmbedIO = {
   pages: () => Promise<PageText[] | null>;
   /** A page's canvas: the open page's live, another's from its file; null when it cannot be read. */
   scene: (page: string) => Promise<SceneData | null>;
-  /** The frame's picture, in the theme Bava has now; null when the scene has no such frame. */
+  /** The frame's picture, in the theme bava has now; null when the scene has no such frame. */
   picture: (scene: SceneData, frame: string) => Promise<Blob | null>;
   /** Writes a picture to the attachments: a free name first, or `name` itself with `replace`. */
   save: (name: string, data: Blob, replace: boolean) => Promise<{ name: string } | { error: string }>;
@@ -90,7 +90,7 @@ export async function embedFrame(frame: string, page: string | null, io: EmbedIO
 }
 
 /**
- * Draws again, in the theme Bava has now, every picture any page embeds of
+ * Draws again, in the theme bava has now, every picture any page embeds of
  * `page`'s frames, written in place (unchanged bytes are not). A frame that
  * is gone keeps its last picture.
  */

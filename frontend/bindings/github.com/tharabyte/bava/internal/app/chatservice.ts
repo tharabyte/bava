@@ -50,7 +50,7 @@ export function Open(space: string, id: string): $CancellablePromise<$models.Ope
 
 /**
  * Pick shows the system picker for a folder, file or picture to attach;
- * Bava may read what is picked until it quits. An empty attachment means
+ * bava may read what is picked until it quits. An empty attachment means
  * the user cancelled.
  */
 export function Pick(kind: string): $CancellablePromise<chat$0.Attachment> {

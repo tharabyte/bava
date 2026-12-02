@@ -10,7 +10,7 @@ import (
 // System is the Keychain.
 func System() Safe { return keychainSafe{} }
 
-// keychainSafe keeps each value as a generic password under Bava's service,
+// keychainSafe keeps each value as a generic password under bava's service,
 // in the login keychain.
 type keychainSafe struct{}
 
@@ -38,7 +38,7 @@ func (keychainSafe) Get(name string) (string, error) {
 
 func (keychainSafe) Set(name, value string) error {
 	item := query(name)
-	item.SetLabel("Bava")
+	item.SetLabel("bava")
 	item.SetData([]byte(value))
 	err := keychain.AddItem(item)
 	if errors.Is(err, keychain.ErrorDuplicateItem) {

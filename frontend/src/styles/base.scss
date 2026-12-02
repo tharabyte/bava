@@ -33,7 +33,7 @@ label[for] {
   cursor: not-allowed;
 }
 
-// Selected text in Bava's colour, not the system highlight, which differs by
+// Selected text in bava's colour, not the system highlight, which differs by
 // platform.
 ::selection {
   background: var(--color-selection);

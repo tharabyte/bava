@@ -53,7 +53,7 @@ func UsualAddress(kind string) string {
 }
 
 // base is the app's address as typed, without a trailing slash or the
-// common format's /v1, which Bava adds itself.
+// common format's /v1, which bava adds itself.
 func base(address string) (string, error) {
 	address = strings.TrimSpace(address)
 	if address == "" {
@@ -68,8 +68,8 @@ func base(address string) (string, error) {
 	return strings.TrimRight(trimmed, "/"), nil
 }
 
-// staying is the client Bava talks to a model app with: it never follows
-// a redirect, so an app or anything at its address cannot send Bava to
+// staying is the client bava talks to a model app with: it never follows
+// a redirect, so an app or anything at its address cannot send bava to
 // another address.
 var staying = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 

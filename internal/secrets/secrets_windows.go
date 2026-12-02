@@ -28,7 +28,7 @@ func (wincredStore) write(target string, c cred) error {
 	entry := wincred.NewGenericCredential(target)
 	entry.CredentialBlob = c.blob
 	entry.Comment = c.comment
-	entry.UserName = "Bava"
+	entry.UserName = "bava"
 	if err := entry.Write(); err != nil {
 		return fmt.Errorf("credential manager: %w", err)
 	}

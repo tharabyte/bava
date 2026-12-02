@@ -1,6 +1,6 @@
 /**
  * Pages the AI changed while they were not on screen, as they were before
- * its first change, kept in memory until Bava quits. Opening such a page
+ * its first change, kept in memory until bava quits. Opening such a page
  * starts its undo history there, so ⌘Z takes the AI's changes back.
  */
 import type { Scene } from '../../bindings/github.com/tharabyte/bava/internal/format/models';

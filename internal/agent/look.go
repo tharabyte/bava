@@ -114,12 +114,12 @@ func ask[Out any](ctx context.Context, page asking, kind string, args any) (Out,
 	raw, err := page.Ask(ctx, kind, args)
 	if err != nil {
 		if errors.Is(err, ErrNoWindow) || errors.Is(err, ErrNoAnswer) {
-			return out, refuse("Bava's window did not answer: %v.", err)
+			return out, refuse("bava's window did not answer: %v.", err)
 		}
 		return out, refusal{err.Error()}
 	}
 	if err := json.Unmarshal(raw, &out); err != nil {
-		return out, refuse("Bava's window answered something unreadable.")
+		return out, refuse("bava's window answered something unreadable.")
 	}
 	return out, nil
 }
@@ -131,11 +131,11 @@ func (l look) space(ctx context.Context) (space.Space, *space.OpenPage, error) {
 		return space.Space{}, nil, err
 	}
 	if answer == nil || answer.Root == "" {
-		return space.Space{}, nil, refuse("No Space is open in Bava.")
+		return space.Space{}, nil, refuse("No Space is open in bava.")
 	}
 	s, err := space.Load(answer.Root)
 	if err != nil {
-		return space.Space{}, nil, refuse("The Space open in Bava cannot be read.")
+		return space.Space{}, nil, refuse("The Space open in bava cannot be read.")
 	}
 	return s, answer.Open, nil
 }
@@ -144,7 +144,7 @@ func (l look) space(ctx context.Context) (space.Space, *space.OpenPage, error) {
 func LookTools(page asking) []Tool {
 	l := look{page: page}
 	return []Tool{
-		textTool("list_pages", "Lists the folders and pages of the Space open in Bava, in the order the user arranged them. Paths are relative to the Space.",
+		textTool("list_pages", "Lists the folders and pages of the Space open in bava, in the order the user arranged them. Paths are relative to the Space.",
 			object(map[string]any{}), func(ctx context.Context, _ struct{}) (string, error) { return l.listPages(ctx) }),
 		textTool("search", "Finds the pages and folders holding every word of the query, in their names, documents and canvas text. The open page is searched as on screen.",
 			object(map[string]any{"query": stringProperty("Words to find; capitals are ignored and a word matches the start of longer words.")}, "query"),
@@ -154,7 +154,7 @@ func LookTools(page asking) []Tool {
 			l.readPage),
 		textTool("read_selection", "Reads what the user has selected on the open page: canvas elements as short text, or the selected words.",
 			object(map[string]any{}), func(ctx context.Context, _ struct{}) (string, error) { return l.readSelection(ctx) }),
-		textTool("find_icon", "Finds icon names in Bava's bundled and custom icon sets, for placing an icon on a canvas by name.",
+		textTool("find_icon", "Finds icon names in bava's bundled and custom icon sets, for placing an icon on a canvas by name.",
 			object(map[string]any{"query": stringProperty("What the icon shows, such as database or queue.")}, "query"),
 			l.findIcon),
 	}

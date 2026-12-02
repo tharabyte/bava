@@ -38,13 +38,13 @@ describe('the commands the palette offers', () => {
 
   it('keeps the menus in their order', () => {
     const menus = [...new Set(commands().map((command) => command.menu))];
-    expect(menus.slice(0, 3)).toEqual(['Bava', 'File', 'Edit']);
+    expect(menus.slice(0, 3)).toEqual(['bava', 'File', 'Edit']);
   });
 
   it('takes the menu as each platform shows it', () => {
     const windows = paletteCommands(spec as MenuSpec, 'windows', everything);
     expect(windows.find((command) => command.id === 'view.zoomToFit')?.keys).toBe('Shift+1');
-    expect(windows.some((command) => command.menu === 'Bava')).toBe(false);
+    expect(windows.some((command) => command.menu === 'bava')).toBe(false);
   });
 });
 
@@ -78,7 +78,7 @@ describe('the palette grouped', () => {
     const groups = paletteGroups(commands(), '', ['view.zoomToFit', 'gone.away'], 'Recent');
     expect(groups[0]).toMatchObject({ title: 'Recent' });
     expect(groups[0].commands.map((command) => command.id)).toEqual(['view.zoomToFit']);
-    expect(groups.slice(1).map((group) => group.title).slice(0, 3)).toEqual(['Bava', 'File', 'Edit']);
+    expect(groups.slice(1).map((group) => group.title).slice(0, 3)).toEqual(['bava', 'File', 'Edit']);
   });
 
   it('drops a recent command that cannot run now', () => {
@@ -87,7 +87,7 @@ describe('the palette grouped', () => {
   });
 
   it('has no Recent group while nothing has been run', () => {
-    expect(paletteGroups(commands(), '', [], 'Recent')[0].title).toBe('Bava');
+    expect(paletteGroups(commands(), '', [], 'Recent')[0].title).toBe('bava');
   });
 
   it('lists only what matches once something is typed, in one group', () => {

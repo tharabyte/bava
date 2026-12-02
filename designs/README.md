@@ -1,6 +1,6 @@
 # designs
 
-The generators of the Bava Design System: they read the app's tokens, fonts
+The generators of the bava Design System: they read the app's tokens, fonts
 and component styles and write the design system's files. No design files
 live here; the screens and cards are in the design system and mockup
 artifacts (`docs/design.md`).

@@ -71,7 +71,7 @@ func OrganiseTools(page asking, claims *Claims) []Tool {
 	o := edit{look: look{page: page}, claims: claims}
 	pathProp := stringProperty("The page's or folder's path in the Space, as list_pages gives it.")
 	return []Tool{
-		textTool("create_folder", "Makes a folder in the Space (in another folder, or at the top when none is named). A name already taken is numbered, as Bava numbers the user's.",
+		textTool("create_folder", "Makes a folder in the Space (in another folder, or at the top when none is named). A name already taken is numbered, as bava numbers the user's.",
 			object(map[string]any{
 				"folder": stringProperty("The folder to make it in; empty for the top."),
 				"name":   stringProperty("The new folder's name."),

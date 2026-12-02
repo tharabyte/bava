@@ -26,8 +26,8 @@ type claimAnswer struct {
 	Locked bool `json:"locked"`
 }
 
-// Tool is one entry on the menu Bava offers an agent: what the agent sees
-// (name, description, input schema) and what Bava does when it is called.
+// Tool is one entry on the menu bava offers an agent: what the agent sees
+// (name, description, input schema) and what bava does when it is called.
 type Tool struct {
 	Def    *mcp.Tool
 	Handle mcp.ToolHandler
@@ -47,13 +47,13 @@ func EditTools(page asking, claims *Claims) []Tool {
 		textTool("claim_page", "Claims a page before changing it: the page becomes read-only for the user until you release it or they press Stop. Read it with read_page after claiming. You may hold several claims; release each when done.",
 			object(map[string]any{"path": stringProperty("The page's path in the Space, as list_pages gives it.")}, "path"),
 			e.claimPage),
-		textTool("draw_diagram", "Draws a diagram on a page you claimed, from D2 source: Bava lays it out once into ordinary shapes and arrows, placed in free space beside what the canvas holds. The D2 is not kept. If the D2 does not compile, nothing is placed and the errors come back with their lines; fix them and call again. Icons are Bava's own, by name (icon: aws/rds); an icon given as a web address is left out.",
+		textTool("draw_diagram", "Draws a diagram on a page you claimed, from D2 source: bava lays it out once into ordinary shapes and arrows, placed in free space beside what the canvas holds. The D2 is not kept. If the D2 does not compile, nothing is placed and the errors come back with their lines; fix them and call again. Icons are bava's own, by name (icon: aws/rds); an icon given as a web address is left out.",
 			object(map[string]any{
 				"path": stringProperty("The page's path in the Space."),
 				"d2":   stringProperty("The diagram in D2."),
 			}, "path", "d2"),
 			e.drawDiagram),
-		textTool("create_page", "Creates an empty page in a folder of the Space (the top when no folder is given) and claims it for you to fill. A name already taken is numbered, as Bava numbers the user's.",
+		textTool("create_page", "Creates an empty page in a folder of the Space (the top when no folder is given) and claims it for you to fill. A name already taken is numbered, as bava numbers the user's.",
 			object(map[string]any{
 				"folder": stringProperty("The folder's path in the Space, as list_pages gives it; empty for the top."),
 				"name":   stringProperty("The page's name, without .md."),

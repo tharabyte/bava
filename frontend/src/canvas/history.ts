@@ -64,7 +64,7 @@ export function createHistory(initial: SceneData) {
      * Start over from data, with nothing to undo: a document was loaded.
      *
      * Attached arrows are aimed as part of the load, so a file written by
-     * another hand, or by an older Bava, opens with its arrows on their
+     * another hand, or by an older bava, opens with its arrows on their
      * shapes rather than wherever the stored points last ran.
      */
     reset(data: SceneData): void {

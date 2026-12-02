@@ -29,7 +29,7 @@ const (
 )
 
 // Picked is what the user chose through the system picker in this run of
-// Bava. A store's sandbox lets Bava read only those, until it quits; an
+// bava. A store's sandbox lets bava read only those, until it quits; an
 // attachment from an earlier run must be picked again.
 type Picked struct {
 	mu    sync.Mutex
@@ -62,7 +62,7 @@ func onDisk(a Attachment) bool {
 }
 
 // NeedsPicking is the folders and files a chat attached that this run of
-// Bava may not read until they are picked again.
+// bava may not read until they are picked again.
 func NeedsPicking(recs []Record, picked *Picked) []string {
 	var out []string
 	for _, r := range recs {
@@ -75,7 +75,7 @@ func NeedsPicking(recs []Record, picked *Picked) []string {
 	return out
 }
 
-// PickAgainError: something attached was picked in an earlier run of Bava
+// PickAgainError: something attached was picked in an earlier run of bava
 // and must be picked again before it can be read.
 type PickAgainError struct{ Name string }
 
@@ -332,7 +332,7 @@ func read(reaches []reach, p string) (string, error) {
 	return string(raw), nil
 }
 
-// LookText runs a Look tool for Bava's own use, such as the outline the
+// LookText runs a Look tool for bava's own use, such as the outline the
 // model reads first; a refusal reads as nothing.
 func LookText(ctx context.Context, look []agent.Tool, name string, args map[string]any) string {
 	text, err := callLook(ctx, look, name, args)

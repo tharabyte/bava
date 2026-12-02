@@ -34,7 +34,7 @@ export type CanvasOp =
   | { op: 'arrange'; ids: string[]; how: Arrange }
   /** A D2 layout the AI drew; the window turns it into an `insert`. */
   | { op: 'diagram'; layout: unknown }
-  /** Elements made and sized by Bava (a drawn diagram), put in as they are. */
+  /** Elements made and sized by bava (a drawn diagram), put in as they are. */
   | { op: 'insert'; elements: SceneElement[] };
 
 /** One tool call's changes to one page, made against the version it read. */

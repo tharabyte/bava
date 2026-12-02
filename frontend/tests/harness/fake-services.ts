@@ -73,7 +73,7 @@ export type Boot = {
   settings?: Record<string, unknown>;
   /** What Go tells the page once at launch: the last session ended unexpectedly, or the window was reloaded. */
   notices?: { kind: string; session: string }[];
-  /** Folders a store's sandbox no longer lets Bava reach at launch. */
+  /** Folders a store's sandbox no longer lets bava reach at launch. */
   lost?: string[];
 };
 
@@ -543,7 +543,7 @@ export function createFakes(first: FakeSpace = seedSpace()) {
     pdfs,
     spacePdfs,
     faults,
-    /** Paths a store's sandbox no longer lets Bava reach. */
+    /** Paths a store's sandbox no longer lets bava reach. */
     lost: [...(boot().lost ?? [])] as string[],
     /** Where each folder dialog was asked to open, in order. */
     chosenNear: [] as string[],

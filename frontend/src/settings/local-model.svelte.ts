@@ -1,6 +1,6 @@
 /**
  * "Models on this computer" in AI settings. The user picks the kind of app
- * and Bava fills in its usual address, which they can change. Bava calls
+ * and bava fills in its usual address, which they can change. bava calls
  * that address only on Connect and on choosing a model, never by itself.
  * The room is the app's figure for the model, or 4,096 where it says
  * nothing, and the user can set their own.

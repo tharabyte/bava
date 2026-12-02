@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * Above a page opened on its own whose pictures and files Bava may not
+   * Above a page opened on its own whose pictures and files bava may not
    * reach yet: what it needs, and Allow access, which asks the system's
    * folder dialog for it.
    *

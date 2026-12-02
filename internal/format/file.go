@@ -15,7 +15,7 @@ const Version = 1
 // Element is one thing on the canvas.
 //
 // The known fields are parsed; **the whole original object is kept in Raw**.
-// A newer Bava will write element types and keys this one does not know, and
+// A newer bava will write element types and keys this one does not know, and
 // dropping them destroys work silently, unrecoverable by the time anyone
 // notices. Writing an element means writing Raw back with the known fields
 // merged over it.
@@ -106,7 +106,7 @@ func (s Scene) MarshalJSON() ([]byte, error) {
 	return []byte(encoded), nil
 }
 
-// File is a parsed Bava file.
+// File is a parsed bava file.
 type File struct {
 	// Source is the original text, byte for byte. Writing replaces only the
 	// canvas block within it.

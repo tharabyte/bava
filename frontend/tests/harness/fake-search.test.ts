@@ -39,7 +39,7 @@ describe('fakeSearch', () => {
   });
 
   it('matches the start of words only', () => {
-    const space = spaceOf({ 'A.md': 'Bava launches today.\n' }, { '': ['A.md'] });
+    const space = spaceOf({ 'A.md': 'bava launches today.\n' }, { '': ['A.md'] });
     expect(fakeSearch(space, 'launch', null).hits).toHaveLength(1);
     expect(fakeSearch(space, 'aunch', null).hits).toHaveLength(0);
   });

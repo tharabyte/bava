@@ -244,7 +244,7 @@ export const LUCIDE_ICONS = {
   viewGrid: LayoutGrid,
   viewList: ListIcon,
   upload: Upload,
-  // Export: what Bava writes out (a zip, a PDF).
+  // Export: what bava writes out (a zip, a PDF).
   export: Download,
   expand: Maximize2,
   plug: Plug,

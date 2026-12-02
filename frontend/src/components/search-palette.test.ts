@@ -7,7 +7,7 @@ import type { SearchHit } from '../files/space.svelte';
 
 const hits: SearchHit[] = [
   { kind: 'folder', path: 'Launch kit', name: 'Launch kit', folder: 'Marketing', count: 1, best: { where: 'name', text: '', word: '', occurrence: 0, element: '' } },
-  { kind: 'page', path: 'Marketing/Launch plan.md', name: 'Launch plan', folder: 'Marketing', count: 7, best: { where: 'document', text: 'How we take Bava to launch.', word: 'launch', occurrence: 0, element: '' } },
+  { kind: 'page', path: 'Marketing/Launch plan.md', name: 'Launch plan', folder: 'Marketing', count: 7, best: { where: 'document', text: 'How we take bava to launch.', word: 'launch', occurrence: 0, element: '' } },
   { kind: 'page', path: 'Roadmap.md', name: 'Roadmap', folder: '', count: 1, best: { where: 'canvas', text: 'Q4: launch 1.0', word: 'launch', occurrence: 0, element: 'e1' } },
 ];
 

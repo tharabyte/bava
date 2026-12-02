@@ -7,7 +7,7 @@ import * as format$0 from "../format/models.js";
 
 /**
  * Attachment is a file of the attachments folder: its name, size in bytes,
- * and date modified (RFC 3339), which is when Bava attached it.
+ * and date modified (RFC 3339), which is when bava attached it.
  */
 export interface Attachment {
     "name": string;

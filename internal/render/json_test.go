@@ -18,7 +18,7 @@ func TestRenderTypesKeepTheirJSONKeys(t *testing.T) {
 		{"Result", render.Result{}, []string{"errors", "layout", "svg"}},
 		{"Diagnostic", render.Diagnostic{}, []string{"from", "line", "message", "to"}},
 		// Colours are deliberately not among the layout's names: a generated
-		// shape arrives in Bava's own style.
+		// shape arrives in bava's own style.
 		{"Layout", render.Layout{}, []string{"connections", "shapes"}},
 		// Populated, not zero: `omitempty` hides exactly the names the frontend
 		// reads for nesting, labels and arrowheads.

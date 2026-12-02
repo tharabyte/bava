@@ -43,7 +43,7 @@ export type DriverEnv = {
   agent?(tool: string, args: string, expect: string): Promise<string>;
   /** Starts the host's stand-in model app on this computer, once: its address. */
   model?(): Promise<string>;
-  /** The host searches Bava's settings and chats for a key: '' when none holds it, else which does. */
+  /** The host searches bava's settings and chats for a key: '' when none holds it, else which does. */
   noKey?(key: string): Promise<string>;
   timeoutMs: number;
   /** Whether a found element counts as showing; the page's layout by default. */
@@ -361,7 +361,7 @@ async function step(s: Step, env: DriverEnv): Promise<string> {
       el.dispatchEvent(new Event('change', { bubbles: true }));
       return '';
     }
-    // No file Bava writes for itself holds the key.
+    // No file bava writes for itself holds the key.
     case 'nokey':
       if (!env.noKey) return 'no way to search for keys';
       return env.noKey(s.text!);

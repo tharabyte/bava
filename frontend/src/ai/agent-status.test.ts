@@ -14,7 +14,7 @@ describe('stepSentence', () => {
   });
 
   it('names a tool not on the menu', () => {
-    expect(stepSentence(step('1', 'send_email', 'unavailable'))).toEqual({ before: '', subject: 'send_email', after: " isn't available in Bava" });
+    expect(stepSentence(step('1', 'send_email', 'unavailable'))).toEqual({ before: '', subject: 'send_email', after: " isn't available in bava" });
   });
 
   it('has a sentence for a tool it does not know yet', () => {

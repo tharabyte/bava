@@ -98,7 +98,7 @@ func smokeRun(_ func() *application.App, closeSession func(), recentLog func() [
 		RunOnMain: application.InvokeSync,
 		// An "agent" step connects to the plug as the user's agent would.
 		Agent: agentPlug,
-		// A "nokey" step searches Bava's settings and chats for a key.
+		// A "nokey" step searches bava's settings and chats for a key.
 		StateDirs: func() []string {
 			var dirs []string
 			if d, err := config.Dir(); err == nil {

@@ -1,6 +1,6 @@
 /**
  * The line under the diagram preview: which engine laid it out, how many
- * shapes it holds, and any icons Bava does not have (their shapes stay
+ * shapes it holds, and any icons bava does not have (their shapes stay
  * plain; nothing is fetched). Empty while nothing is laid out.
  */
 import { t } from '../i18n/t';

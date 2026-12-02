@@ -8,7 +8,7 @@ import (
 )
 
 // Keys are the online models' keys, by model id: in the system's password
-// safe, or, on a system with none, in memory until Bava quits. Never in a
+// safe, or, on a system with none, in memory until bava quits. Never in a
 // file, a log or a chat.
 type Keys struct {
 	safe   secrets.Safe
@@ -23,7 +23,7 @@ func NewKeys(safe secrets.Safe) *Keys {
 
 func keyName(id string) string { return "online:" + id }
 
-// Set keeps id's key, answering whether it outlasts this run of Bava.
+// Set keeps id's key, answering whether it outlasts this run of bava.
 func (k *Keys) Set(id, key string) (kept bool, err error) {
 	if k.safe != nil {
 		err := k.safe.Set(keyName(id), key)

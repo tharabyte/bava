@@ -79,7 +79,7 @@ for (const theme of THEMES) {
       await local.locator('.bava-select-trigger').first().click();
       await page.locator(".bava-select-item[data-value='ollama']").click();
       await expect(local.locator('[data-local-address]')).toHaveValue('http://localhost:11434');
-      await expect(openDialog(page).getByText('Bava contacts it only when you press Connect.', { exact: false })).toBeVisible();
+      await expect(openDialog(page).getByText('bava contacts it only when you press Connect.', { exact: false })).toBeVisible();
       await restPointer(page);
       await shotDialog(page, shot('settings', 'ai', 'local-before', theme));
     });

@@ -43,7 +43,7 @@ var layerMatrix = []byte("1.00000 0.00000 0.00000 1.00000 0.00000 0.00000 cm")
 
 // CoveringSheets counts the sheets laid over or under a PDF's pages (a
 // dark fill, the page numbers) that hold a white fill as big as the page:
-// one laid over a page hides it. A PDF Bava wrote has none.
+// one laid over a page hides it. A PDF bava wrote has none.
 func CoveringSheets(c context.Context, pdf []byte) (int, error) {
 	conf, err := api.LoadConfiguration(api.ConfigurationOptions{Mode: api.ConfigurationModeStateless})
 	if err != nil {

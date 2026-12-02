@@ -867,8 +867,8 @@ test.describe('defaults, text and dialogs', () => {
     await expect(editPoints).toHaveCount(0);
   });
 
-  // Nothing is fetched for a D2 icon: one Bava has arrives as that icon, one it lacks is named and left a box.
-  test('D2 diagram brings its icons by name, and names those Bava does not have', async ({ page }) => {
+  // Nothing is fetched for a D2 icon: one bava has arrives as that icon, one it lacks is named and left a box.
+  test('D2 diagram brings its icons by name, and names those bava does not have', async ({ page }) => {
     const asked: string[] = [];
     page.on('request', (request) => new URL(request.url()).hostname.endsWith('example.com') && asked.push(request.url()));
     await startCanvas(page);
@@ -927,7 +927,7 @@ test.describe('defaults, text and dialogs', () => {
   });
 
   // The webview's own menu (with Reload) shows unless the right-click's
-  // contextmenu event is prevented; Bava's menu shows in its place.
+  // contextmenu event is prevented; bava's menu shows in its place.
   test('the right-click menu has no Reload', async ({ page }) => {
     await startCanvas(page, [box('b1', 100, 100)]);
     await page.evaluate(() => {
@@ -1493,7 +1493,7 @@ test.describe('the system clipboard on the canvas', () => {
     expect(edited.h).toBeGreaterThan(pasted.h);
   });
 
-  test("Bava's shapes pasted into the page add nothing there, and say where they go", async ({ page }) => {
+  test("bava's shapes pasted into the page add nothing there, and say where they go", async ({ page }) => {
     await startCanvas(page, attached);
     await menu(page, 'edit.selectAll');
     await menu(page, 'edit.copy');

@@ -312,7 +312,7 @@ func (p *planner) bava(origin int, dir, from string) error {
 }
 
 // zip lists a zip: its pages and folders land in the folder imported into,
-// keeping their own folders; a Bava zip's attachments and templates come
+// keeping their own folders; a bava zip's attachments and templates come
 // too. An entry that would leave the zip, or is hidden, stays behind.
 func (p *planner) zip(origin int, source string) error {
 	r, err := zip.OpenReader(source)
@@ -397,7 +397,7 @@ func (p *planner) zip(origin int, source string) error {
 	return nil
 }
 
-// zipBava brings an entry of a Bava zip's .bava folder: an attachment or a
+// zipBava brings an entry of a bava zip's .bava folder: an attachment or a
 // template, never its settings or Trash.
 func (p *planner) zipBava(origin int, name string, parts []string, size int64) {
 	if hidden(parts[1:]) {

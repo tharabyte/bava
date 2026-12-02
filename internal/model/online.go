@@ -24,7 +24,7 @@ const (
 	DeepSeek   = "deepseek"
 )
 
-// How Bava talks to a service: the common format most understand, or
+// How bava talks to a service: the common format most understand, or
 // Anthropic's own.
 const (
 	FormatCommon    = "common"
@@ -35,7 +35,7 @@ const (
 // not say: what current models from the listed services meet or exceed.
 const OnlineRoom = 128_000
 
-// anthropicVersion is the version of Anthropic's format Bava speaks.
+// anthropicVersion is the version of Anthropic's format bava speaks.
 const anthropicVersion = "2023-06-01"
 
 // Service is one choice in AI settings: its usual address, filled in when

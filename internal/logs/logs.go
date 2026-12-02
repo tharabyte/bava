@@ -1,9 +1,9 @@
-// Package logs keeps Bava's own log files: one per session, in the platform
+// Package logs keeps bava's own log files: one per session, in the platform
 // log folder, pruned at startup.
 //
 // Nothing here leaves the machine. Logs exist so a user can see what went
 // wrong and choose to hand it over; there is no upload of any kind. They are
-// Bava's own state, not work product: deleting them costs history, never work.
+// bava's own state, not work product: deleting them costs history, never work.
 //
 // A log never contains document content, D2 source, AI prompts or replies, or
 // credentials. That is a rule for callers (this package cannot tell content
@@ -35,7 +35,7 @@ const (
 // markerSuffix names the file each running session leaves behind,
 // "<session>.running", holding its PID. A marker whose process is gone means
 // that session never closed cleanly. One marker per session, so two windows of
-// Bava at once neither report each other as crashed nor prune each other's
+// bava at once neither report each other as crashed nor prune each other's
 // live logs.
 const markerSuffix = ".running"
 
@@ -69,12 +69,12 @@ func Dir(goos string, env Env) (string, error) {
 		if env.Home == "" {
 			return "", errors.New("logs: no home directory")
 		}
-		return filepath.Join(env.Home, "Library", "Logs", "Bava"), nil
+		return filepath.Join(env.Home, "Library", "Logs", "bava"), nil
 	case "windows":
 		if env.LocalAppData == "" {
 			return "", errors.New("logs: LOCALAPPDATA is not set")
 		}
-		return filepath.Join(env.LocalAppData, "Bava", "logs"), nil
+		return filepath.Join(env.LocalAppData, "bava", "logs"), nil
 	default:
 		if env.XDGStateHome != "" {
 			return filepath.Join(env.XDGStateHome, "bava", "logs"), nil
@@ -358,7 +358,7 @@ func Prune(dir, current string, keep int, maxBytes int64) error {
 
 	var older []string
 	for _, s := range sessions {
-		// Neither this session nor another Bava still running is pruned.
+		// Neither this session nor another bava still running is pruned.
 		if s != current && !markerAlive(filepath.Join(dir, markerFor(s))) {
 			older = append(older, s)
 		}

@@ -12,7 +12,7 @@ import (
 // It is what the diagram *is*, not how D2 painted it: position, size, label,
 // nesting, a shape's icon by name, and the route of each connection.
 // Colours, opacity, dashes, tooltips and links are deliberately absent. A diagram inserted on the canvas
-// arrives in Bava's own style, and leaving D2's palette out of this contract
+// arrives in bava's own style, and leaving D2's palette out of this contract
 // is what keeps that true: nothing downstream can come to depend on it.
 //
 // The SVG in the same result is for previewing. These two never disagree,
@@ -26,7 +26,7 @@ type Layout struct {
 type LayoutShape struct {
 	// ID is D2's absolute id, dotted for a nested shape ("backend.compile").
 	ID string `json:"id"`
-	// Type is D2's shape name; the frontend maps it to Bava's shape set.
+	// Type is D2's shape name; the frontend maps it to bava's shape set.
 	Type string `json:"type"`
 	// Parent is the container this shape sits in, or "" at the top level.
 	Parent string  `json:"parent,omitempty"`

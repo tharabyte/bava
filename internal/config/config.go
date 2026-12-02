@@ -1,6 +1,6 @@
 // Package config holds user preferences.
 //
-// Preferences are Bava's own state, not the user's work: they live in the
+// Preferences are bava's own state, not the user's work: they live in the
 // platform config directory rather than in a document, and losing them costs a
 // preference rather than a file. A settings file that cannot be read never
 // stops the app starting.
@@ -31,7 +31,7 @@ type Settings struct {
 	Autosave string `json:"autosave"`
 	// AutosaveDelayMS is the quiet period for AutosaveAfterDelay.
 	AutosaveDelayMS int `json:"autosaveDelayMs"`
-	// VerboseLogging adds debug detail to Bava's log while someone reproduces
+	// VerboseLogging adds debug detail to bava's log while someone reproduces
 	// a problem. Off by default; the log never holds content at any level.
 	VerboseLogging bool `json:"verboseLogging"`
 	// ArrowBinding is whether an arrow's ends attach to the shapes they are
@@ -49,7 +49,7 @@ type Settings struct {
 	// viewer, never written into a page. Wide by default.
 	PageWidth string `json:"pageWidth"`
 	// AllowAgents is whether an AI agent the user runs on this computer may
-	// connect to Bava. Off by default.
+	// connect to bava. Off by default.
 	AllowAgents bool `json:"allowAgents"`
 	// AgentPort is the loopback port agents connect to.
 	AgentPort int `json:"agentPort"`
@@ -150,7 +150,7 @@ func Defaults() Settings {
 	}
 }
 
-// Dir is Bava's own folder in the platform config directory.
+// Dir is bava's own folder in the platform config directory.
 func Dir() (string, error) {
 	dir, err := os.UserConfigDir()
 	if err != nil {

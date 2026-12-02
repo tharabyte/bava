@@ -1,5 +1,5 @@
 /**
- * Bava's styles as the design system's one stylesheet.
+ * bava's styles as the design system's one stylesheet.
  *
  * The shared styles (the compiled global stylesheet without its token
  * blocks) stay as they are: they already style the `bava-*` classes. Each

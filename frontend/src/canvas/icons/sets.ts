@@ -71,7 +71,7 @@ export function loadedSet(set: IconSet): IconEntry[] | null {
   return entries ? [...entries.values()] : null;
 }
 
-/** The user's library, as read from Bava's config folder; it replaces the last one. */
+/** The user's library, as read from bava's config folder; it replaces the last one. */
 export function setCustomIcons(icons: CustomIcon[]): void {
   const entries = icons.map((icon): IconEntry => ({ set: 'custom', title: icon.name, keywords: [], ...icon }));
   loaded.set('custom', new Map(entries.map((entry) => [entry.name, entry])));

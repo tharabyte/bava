@@ -1,7 +1,7 @@
 /**
  * Closing a floating piece of UI when the pointer goes down anywhere else
  * (outside every element `inside` gives: itself, and what counts with it),
- * as every menu, picker, field and card in Bava does. Listened for in the
+ * as every menu, picker, field and card in bava does. Listened for in the
  * capture phase, so nothing under the pointer can stop it first.
  *
  * Returns the function that stops listening, for an `$effect` to return.

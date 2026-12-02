@@ -15,7 +15,7 @@ describe('what the status bar describes', () => {
 
 describe('counting a document', () => {
   it('counts words and characters', () => {
-    expect(countText('How we take Bava 1.0 to users.')).toEqual({ words: 7, characters: 30 });
+    expect(countText('How we take bava 1.0 to users.')).toEqual({ words: 7, characters: 30 });
   });
 
   it('counts nothing in an empty or blank document', () => {

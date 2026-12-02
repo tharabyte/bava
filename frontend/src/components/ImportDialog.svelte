@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * Import pages, a folder or a Bava zip into the Space: what comes in, as it
+   * Import pages, a folder or a bava zip into the Space: what comes in, as it
    * will land, beside the folder it goes into and what was renamed to keep
    * both; then, while importing, how far it has got.
    *

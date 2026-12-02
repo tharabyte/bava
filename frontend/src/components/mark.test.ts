@@ -23,10 +23,10 @@ describe('Mark', () => {
     const decorative = setup({ size: 'brand' });
     expect(decorative.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
 
-    const named = setup({ size: 'chrome', label: 'Bava' });
+    const named = setup({ size: 'chrome', label: 'bava' });
     const svg = named.querySelector('svg');
     expect(svg?.getAttribute('role')).toBe('img');
-    expect(svg?.getAttribute('aria-label')).toBe('Bava');
+    expect(svg?.getAttribute('aria-label')).toBe('bava');
     expect(svg?.hasAttribute('aria-hidden')).toBe(false);
   });
 

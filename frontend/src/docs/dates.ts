@@ -21,7 +21,7 @@ export function formatDay(day: string): string {
   return `${date} ${MONTHS[month - 1]} ${year}`;
 }
 
-/** A date chip's attributes for a day, in Bava's own words. */
+/** A date chip's attributes for a day, in bava's own words. */
 export function dateAttrs(day: string): { date: string; text: string } {
   return { date: day, text: formatDay(day) };
 }

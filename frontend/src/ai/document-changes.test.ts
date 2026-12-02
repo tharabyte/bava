@@ -38,7 +38,7 @@ describe('the AI writes every kind of block', () => {
     it(`writes a ${kind}`, () => {
       const { text, report } = run([{ op: 'insert', after: 'b4', markdown }]);
       expect(report.refused).toEqual([]);
-      // Written back as Bava writes it, and reads the same again.
+      // Written back as bava writes it, and reads the same again.
       expect(writePage(parsePage(text).doc, EMPTY_FRONT)).toBe(text);
     });
   }
@@ -71,11 +71,11 @@ describe('what loads from the web is kept or removed, never added', () => {
   });
 
   it('refuses a literal colour', () => {
-    expect(run([{ op: 'insert', markdown: '<!-- bava: color=#ff0000 -->\nRed.' }]).report.refused[0]).toMatch(/colours are Bava's/);
+    expect(run([{ op: 'insert', markdown: '<!-- bava: color=#ff0000 -->\nRed.' }]).report.refused[0]).toMatch(/colours are bava's/);
   });
 });
 
-describe('Bava writes page links and date chips', () => {
+describe('bava writes page links and date chips', () => {
   it('builds a page link from the Space path and a heading', () => {
     const { text, report } = run([{ op: 'insert', after: 'b4', markdown: 'See the [timeline](page:Marketing/Launch plan.md#Next Steps).' }]);
     expect(report.refused).toEqual([]);

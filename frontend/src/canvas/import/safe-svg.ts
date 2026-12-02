@@ -1,7 +1,7 @@
 /**
  * Rendered SVG, with anything that would reach outside the app taken out.
  *
- * Bava makes no network call the user did not configure (`CLAUDE.md`,
+ * bava makes no network call the user did not configure (`CLAUDE.md`,
  * non-negotiable 1). D2 puts a remote URL straight into its output for
  * `icon:` and `link:`, so injecting a preview into the webview would fetch
  * that icon as the user types, and a click on a linked shape could navigate

@@ -10,13 +10,13 @@
     <Installer
         Path="bava"
         Arguments=""
-        InstallLocation="C:\Program Files\Tharabyte\Bava">
+        InstallLocation="C:\Program Files\tharabyte\bava">
     </Installer>
     <PackageInformation
-        PackageName="Bava"
-        PackageDisplayName="Bava"
-        PublisherName="CN=Tharabyte"
-        PublisherDisplayName="Tharabyte"
+        PackageName="bava"
+        PackageDisplayName="bava"
+        PublisherName="CN=tharabyte"
+        PublisherDisplayName="tharabyte"
         Version="0.1.0.0"
         PackageDescription="Diagrams and documents, on your own disk.">
         <Capabilities>
@@ -27,7 +27,7 @@
             <Application
                 Id="com.tharabyte.bava"
                 Description="Diagrams and documents, on your own disk."
-                DisplayName="Bava"
+                DisplayName="bava"
                 ExecutableName="bava"
                 EntryPoint="Windows.FullTrustApplication">
                 
@@ -41,8 +41,8 @@
         </Dependencies>
         <Properties>
             <Framework>false</Framework>
-            <DisplayName>Bava</DisplayName>
-            <PublisherDisplayName>Tharabyte</PublisherDisplayName>
+            <DisplayName>bava</DisplayName>
+            <PublisherDisplayName>tharabyte</PublisherDisplayName>
             <Description>Diagrams and documents, on your own disk.</Description>
             <Logo>Assets\AppIcon.png</Logo>
         </Properties>

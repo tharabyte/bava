@@ -35,7 +35,7 @@ for (const theme of THEMES) {
       await expect(pane.getByText('Connected')).toBeVisible();
       // Three reads in a row fold into one line.
       await expect(pane.getByRole('button', { name: 'Read 3 pages' })).toBeVisible();
-      await expect(pane.locator('[data-tool="send_email"]')).toContainText("send_email isn't available in Bava");
+      await expect(pane.locator('[data-tool="send_email"]')).toContainText("send_email isn't available in bava");
       // The spinner is stopped for the picture: a running step is a still frame.
       await page.addStyleTag({ content: '[data-agent-pane] .spin { animation: none !important; }' });
       await restPointer(page);

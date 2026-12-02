@@ -34,7 +34,7 @@ const (
 	ProblemBroke = "broke"
 )
 
-// ChatServiceOptions wire the chat to Bava's tools, made in main.
+// ChatServiceOptions wire the chat to bava's tools, made in main.
 type ChatServiceOptions struct {
 	// Look and Edit are the agent's menu, which a chat's model gets too.
 	Look, Edit []agent.Tool
@@ -112,7 +112,7 @@ func (s *ChatService) Open(space, id string) OpenChat {
 }
 
 // Pick shows the system picker for a folder, file or picture to attach;
-// Bava may read what is picked until it quits. An empty attachment means
+// bava may read what is picked until it quits. An empty attachment means
 // the user cancelled.
 func (s *ChatService) Pick(kind string) (chat.Attachment, error) {
 	if s.opts.Choose == nil {
@@ -303,7 +303,7 @@ func (s *ChatService) emit(e chat.Event) {
 // Space has one at its top.
 const rulesPage = "AI rules.md"
 
-// system is what the model reads first: Bava's own words, today, the
+// system is what the model reads first: bava's own words, today, the
 // Space's outline and its AI rules page.
 func (s *ChatService) system(ctx context.Context) string {
 	outline := chat.LookText(ctx, s.opts.Look, "list_pages", map[string]any{})

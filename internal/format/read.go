@@ -5,7 +5,7 @@ import (
 	"fmt"
 )
 
-// Read parses a Bava file.
+// Read parses a bava file.
 //
 // On a malformed canvas block it returns both the error *and* a File carrying
 // the prose. Losing a whole document to one bad trailing block is the worst

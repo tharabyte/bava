@@ -1,5 +1,5 @@
 /**
- * The source editor in Bava's colours. CodeMirror's own theme is light only,
+ * The source editor in bava's colours. CodeMirror's own theme is light only,
  * so without this its gutter and current line stay light in the dark theme.
  * Every value is a token, so the editor follows the theme as it changes.
  */

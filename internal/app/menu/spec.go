@@ -26,7 +26,7 @@ const (
 	KindRecents   = "recents"   // a submenu filled at runtime
 )
 
-// Platforms Bava ships on, as runtime.GOOS spells them.
+// Platforms bava ships on, as runtime.GOOS spells them.
 var Platforms = []string{"darwin", "windows", "linux"}
 
 // Item is one entry in a menu.

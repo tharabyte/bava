@@ -59,7 +59,7 @@ export type DocEditorOptions = {
   onPasteImage?: () => void;
   /** A web card's details, fetched when its link is pasted; null when they could not be. */
   fetchCard?: (address: string) => Promise<{ title: string; description: string; icon: string; image: string } | null>;
-  /** Whether a site's videos play inside Bava's window; by default, where the site allows it (`playsInPage`). */
+  /** Whether a site's videos play inside bava's window; by default, where the site allows it (`playsInPage`). */
   playsInPage?: (provider: 'YouTube' | 'Vimeo' | 'Loom') => boolean;
   /** A card clicked, or an online video that plays in the browser: the app opens what it reaches (its address as written in the page). */
   onOpenFile?: (href: string) => void;
@@ -666,7 +666,7 @@ export class DocEditor {
     return true;
   }
 
-  /** Changes the date chip at `pos` to `day`, in Bava's words, as one step. */
+  /** Changes the date chip at `pos` to `day`, in bava's words, as one step. */
   setDate(pos: number, day: string): void {
     const view = this.view;
     const node = view?.state.doc.nodeAt(pos);
@@ -709,7 +709,7 @@ export class DocEditor {
 
   /**
    * The page as it now is: exactly as it was read while nothing in it has
-   * changed, else in Bava's Markdown style. Null before a page is shown.
+   * changed, else in bava's Markdown style. Null before a page is shown.
    */
   markdown(): string | null {
     const loaded = this.#loaded;

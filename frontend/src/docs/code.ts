@@ -40,7 +40,7 @@ export function languageEntry(name: string): LanguageEntry | null {
   return LANGUAGES.find((language) => language.name === canonical) ?? null;
 }
 
-/** What the language button shows: the language's name, as written when Bava has no colouring for it. */
+/** What the language button shows: the language's name, as written when bava has no colouring for it. */
 export function languageLabel(name: string): string {
   if (!name) return t('code.plain');
   return languageEntry(name)?.label ?? name;

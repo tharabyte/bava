@@ -96,7 +96,7 @@ func TestIconServiceWithoutItsFolderSaysSo(t *testing.T) {
 	}
 }
 
-// What is picked is kept, as every picked path is, so a sandbox lets Bava reach it again.
+// What is picked is kept, as every picked path is, so a sandbox lets bava reach it again.
 func TestIconServiceKeepsWhatWasPicked(t *testing.T) {
 	from := t.TempDir()
 	chosen := filepath.Join(from, "acme.svg")

@@ -43,7 +43,7 @@ describe('where an online video plays', () => {
   it("is in the page, unless it is YouTube and the page's address is not a web one", () => {
     expect(playsInPage('YouTube', 'https:')).toBe(true);
     expect(playsInPage('YouTube', 'http:')).toBe(true);
-    // Bava's window on macOS: YouTube refuses to play there, so the browser does.
+    // bava's window on macOS: YouTube refuses to play there, so the browser does.
     expect(playsInPage('YouTube', 'wails:')).toBe(false);
     expect(playsInPage('Vimeo', 'wails:')).toBe(true);
   });

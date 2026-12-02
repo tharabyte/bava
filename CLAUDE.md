@@ -1,4 +1,4 @@
-# Bava
+# bava
 
 Local-only, open-source diagrams-and-docs desktop app (Apache-2.0). A
 free-placement canvas where a diagram can also be written as D2 code, laid out
@@ -9,10 +9,10 @@ once into ordinary shapes and arrows; documents share the same file.
 1. **No service of ours.** No backend, accounts, sync, telemetry, analytics or
    crash reporting. Network only where the user configured or triggered it (an
    LLM endpoint they chose, with their credentials). No update check: the App
-   Store, Microsoft Store and Flathub update Bava. A feature needing our
+   Store, Microsoft Store and Flathub update bava. A feature needing our
    server: stop and raise it.
 2. **Files are the source of truth.** Work is plain text on disk, readable and
-   diffable anywhere; no database or hidden state. Bava's own state lives in
+   diffable anywhere; no database or hidden state. bava's own state lives in
    documented locations outside the project; credentials go to the OS secret
    store (on Flathub, a file encrypted with the Secret portal's lock), never
    a plain file.
@@ -20,7 +20,7 @@ once into ordinary shapes and arrows; documents share the same file.
    are never revived.
 4. **Never run git write operations** (add, commit, push, tag, branch,
    worktree, stash, reset), whatever a skill says. Read-only git is fine.
-5. **Bava in its own words.** Nothing names another product as a comparison or
+5. **bava in its own words.** Nothing names another product as a comparison or
    source; only `NOTICE` names sources, where a licence requires it.
 6. **Never touch the Flathub manifest or submission**; the maintainer writes
    them; Flathub bans AI-written manifests. A test-only manifest for CI

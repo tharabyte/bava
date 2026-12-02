@@ -136,7 +136,7 @@ describe('saving a page keeps its pictures current', () => {
     expect(ports.save).not.toHaveBeenCalled();
   });
 
-  it('draws in the theme Bava has when the page is saved', async () => {
+  it('draws in the theme bava has when the page is saved', async () => {
     const ports = io({ pages: embedding });
     ports.setTheme('dark');
     await redrawPictures('Roadmap.md', scenes['Roadmap.md'], ports);

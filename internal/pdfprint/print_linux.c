@@ -94,7 +94,7 @@ void bavaPrintPDF(uintptr_t handle, const char *page, const char *path,
 	g_free(uri);
 
 	gboolean landscape = width > height;
-	GtkPaperSize *paper = gtk_paper_size_new_custom("bava", "Bava",
+	GtkPaperSize *paper = gtk_paper_size_new_custom("bava", "bava",
 		landscape ? height : width, landscape ? width : height, GTK_UNIT_MM);
 	p->setup = gtk_page_setup_new();
 	gtk_page_setup_set_paper_size(p->setup, paper);

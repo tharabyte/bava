@@ -107,7 +107,7 @@ describe('converting a D2 layout into canvas elements', () => {
   });
 });
 
-// D2 features Bava cannot place yet (a sequence diagram's lifelines) name
+// D2 features bava cannot place yet (a sequence diagram's lifelines) name
 // endpoints that are not shapes. A half-bound arrow hanging off a participant
 // is worse than no arrow: the user did not draw it and cannot explain it.
 describe('a connection that names something that is not a shape', () => {
@@ -244,7 +244,7 @@ describe('icons from a D2 diagram', () => {
 });
 
 // Whatever a D2 diagram's icons say, what lands on the canvas names an icon
-// of Bava's own, never an address to fetch.
+// of bava's own, never an address to fetch.
 describe('conversion never yields a remote icon', () => {
   beforeAll(async () => {
     await Promise.all([loadSet('line'), loadSet('logo')]);

@@ -4,7 +4,7 @@
  * to Trash, what was skipped and why, and other pages a move left with a
  * link it could not repair. Everything in it is already done; taking
  * something back is ⌘Z on the page, ⌘Z in the Files tree for a rename or
- * move, or the Trash. Why a change was refused is shown as Bava told the
+ * move, or the Trash. Why a change was refused is shown as bava told the
  * AI, in English, as the step lines are.
  */
 import { t } from '../i18n/t';

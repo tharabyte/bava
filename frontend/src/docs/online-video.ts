@@ -38,7 +38,7 @@ export function onlineVideo(address: string): OnlineVideo | null {
 
 /**
  * Whether a site's video plays inside the page. YouTube refuses to play for
- * a page whose address is not a web one (Bava's window on macOS), so there
+ * a page whose address is not a web one (bava's window on macOS), so there
  * play opens the browser instead.
  */
 export function playsInPage(provider: OnlineVideo['provider'], protocol: string): boolean {

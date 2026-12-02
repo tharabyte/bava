@@ -7,7 +7,7 @@ import (
 )
 
 // Capture saves a screenshot of the whole screen to path. The smoke runs use
-// throwaway CI machines whose screen shows only Bava, so the whole screen is
+// throwaway CI machines whose screen shows only bava, so the whole screen is
 // the window: Linux's virtual screen through ImageMagick's import, macOS's
 // screencapture (the job grants it screen recording), and on Windows a
 // PowerShell copy of the primary screen.

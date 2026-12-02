@@ -1,10 +1,10 @@
 # File format
 
-What Bava writes to disk: enough to read and edit a Bava file without Bava.
+What bava writes to disk: enough to read and edit a bava file without bava.
 
 ## The shape
 
-A Bava file is **Markdown**, holding a document and a canvas:
+A bava file is **Markdown**, holding a document and a canvas:
 
 ````markdown
 # Ingest pipeline
@@ -65,7 +65,7 @@ title: Kept as it is
 
 - Every other line and key, inside `bava:` or not, is kept in order; a changed
   setting is rewritten on its own line. With nothing to write, `bava:` is
-  omitted, and a front matter that held only Bava's keys is not written (one
+  omitted, and a front matter that held only bava's keys is not written (one
   written empty by hand stays).
 - The block ends at a line of `---` alone. A file opening with `---` then an
   empty line opens with a divider.
@@ -150,7 +150,7 @@ A quote opening with a kind: `> [!warning]` then `> Back up first.`
 - The summary is plain text with `&`, `<`, `>` as entities. `<details open>`
   is kept and starts open. Content not starting after a blank line is kept as
   written.
-- Folded state is never written: Bava remembers it per computer; unknown
+- Folded state is never written: bava remembers it per computer; unknown
   toggles start folded unless `open`. Headings never fold.
 
 ### Code blocks
@@ -178,7 +178,7 @@ Inline `$\pi r^2$`; blocks with `$$` on their own lines (a one-line `$$…$$`
 block is rewritten that way).
 
 - Inline TeX is kept as written; a `$` after an odd run of backslashes is TeX.
-  TeX edited in Bava is one trimmed line with `$` escaped. A block never holds
+  TeX edited in bava is one trimmed line with `$` escaped. A block never holds
   a `$$` line. `$$…$$` inside a line is kept as written.
 
 ### Footnotes
@@ -189,7 +189,7 @@ block is rewritten that way).
 - Notes go after the last block, in order of first reference, a blank line
   apart; later paragraphs indented four spaces.
 - An unreferenced note is kept, last. One whose last reference was deleted in
-  Bava is dropped on save.
+  bava is dropped on save.
 
 ### Contents block
 
@@ -253,7 +253,7 @@ An ordinary link, e.g. `[Timeline](../Marketing/Launch%20plan.md#timeline)`.
   `>`, `%`, `#`, `?`, `|` percent-encoded. A heading adds its anchor (as in
   the contents block); same page is the anchor alone. Text starts as the file
   name without `.md`.
-- **Renaming or moving a page or folder in Bava** rewrites every link to it
+- **Renaming or moving a page or folder in bava** rewrites every link to it
   and a moved page's own links: the address, and the text where it is still
   the old file name. Only what the Document reads as a link changes (an HTML
   table's `<a href>`, a reference link's definition), never code, comments,
@@ -265,7 +265,7 @@ An ordinary link, e.g. `[Timeline](../Marketing/Launch%20plan.md#timeline)`.
 
 `<time datetime="2026-10-02">2 Oct 2026</time>`
 
-- `datetime` is `YYYY-MM-DD`; Bava writes the text as `2 Oct 2026` (English)
+- `datetime` is `YYYY-MM-DD`; bava writes the text as `2 Oct 2026` (English)
   and keeps hand-written text until the date changes.
 - Kept as written: an invalid day, or text empty or holding a tag, entity, or
   any of `*`, `_`, `` ` ``, `~`, `[`, `]`, `\`, `$`. Plain `2026-10-02` stays
@@ -293,9 +293,9 @@ An image or video alone on its line, settings in the mark above:
   images; `.mp4`, `.webm`, `.mov` videos; anything else kept as written.
 - **Address**: relative to the page (encoded as links) or `https://…`; a root
   path (`/…`) or other scheme is kept as written. Web images load when shown;
-  web videos load a first frame and play on request. Bava adds files to
+  web videos load a first frame and play on request. bava adds files to
   `.bava/attachments/` and rewrites addresses when a page moves or an
-  attachment is renamed in Bava.
+  attachment is renamed in bava.
 - Alt text starts as the file name without extension. Nothing autoplays.
 - **Online videos**: `youtube.com/watch?v=…`, `youtu.be/…`,
   `youtube.com/shorts/…`, `vimeo.com/<number>`, `loom.com/share/<id>`. They
@@ -349,7 +349,7 @@ A link alone on its line with `card` in its mark:
 ### Blocks kept as they are
 
 Anything else (unholdable tables, HTML blocks other than `<details>` and
-Bava's tables, link reference definitions) is read-only and written back
+bava's tables, link reference definitions) is read-only and written back
 **byte for byte** in place; inside a list item or quote, under the container's
 indent (as spaces) or `>`.
 
@@ -393,7 +393,7 @@ measured), `fill`, `stroke` and `color` (label), each a colour, absent
 meaning the theme's default. A label sits in the box inside its shape, clear
 of curved and slanted edges (an ellipse's inscribed box, a diamond's middle
 half), less an inset; it wraps there, a word too wide broken across lines.
-When a label, its size or its shape's width changes, Bava makes the shape's
+When a label, its size or its shape's width changes, bava makes the shape's
 `h` tall enough to hold it; nothing changes on open, and a label longer than
 its stored `h` draws on past the shape until it is next edited.
 
@@ -468,7 +468,7 @@ Arrowheads: `none`, `arrow`, `bar`, `triangle`, `triangle-outline`, `circle`,
 { "id": "e7", "type": "table", "name": "users", "rows": "id int pk\nemail text unique", "x": 40, "y": 24, "w": 240, "h": 98, "z": 4 }
 ```
 
-- `rows` is kept exactly as typed, one row a line; Bava reads it each time
+- `rows` is kept exactly as typed, one row a line; bava reads it each time
   it draws. A blank line is skipped.
 - A `table` row is `name type… keys`: the first word the column (or a quoted
   name, spaces and all: `"first name" text`), trailing words among `pk`,
@@ -497,7 +497,7 @@ Arrowheads: `none`, `arrow`, `bar`, `triangle`, `triangle-outline`, `circle`,
 ```
 
 - `file` is the attachment's name, as a video's `poster` is: moving the page
-  never breaks it. Renaming the attachment in Bava rewrites it in every
+  never breaks it. Renaming the attachment in bava rewrites it in every
   page's canvas.
 - The picture fills its box; resizing keeps its proportions unless Shift is
   held. It takes `opacity`, `angle`, `locked` and `frame`; no fill, border or
@@ -514,8 +514,8 @@ Arrowheads: `none`, `arrow`, `bar`, `triangle`, `triangle-outline`, `circle`,
 
 - `icon` is `<set>/<name>`. The sets: `line` and `solid` (general icons,
   outline and filled), `logo` (product logos), `custom` (the user's own
-  library, in Bava's config folder, not in the Space). A name keeps
-  resolving across Bava releases.
+  library, in bava's config folder, not in the Space). A name keeps
+  resolving across bava releases.
 - `w` and `h` are the icon's square; resizing keeps it square. Arrows attach
   to it.
 - `label` is optional plain text drawn centred under the square, wrapped at
@@ -562,11 +562,11 @@ address on an `<image data-file="<name>">`. Pasted into a Space without that
 file, the bytes are attached under its name (or a free one) first.
 
 An icon element in the copy is drawn as its own paths, so other apps get a
-drawing; Bava pastes it back by its name, as the file stores it.
+drawing; bava pastes it back by its name, as the file stores it.
 
 ## Spaces
 
-A folder opened as the home of its pages: folders, `.md` pages (ordinary Bava
+A folder opened as the home of its pages: folders, `.md` pages (ordinary bava
 files) and a hidden `.bava/`: `space.json`, created on first open, and
 `attachments/`, `templates/` and `trash/`, each created when first needed. A nested folder with its own `.bava/` is not
 a Space.
@@ -594,7 +594,7 @@ A trashed page, folder or attachment moves unchanged to `.bava/trash/<id>/`
 - `kind`: `page`, `folder`, `attachment` (`path` `.bava/attachments/<name>`);
   `deletedAt`: RFC 3339.
 - Nothing expires. Items go when deleted, the Trash is emptied, or the Space is
-  removed with "Also delete Bava's data in this folder" (deletes `.bava/`).
+  removed with "Also delete bava's data in this folder" (deletes `.bava/`).
 - Restore returns to `path`, recreating folders, numbered if taken
   (`Launch plan 2.md`); a folder lands at its parent's end, contents by name.
 
@@ -608,7 +608,7 @@ Every file pages show or link to, one folder per Space.
 - Use is not recorded: a file no page names is unused; while any page is
   unreadable, none is. Removing media never deletes the file.
 - Date modified is the date attached.
-- Renamed or removed outside Bava: the media shows missing and Bava offers to
+- Renamed or removed outside bava: the media shows missing and bava offers to
   relink by name.
 
 ### `.bava/templates/`
@@ -641,20 +641,20 @@ Every file pages show or link to, one folder per Space.
   answers for the next turn) or `compact` (`text`, the summary of every line
   before line `upto`). A reply's `done` names the `model` that wrote it
   and, when it failed, the `code` of the failure. A line cut short by a crash is skipped; a newer
-  Bava's keys stay because no line is written twice. A Space moved outside
-  Bava leaves its chats where they are.
+  bava's keys stay because no line is written twice. A Space moved outside
+  bava leaves its chats where they are.
 - Credentials: the OS secret store, under the service `com.tharabyte.bava`:
   the Keychain on macOS; Credential Manager on Windows, a value over 2,560
   bytes kept in parts (`<name>`, `<name>#1`, ...), the first noting how
   many. Inside Flatpak, `keys.sealed` beside the settings: JSON
   `{"version":1,"nonce":...,"sealed":...}`, the names and values sealed
   with AES-GCM under a key drawn (HKDF-SHA256) from the Secret portal's
-  secret for Bava, a fresh nonce on every write, readable by its owner only.
+  secret for bava, a fresh nonce on every write, readable by its owner only.
   Linux outside Flatpak keeps no credentials.
-- Folders and files the user allowed Bava to reach, inside a store's
+- Folders and files the user allowed bava to reach, inside a store's
   sandbox: `access.json` beside the settings, each a path and, on macOS, a
   security-scoped bookmark. Deleting it only means choosing them again.
-- Settings: `settings.json` in Bava's config folder, `bava/` in the
+- Settings: `settings.json` in bava's config folder, `bava/` in the
   platform config directory (inside the sandbox's own home in a store build).
   A missing, unreadable or malformed file reads as the defaults; a value
   that makes no sense reads as its default (`autosaveDelayMs` out of range
@@ -683,7 +683,7 @@ Every file pages show or link to, one folder per Space.
   | `onlineModels` | `[{id, name, service, address, model, room, roomSet}]`, never a key; each key is in the password safe as `online:<id>` | none |
   | `aiConsent`, `aiConsentAt` | bool; RFC 3339 | false; empty |
   | `activeModel` | `local` or an online model's id | `local` |
-- Logs: `~/Library/Logs/Bava` on macOS, `%LOCALAPPDATA%\Bava\logs` on
+- Logs: `~/Library/Logs/bava` on macOS, `%LOCALAPPDATA%\bava\logs` on
   Windows, `$XDG_STATE_HOME/bava/logs` (else `~/.local/state/bava/logs`) on
   Linux.
 - The custom icon library: `icons/` in the same folder, every Space's.

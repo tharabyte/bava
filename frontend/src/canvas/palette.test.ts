@@ -26,7 +26,7 @@ describe('palette', () => {
     });
   });
 
-  // A newer Bava may add swatches; an older one draws the default and keeps
+  // A newer bava may add swatches; an older one draws the default and keeps
   // the name in the file.
   it('resolveStyle treats an unknown swatch as the default', () => {
     expect(resolveStyle({ fill: 'ultraviolet' }, read).fill).toBe('var(--color-shape-fill)');

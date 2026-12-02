@@ -50,7 +50,7 @@ describe('following a link', () => {
     expect(followAction('Notes/Today.md', 'diagram.png')).toEqual({ kind: 'file', path: 'Notes/diagram.png' });
   });
 
-  it('opens nothing for an address Bava does not open, or one leaving the Space', () => {
+  it('opens nothing for an address bava does not open, or one leaving the Space', () => {
     expect(followAction('Notes/Today.md', 'javascript:alert(1)')).toBeNull();
     expect(followAction('Notes/Today.md', '../../outside.md')).toBeNull();
     expect(followAction('Notes/Today.md', '/etc/hosts')).toBeNull();

@@ -1,6 +1,6 @@
 // Package agent is the plug a user's own AI agent connects to: an MCP
 // server on this machine's loopback address, behind the connection code,
-// offering Bava's fixed menu of tools.
+// offering bava's fixed menu of tools.
 package agent
 
 import (
@@ -43,7 +43,7 @@ type Server struct {
 // NewServer is a plug offering no tools until SetTools.
 func NewServer() *Server {
 	s := &Server{tools: map[string]Tool{}}
-	s.mcp = mcp.NewServer(&mcp.Implementation{Name: "bava", Title: "Bava"}, &mcp.ServerOptions{
+	s.mcp = mcp.NewServer(&mcp.Implementation{Name: "bava", Title: "bava"}, &mcp.ServerOptions{
 		Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{ListChanged: true}},
 		InitializedHandler: func(_ context.Context, req *mcp.InitializedRequest) {
 			s.told()

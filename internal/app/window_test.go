@@ -32,7 +32,7 @@ func TestWindowUsesTheApplicationMenu(t *testing.T) {
 	}
 }
 
-// When the webview's content process dies the window goes blank. Bava logs it,
+// When the webview's content process dies the window goes blank. bava logs it,
 // reloads, and tells the user once the page is back.
 func TestContentProcessDeathLogsQueuesAndReloads(t *testing.T) {
 	service, session, _ := logService(t)
@@ -52,7 +52,7 @@ func TestContentProcessDeathLogsQueuesAndReloads(t *testing.T) {
 	}
 }
 
-// The inset title bar positions the traffic lights for a ~52pt toolbar; Bava's
+// The inset title bar positions the traffic lights for a ~52pt toolbar; bava's
 // bar is 36px, so they sat below its content and touched its border (seen at
 // a running window). The standard hidden title bar centres them
 // near a 36px bar, and the draggable strip is exactly the bar.

@@ -1,6 +1,6 @@
 # File format
 
-Rules for anything Bava writes to disk. The format itself is
+Rules for anything bava writes to disk. The format itself is
 `docs/file-format.md`.
 
 ## Specify before writing

@@ -184,7 +184,7 @@ func (s Space) RenameAttachment(name, next string) (string, error) {
 const attachmentsRel = Dir + "/attachments"
 
 // Attachment is a file of the attachments folder: its name, size in bytes,
-// and date modified (RFC 3339), which is when Bava attached it.
+// and date modified (RFC 3339), which is when bava attached it.
 type Attachment struct {
 	Name     string `json:"name"`
 	Size     int64  `json:"size"`

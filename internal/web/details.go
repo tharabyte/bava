@@ -1,10 +1,10 @@
 // Package web reads a web page's details for a card: its title,
-// description, icon and picture. It is the one place Bava fetches a page,
+// description, icon and picture. It is the one place bava fetches a page,
 // and only when the user pastes a link or asks for its details again.
 //
 // Every fetch is bounded: http and https only, a few redirects, the start of
 // the page, small pictures of picture types. It sends no cookies and no
-// identifier: its User-Agent is "Bava", with no version.
+// identifier: its User-Agent is "bava", with no version.
 package web
 
 import (
@@ -39,7 +39,7 @@ const (
 )
 
 // UserAgent is sent with every fetch, and nothing else about the user.
-const UserAgent = "Bava"
+const UserAgent = "bava"
 
 // pictureTypes are the pictures kept, by type, with the extension they are
 // saved with.
@@ -66,7 +66,7 @@ type Details struct {
 // newClient follows a few redirects, on the web only, and keeps no cookies.
 // Unless the pasted page is itself on a private network (an intranet),
 // nothing it names or redirects to may reach one: a page on the web cannot
-// send Bava into the user's own network.
+// send bava into the user's own network.
 func newClient(allowPrivate bool) *http.Client {
 	dialer := &net.Dialer{
 		Control: func(_, address string, _ syscall.RawConn) error {
@@ -120,7 +120,7 @@ var pagePrivate = func(ctx context.Context, host string) bool {
 	return false
 }
 
-// get fetches an address on the web, as Bava does: no cookies, the plain
+// get fetches an address on the web, as bava does: no cookies, the plain
 // User-Agent.
 func get(ctx context.Context, client *http.Client, address *url.URL) (*http.Response, error) {
 	if address.Scheme != "http" && address.Scheme != "https" {

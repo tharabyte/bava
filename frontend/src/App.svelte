@@ -535,7 +535,7 @@
   // The section Settings opens at: AI when the AI pane asks, else the first.
   let settingsSection = $state<string | undefined>(undefined);
 
-  // What the user's own agent is doing in Bava, for the AI pane and settings.
+  // What the user's own agent is doing in bava, for the AI pane and settings.
   const agentView = createAgentView();
   // The pages the AI holds, read-only for the user, and when they last typed.
   const claims = createClaims();
@@ -1038,7 +1038,7 @@
   }
 
   // The opened scene's version and unknown top-level keys travel back with
-  // the elements, so a save keeps what a newer Bava wrote.
+  // the elements, so a save keeps what a newer bava wrote.
   const currentScene = () => sceneToSave(doc.sceneExtra, history.current.elements);
 
   // Search across the Space (File ▸ Search): the open page is searched as it
@@ -1344,7 +1344,7 @@
   // The open Space, and the last one, reopened at launch.
   const LAST_SPACE_KEY = 'bava.lastSpace';
   // Spaces that failed to open this session, or that a store's sandbox no
-  // longer lets Bava reach: the start screen and switcher mark them, and
+  // longer lets bava reach: the start screen and switcher mark them, and
   // choosing one finds it again.
   let missingSpaces = $state.raw<string[]>([]);
   let lostSpaces = $state.raw<string[]>([]);
@@ -1369,7 +1369,7 @@
   });
 
   /**
-   * A recent Space Bava cannot open: the folder dialog where it last was;
+   * A recent Space bava cannot open: the folder dialog where it last was;
    * the folder chosen opens, and takes the old entry's place if it moved.
    */
   async function findAgain(path: string) {
@@ -1381,7 +1381,7 @@
     await openSpace(chosen.path);
   }
 
-  /** A recent Space chosen: opened, or found again when Bava cannot. */
+  /** A recent Space chosen: opened, or found again when bava cannot. */
   function openRecentSpace(path: string) {
     if (cannotOpen.includes(path)) void findAgain(path);
     else void openSpace(path);
@@ -2072,7 +2072,7 @@
     return result.error ? null : { elements: (result.scene.elements ?? []) as unknown as SceneElement[] };
   }
 
-  /** A frame's picture in the theme Bava has now; another page's code coloured on its own. */
+  /** A frame's picture in the theme bava has now; another page's code coloured on its own. */
   async function pictureOf(scene: SceneData, frame: string): Promise<Blob | null> {
     let runs = codeRuns.all();
     if (scene !== history.current) {
@@ -2304,7 +2304,7 @@
   }
 
   // ---- import ------------------------------------------------------------------
-  // Pages, a folder or a Bava zip from disk into a folder of the Space: Go
+  // Pages, a folder or a bava zip from disk into a folder of the Space: Go
   // plans and copies; the imported pages' addresses are then rewritten here,
   // with the page's own link reader, as moves are.
   type Importing = {
@@ -2488,7 +2488,7 @@
     }
   }
 
-  /** A page's width in Bava, from its own setting, its Space's, the app's. */
+  /** A page's width in bava, from its own setting, its Space's, the app's. */
   const widthOf = (own: PageWidth | undefined) => pageWidth(own, space.pageWidth, settingsState.pageWidth);
 
   /**
@@ -3358,7 +3358,7 @@
 
   /**
    * Copy and Cut on the canvas also put the copied elements on the system
-   * clipboard: a picture for other apps, holding the elements for Bava.
+   * clipboard: a picture for other apps, holding the elements for bava.
    */
   function copyShapes(): Promise<void> {
     const elements = canvasCommands.copied;
@@ -3416,7 +3416,7 @@
   }
 
   /**
-   * Paste on the canvas reads the system clipboard: shapes Bava copied, from
+   * Paste on the canvas reads the system clipboard: shapes bava copied, from
    * any window or page, or text from anywhere as one text element.
    */
   async function pasteOnCanvas() {
@@ -4036,12 +4036,12 @@
     window.addEventListener('keyup', onModifier);
     window.addEventListener('blur', releaseSpace);
     // The webview's own menu (Reload and all) only where there is text to
-    // cut, copy or paste; the canvas opens Bava's menu itself.
+    // cut, copy or paste; the canvas opens bava's menu itself.
     const onAnyContextMenu = (event: MouseEvent) => {
       if (!keepsBrowserMenu(event.target as Element | null)) event.preventDefault();
     };
     window.addEventListener('contextmenu', onAnyContextMenu);
-    // Files may have changed outside Bava (Finder, sync): re-read the tree,
+    // Files may have changed outside bava (Finder, sync): re-read the tree,
     // and which links reach a page.
     const onWindowFocus = () => {
       void space.refresh();

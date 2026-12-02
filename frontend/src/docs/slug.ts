@@ -1,6 +1,6 @@
 /**
  * Heading anchors as GitHub makes them, so a link to `page.md#goals` written
- * by Bava works on GitHub too: lower case, spaces as hyphens, everything but
+ * by bava works on GitHub too: lower case, spaces as hyphens, everything but
  * letters, marks, digits, `-` and `_` dropped, and a repeat numbered `-1`,
  * `-2`, in page order.
  */

@@ -1,4 +1,4 @@
-// Command bava is the Bava desktop app: a local-only canvas and document
+// Command bava is the bava desktop app: a local-only canvas and document
 // editor. It opens the session log, binds the Go services the window calls,
 // builds the native menu and serves the embedded frontend in one window.
 package main
@@ -49,7 +49,7 @@ func main() {
 	// errors, which a release build would otherwise discard) is kept.
 	// It never fails: without a usable folder the session simply records nothing.
 	session := app.StartLogging()
-	// Bava's own packages log through slog's default logger, so it must be
+	// bava's own packages log through slog's default logger, so it must be
 	// the session's too.
 	slog.SetDefault(session.Logger)
 	if tempErr != nil {
@@ -83,7 +83,7 @@ func main() {
 	folders := app.NewOpenedFolders()
 	// The import, zip or PDF under way that the page can stop.
 	runs := app.NewRuns()
-	// What the user allowed Bava to reach, kept for a store's sandbox.
+	// What the user allowed bava to reach, kept for a store's sandbox.
 	grants := openGrants()
 	menus := app.NewMenuService()
 	// The agent plug's questions to the page: what only the page knows.
@@ -287,14 +287,14 @@ func appFiles() fs.FS {
 // last-window close skips cleanup; see main.)
 func appOptions(session *logs.Session, services []application.Service, emit func(app.AppError), folders *app.OpenedFolders) application.Options {
 	return application.Options{
-		// Wails builds the native role labels from this: "Hide Bava", "Quit Bava".
-		Name:        "Bava",
+		// Wails builds the native role labels from this: "Hide bava", "Quit bava".
+		Name:        "bava",
 		Description: "Local-only diagrams and docs",
 		// Not the session logger itself: Wails logs every bound call's
 		// arguments at debug level, which is document content. This one stays
 		// at warn and keeps attribute names without values.
 		Logger: session.WailsLogger(),
-		// Wails' default exits the process on a panic; Bava logs and carries on
+		// Wails' default exits the process on a panic; bava logs and carries on
 		// wherever that is safe (see PanicHandlerWithExit).
 		PanicHandler: app.PanicHandler(session.Logger, emit),
 		Services:     services,

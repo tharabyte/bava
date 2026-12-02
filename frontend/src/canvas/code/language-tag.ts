@@ -18,7 +18,7 @@ export type LanguageTag = {
 };
 
 /**
- * The tag for a block, or null for plain text or a language Bava does not
+ * The tag for a block, or null for plain text or a language bava does not
  * know (it is kept in the file, and drawn as plain text, so it is not named).
  */
 export function languageTag(

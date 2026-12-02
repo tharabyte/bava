@@ -142,7 +142,7 @@ describe('document state', () => {
   });
 });
 
-// Bava launches with nothing open. New and a successful open are the only
+// bava launches with nothing open. New and a successful open are the only
 // ways in; a failed open from nothing leaves nothing open.
 describe('whether a document is open', () => {
   it('starts with no document open', () => {
@@ -225,7 +225,7 @@ describe('saving a new document', () => {
 });
 
 describe('the scene around the elements', () => {
-  // A newer Bava may put keys beside `elements`, and a higher version. Saving
+  // A newer bava may put keys beside `elements`, and a higher version. Saving
   // from this one must write both back, not replace them with {version: 1}.
   it('keeps the opened scene\'s version and unknown top-level keys for saving', async () => {
     const io = stubIO({

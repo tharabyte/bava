@@ -1,11 +1,11 @@
-# Bava
+# bava
 
 A local-first desktop app for diagrams and documents. Free and file-based.
 It works offline and goes online only when you ask it to: a card for a web
 link, an online video, or an online model with your own key.
 
 Each file holds a page and a canvas. On the canvas you place, draw and
-connect anything, anywhere. A diagram can also be written as D2 code: Bava
+connect anything, anywhere. A diagram can also be written as D2 code: bava
 lays it out once and turns it into ordinary shapes and arrows you then edit
 freely.
 
@@ -17,11 +17,11 @@ freely.
 
 AI is optional. You can chat with a model running on this computer, with an
 online model using your own key (kept in the system's password safe where
-there is one, never in a plain file), or let an AI agent you already run connect to Bava on this
+there is one, never in a plain file), or let an AI agent you already run connect to bava on this
 computer to read and edit your Space. Nothing is sent anywhere you did not
 choose.
 
-Bava is under active development and not yet released.
+bava is under active development and not yet released.
 
 ## Building from source
 
@@ -61,11 +61,11 @@ Browser tests run in Docker (`npm run browser`); see
 
 ## Docs
 
-- [`docs/file-format.md`](docs/file-format.md): what Bava writes to disk
+- [`docs/file-format.md`](docs/file-format.md): what bava writes to disk
 - [`docs/ipc.md`](docs/ipc.md): the calls between the Go side and the window
 - [`docs/shortcuts.md`](docs/shortcuts.md): keyboard shortcuts
 - [`docs/decisions.md`](docs/decisions.md): decisions and why
-- [`docs/testing.md`](docs/testing.md): how Bava is tested
+- [`docs/testing.md`](docs/testing.md): how bava is tested
 - [`docs/design.md`](docs/design.md): where the look is kept and how it stays current
 - [`docs/release-checklist.md`](docs/release-checklist.md): what a person checks before a release
 

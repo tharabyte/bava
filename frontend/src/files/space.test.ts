@@ -372,7 +372,7 @@ describe('importing into a Space', () => {
     io.importPlan = vi.fn(async () => ({ plan, error: 'x is not a page', code: 'notImport' }));
     const space = createSpace(io, { storage: memoryStorage() });
     await space.open('/w/Acme');
-    expect((await space.importPlan(['/d/x.txt'], '')).error).toBe('That is not a page, a folder or a zip Bava can open.');
+    expect((await space.importPlan(['/d/x.txt'], '')).error).toBe('That is not a page, a folder or a zip bava can open.');
   });
 
   it('cancels an import under way, and says it was cancelled', async () => {

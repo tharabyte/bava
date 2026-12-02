@@ -78,7 +78,7 @@ export function isDarkCanvas(read: ReadVariable): boolean {
 function pick(value: unknown, part: 'fill' | 'stroke' | 'text', read: ReadVariable): string {
   // A colour the user picked, kept as it is unless the theme swallows it.
   if (isLiteralColour(value)) return adaptLiteral(value, read('--color-canvas-bg').trim());
-  // An unknown name, from a newer Bava, draws as the default; the file keeps it.
+  // An unknown name, from a newer bava, draws as the default; the file keeps it.
   const name = isSwatch(value) ? `--swatch-${value}-${part}` : `--color-shape-${part}`;
   // Every name resolved here is defined in both themes, held by tokens.test.ts.
   return read(name).trim();

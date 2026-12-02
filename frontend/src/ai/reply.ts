@@ -32,7 +32,7 @@ markdown.renderer.rules.fence = (tokens, index) => {
   return `<pre><code${attr}>${markdown.utils.escapeHtml(token.content)}</code></pre>\n`;
 };
 
-/** The usual short names a model writes after ``` for Bava's languages. */
+/** The usual short names a model writes after ``` for bava's languages. */
 const SHORT_NAMES: Record<string, string> = {
   js: 'javascript',
   jsx: 'javascript',
@@ -50,7 +50,7 @@ const SHORT_NAMES: Record<string, string> = {
   htm: 'html',
 };
 
-/** Bava's name for a code block's language, or undefined for one it does not colour. */
+/** bava's name for a code block's language, or undefined for one it does not colour. */
 export function languageOf(fence: string): string | undefined {
   const name = fence.toLowerCase();
   const known = SHORT_NAMES[name] ?? name;
@@ -82,7 +82,7 @@ const CLASS_OF: Record<RunKind, string | null> = {
   plain: null,
 };
 
-/** Colours every code block under root whose language Bava knows, in place. */
+/** Colours every code block under root whose language bava knows, in place. */
 export async function colourCode(root: HTMLElement): Promise<void> {
   const blocks = [...root.querySelectorAll<HTMLElement>('pre code[data-lang]')];
   await Promise.all(

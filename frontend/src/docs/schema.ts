@@ -40,7 +40,7 @@ const tables = tableNodes({
 const styled = {
   color: { default: null as string | null },
   background: { default: null as string | null },
-  /** Keys of the block's invisible mark that Bava does not know, kept as written. */
+  /** Keys of the block's invisible mark that bava does not know, kept as written. */
   extra: { default: null as string | null },
 };
 
@@ -285,7 +285,7 @@ export const schema = new Schema({
       toDOM: (): DOMOutputSpec => ['div', { class: 'card' }],
       leafText: (node) => node.attrs.text as string,
     },
-    /** A block Bava cannot edit yet, kept byte for byte. */
+    /** A block bava cannot edit yet, kept byte for byte. */
     kept: {
       group: 'block',
       atom: true,

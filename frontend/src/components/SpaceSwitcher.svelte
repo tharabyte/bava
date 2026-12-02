@@ -14,7 +14,7 @@
   type Props = {
     name: string;
     root: string;
-    /** `missing`: Bava cannot open it now; choosing it finds it again. */
+    /** `missing`: bava cannot open it now; choosing it finds it again. */
     recents: { path: string; name: string; missing?: boolean }[];
     onSelect: (id: string) => void;
   };

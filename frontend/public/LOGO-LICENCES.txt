@@ -1,6 +1,6 @@
 Logos with licences of their own
 
-These product logos, among those Bava draws in an icon element, are each under the licence named beside it. Each logo's copyright belongs to its owner, as stated at its source. The licence texts follow the list.
+These product logos, among those bava draws in an icon element, are each under the licence named beside it. Each logo's copyright belongs to its owner, as stated at its source. The licence texts follow the list.
 
 AB Download Manager: Apache-2.0, https://abdownloadmanager.com
 AIOHTTP: Apache-2.0, https://github.com/aio-libs/aiohttp/blob/fb5fe72b1bca3b899af579d376f5fe45745410e4/docs/aiohttp-plain.svg

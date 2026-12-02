@@ -2,7 +2,7 @@
   /**
    * One tag, as a plain chip reading `#launch` (the `#` is drawn, not part
    * of the tag), with a remove button when `onRemove` is
-   * given (`removeLabel` names it). Every tag in Bava is drawn by this.
+   * given (`removeLabel` names it). Every tag in bava is drawn by this.
    *
    * Presentational: it reports a remove.
    */

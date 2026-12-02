@@ -43,7 +43,7 @@ export const SCENE_VERSION = 1;
 
 /**
  * The scene to save: this document's elements inside everything else the
- * opened scene held. A newer Bava's version and top-level keys go back as they
+ * opened scene held. A newer bava's version and top-level keys go back as they
  * came; replacing them with `{version: 1}` would delete what the file format
  * promises to keep.
  */
@@ -59,7 +59,7 @@ function extraOf(scene: Scene | null | undefined): SceneExtra {
 }
 
 export function createDocument(io: DocumentIO = overIPC) {
-  // Bava launches with nothing open: New or a successful open opens one.
+  // bava launches with nothing open: New or a successful open opens one.
   let isOpen = $state.raw(false);
   let path = $state.raw<string | null>(null);
   let source = $state.raw('');

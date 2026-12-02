@@ -40,7 +40,7 @@ func TestAMacBookmarkRestoresItsFolder(t *testing.T) {
 	_ = os.RemoveAll(dir)
 }
 
-// Flatpak's portal keeps the grant; Bava keeps only the path it returned.
+// Flatpak's portal keeps the grant; bava keeps only the path it returned.
 func TestTheFlatpakKeeperKeepsThePathOnly(t *testing.T) {
 	dir := t.TempDir()
 	k := portal{}

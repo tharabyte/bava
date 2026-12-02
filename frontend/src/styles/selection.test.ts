@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { compile } from 'sass';
 import { fileURLToPath } from 'node:url';
 
-// Selected text takes Bava's selection colour, so it looks the same on every
+// Selected text takes bava's selection colour, so it looks the same on every
 // platform and whether or not the window is active; the system highlight
 // changes with both.
 describe('selected text', () => {

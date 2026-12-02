@@ -13,7 +13,7 @@ type Toggles = { loop: boolean; muted: boolean; poster: string | null };
 
 /**
  * The menu's own items; `attachment` when the file is in the Space's
- * attachments, which alone Bava renames. Outside a Space (`inSpace` false),
+ * attachments, which alone bava renames. Outside a Space (`inSpace` false),
  * nothing that keeps or finds a file is offered; a file on the web (`web`) is
  * not shown in a folder.
  */
@@ -61,7 +61,7 @@ export function mediaMenuItems(kind: 'image' | 'video', attrs: Toggles, attachme
   ];
 }
 
-/** A canvas embed's menu: an image's width, alignment and caption; its shape is the frame's, its file Bava's. */
+/** A canvas embed's menu: an image's width, alignment and caption; its shape is the frame's, its file bava's. */
 export function embedMenuItems(): MenuNode[] {
   const settings = mediaMenuItems('image', { loop: false, muted: false, poster: null }, false, false);
   const kept = settings.filter((each) => each.kind !== 'separator' && ['m:width', 'm:align', 'm:caption'].includes(each.id));

@@ -1,7 +1,7 @@
 /**
  * Whether a right-click keeps the webview's own context menu.
  *
- * Bava opens its own menu on the canvas; everywhere else the webview would
+ * bava opens its own menu on the canvas; everywhere else the webview would
  * show its menu, and in a dev build Wails always lets it through, Reload and
  * all, which reloads the page and loses unsaved work. Only where there is
  * text to cut, copy or paste does the webview's menu earn its place: a text

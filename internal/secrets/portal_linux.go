@@ -14,7 +14,7 @@ import (
 // portalWait is how long the portal may take to hand over the secret.
 const portalWait = 30 * time.Second
 
-// portalKey asks the Secret portal once for Bava's own secret, through a
+// portalKey asks the Secret portal once for bava's own secret, through a
 // pipe, and keeps it in memory. A portal that is missing or refuses means
 // there is no safe.
 func portalKey() keyFunc {

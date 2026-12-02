@@ -113,7 +113,7 @@ func TestListPagesInTheSpaceOrder(t *testing.T) {
 func TestLookWithNoSpaceOpenSaysSo(t *testing.T) {
 	session := lookSession(t, &standIn{})
 	got, isErr := call(t, session, "list_pages", nil)
-	if !isErr || got != "No Space is open in Bava." {
+	if !isErr || got != "No Space is open in bava." {
 		t.Fatalf("list_pages with no Space: %q, error %v", got, isErr)
 	}
 }

@@ -77,7 +77,7 @@ func (s *SpaceService) Import(ctx context.Context, root, run string, sources []s
 }
 
 // importable is the Space, once every source is one the user picked: a page
-// cannot have Bava read a file it was never shown.
+// cannot have bava read a file it was never shown.
 func (s *SpaceService) importable(root string, sources []string) (space.Space, error) {
 	sp, err := space.Load(root)
 	if err != nil {

@@ -49,7 +49,7 @@ export interface Settings {
     "autosaveDelayMs": number;
 
     /**
-     * VerboseLogging adds debug detail to Bava's log while someone reproduces
+     * VerboseLogging adds debug detail to bava's log while someone reproduces
      * a problem. Off by default; the log never holds content at any level.
      */
     "verboseLogging": boolean;
@@ -82,7 +82,7 @@ export interface Settings {
 
     /**
      * AllowAgents is whether an AI agent the user runs on this computer may
-     * connect to Bava. Off by default.
+     * connect to bava. Off by default.
      */
     "allowAgents": boolean;
 

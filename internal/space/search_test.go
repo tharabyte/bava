@@ -76,7 +76,7 @@ func TestSearchNeedsEveryWordAnywhereIgnoringCapitals(t *testing.T) {
 }
 
 func TestSearchMatchesTheStartOfWords(t *testing.T) {
-	s := searchSpace(t, map[string]string{"A.md": "Bava launches today.\n"})
+	s := searchSpace(t, map[string]string{"A.md": "bava launches today.\n"})
 	if got := hitPaths(search(t, s, "launch", nil)); !reflect.DeepEqual(got, []string{"A.md"}) {
 		t.Errorf("launch: hits = %q; want the longer word found", got)
 	}

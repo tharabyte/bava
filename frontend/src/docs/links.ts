@@ -120,7 +120,7 @@ export function retarget(page: string, href: string, text: string, moves: Move[]
 
 export type LinkKind = 'anchor' | 'web' | 'mail' | 'relative' | 'other';
 
-/** What a link's address is: a heading on this page, the web, mail, a file beside it, or something Bava does not open. */
+/** What a link's address is: a heading on this page, the web, mail, a file beside it, or something bava does not open. */
 export function classifyLink(href: string): LinkKind {
   if (href.startsWith('#')) return 'anchor';
   if (/^https?:/i.test(href)) return 'web';
@@ -171,7 +171,7 @@ export type FollowAction =
  * What following a link from a page does: show a heading on it, hand a web
  * or mail address to the system, open a page, or show a file. `here` is the
  * page's path from the Space's folder, or from its own folder outside a
- * Space. Null for an address Bava does not open.
+ * Space. Null for an address bava does not open.
  */
 export function followAction(here: string, href: string): FollowAction | null {
   const kind = classifyLink(href);

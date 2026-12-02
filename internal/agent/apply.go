@@ -81,7 +81,7 @@ func (e edit) apply(ctx context.Context, p string, change json.RawMessage) (stri
 	return reportText(answer), nil
 }
 
-// save writes a page not on screen as Bava writes a page, only if it still
+// save writes a page not on screen as bava writes a page, only if it still
 // reads as it did when the change began.
 func save(s space.Space, path, before string, file pageFile) error {
 	after, err := format.Write(format.File{Source: file.Source, Scene: file.Scene})

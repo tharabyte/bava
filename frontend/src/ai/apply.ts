@@ -1,7 +1,7 @@
 /**
  * Applying the AI's changes to a page: the open page in its editor and
  * scene, as one marked transaction and one canvas step; a page not on
- * screen to its file's data, in the page worker, written back as Bava
+ * screen to its file's data, in the page worker, written back as bava
  * writes a page. Either way a change against a stale version, or to a page
  * the user locked, is refused whole and nothing is applied.
  */

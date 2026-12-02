@@ -1,10 +1,10 @@
-Bava
-Copyright 2026 Tharabyte
+bava
+Copyright 2026 tharabyte
 
 Licensed under the Apache License, Version 2.0 (LICENSE).
 https://github.com/tharabyte/bava
 
-The packages Bava bundles keep their own licences. Release builds will carry a
+The packages bava bundles keep their own licences. Release builds will carry a
 generated list of them with their full licence texts; the bundled fonts'
 licence sits beside them (frontend/public/fonts/GEIST-OFL.txt).
 
@@ -12,7 +12,7 @@ Canvas (adapted code)
   Excalidraw: MIT
     Copyright (c) 2020 Excalidraw
     https://github.com/excalidraw/excalidraw
-  Parts of Bava's canvas are adapted from Excalidraw's source: elbow arrow
+  Parts of bava's canvas are adapted from Excalidraw's source: elbow arrow
   segment editing (frontend/src/canvas/elbow-segments.ts), arrow binding,
   its reach, elbow snapping and anchor points (frontend/src/canvas/binding.ts),
   arrowhead size, angle and shapes (frontend/src/canvas/arrows.ts), closing a

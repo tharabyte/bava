@@ -1,4 +1,4 @@
-// Package access keeps the folders and files the user let Bava reach, across
+// Package access keeps the folders and files the user let bava reach, across
 // launches, where a store's sandbox would otherwise forget them: on macOS a
 // security-scoped bookmark per grant, under Flatpak the portal's own path.
 // Where nothing is sandboxed it keeps nothing, and whatever exists is
@@ -157,7 +157,7 @@ func (s *Store) Forget(path string) error {
 	return s.save()
 }
 
-// Reachable reports whether Bava may reach path now: without a sandbox,
+// Reachable reports whether bava may reach path now: without a sandbox,
 // whether it exists; within one, whether it or a folder holding it was
 // allowed and restored.
 func (s *Store) Reachable(path string) bool {
@@ -215,7 +215,7 @@ func (s *Store) drop(path string) bool {
 	return false
 }
 
-// save writes the grants atomically; Bava's state folder is made if missing.
+// save writes the grants atomically; bava's state folder is made if missing.
 func (s *Store) save() error {
 	data, err := json.MarshalIndent(file{Grants: s.grants}, "", "  ")
 	if err != nil {

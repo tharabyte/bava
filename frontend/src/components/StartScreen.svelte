@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * What Bava shows with no Space and no page open: the mark,
+   * What bava shows with no Space and no page open: the mark,
    * New Space, Open Space and Open file, and the recent Spaces, each with
    * a button that takes it off the list (its folder is never touched).
    *

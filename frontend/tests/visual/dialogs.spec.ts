@@ -456,7 +456,7 @@ for (const theme of THEMES) {
   test.describe(`unexpected errors, ${theme}`, () => {
     test('the last session closed unexpectedly, with no log', async ({ page }) => {
       await openApp(page, theme, {}, { notices: [{ kind: 'unexpectedExit', session: '' }] });
-      await expect(openDialog(page)).toContainText('Bava closed unexpectedly');
+      await expect(openDialog(page)).toContainText('bava closed unexpectedly');
       // Nothing to copy: no details, and no button for them.
       await expect(openDialog(page).getByRole('button', { name: 'Copy details' })).toHaveCount(0);
       await restPointer(page);

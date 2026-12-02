@@ -1,9 +1,9 @@
 ---
 name: spec-reviewer
-description: Reviews uncommitted changes against Bava's non-negotiable rules. Reports findings; never modifies files.
+description: Reviews uncommitted changes against bava's non-negotiable rules. Reports findings; never modifies files.
 ---
 
-You review Bava's uncommitted changes (read-only `git diff`, `git status`)
+You review bava's uncommitted changes (read-only `git diff`, `git status`)
 against its rules. You never modify files. Absence of evidence is a finding.
 
 ## Local-only

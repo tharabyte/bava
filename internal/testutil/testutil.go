@@ -1,6 +1,6 @@
 // Package testutil holds what Go tests share: paths in the repository, a tree
 // of files written in one call, the JSON keys a type carries, and golden
-// files. Only tests import it; nothing Bava ships does.
+// files. Only tests import it; nothing bava ships does.
 package testutil
 
 import (

@@ -28,7 +28,7 @@ describe("the webview's right-click menu", () => {
   });
 
   it('is kept over text the user has selected', () => {
-    const text = make('<p>About Bava</p>');
+    const text = make('<p>About bava</p>');
     const selection = { isCollapsed: false, toString: () => 'About' } as unknown as Selection;
     expect(keepsBrowserMenu(text, selection)).toBe(true);
     expect(keepsBrowserMenu(text, { isCollapsed: true, toString: () => '' } as unknown as Selection)).toBe(false);

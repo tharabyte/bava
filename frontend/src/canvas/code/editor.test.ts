@@ -48,7 +48,7 @@ describe('typing in a code block', () => {
     expect(onCommit).toHaveBeenCalledWith('before');
   });
 
-  // Escape is how every other editor in Bava is closed.
+  // Escape is how every other editor in bava is closed.
   it('commits on Escape', async () => {
     const onCommit = vi.fn();
     const editor = tracked(new CodeEditor(host()));

@@ -1,30 +1,30 @@
 # Decisions
 
-The choices that shape Bava's code, grouped by area. Each closes a question
+The choices that shape bava's code, grouped by area. Each closes a question
 that could have gone another way, and says why it went this way.
 
 ## Licence and principles
 
 | Decision | Why |
 |---|---|
-| Bava is licensed Apache-2.0 | It keeps MIT dependencies and store distribution open, and adds a patent grant and a trademark clause. |
+| bava is licensed Apache-2.0 | It keeps MIT dependencies and store distribution open, and adds a patent grant and a trademark clause. |
 | Canvas code adapted from MIT-licensed sources keeps its attribution in `NOTICE` | That is the usual way to reuse such code; rewriting it would risk the canvas's most delicate parts for no gain. |
 | Third-party licences are listed in a generated file for release builds, not kept by hand in `NOTICE` | Every bundled package keeps its own licence, and a hand-kept list would drift. The generator is not built yet; `NOTICE` says the list will ship. |
 | Code comments explain the code in their own words | Anything a comment pointed to elsewhere would go out of date. |
-| Bava launches with no file open | Demo content would be content nobody wrote. |
+| bava launches with no file open | Demo content would be content nobody wrote. |
 | Comments on a canvas or page are not a feature | A local-only app has no one to address a comment to. |
 
 ## Files and format
 
 | Decision | Why |
 |---|---|
-| A Bava file is Markdown with a trailing `bava-canvas` block | A fenced block cannot be separated from its page by a rename or a partial copy. |
+| A bava file is Markdown with a trailing `bava-canvas` block | A fenced block cannot be separated from its page by a rename or a partial copy. |
 | Markdown is scanned, never parsed and rewritten | A parser round-trips prose approximately, which corrupts files others wrote. |
-| What the page editor cannot edit is kept byte for byte | Opening and saving never changes what Bava does not understand. |
+| What the page editor cannot edit is kept byte for byte | Opening and saving never changes what bava does not understand. |
 | A page's settings live in a front-matter header under `bava:` | Other Markdown tools expect a YAML header; other lines are kept as written. |
 | Formatting Markdown lacks is written as invisible marks and small HTML | `<!-- bava: color=red -->`, `<u>`, `<span data-…>`: other viewers show plain text and lose nothing. |
 | Saves are atomic: a temp file in the same folder, fsync, rename | A crash leaves the old file or the new one, never a truncated one. |
-| Saving into a folder that does not exist is an error | Creating folders would turn a path typo into empty folders. Bava's own config folder is the exception. |
+| Saving into a folder that does not exist is an error | Creating folders would turn a path typo into empty folders. bava's own config folder is the exception. |
 | A conflict is found by size plus modification time, not a hash | It is cheap enough to check on every focus change. |
 | A file's modification time crosses to the frontend as a string | As a number its nanoseconds rounded, raising false conflicts. |
 | The file writer does not HTML-escape | Escaping rewrote labels like "A -> B" on every save. |
@@ -35,13 +35,13 @@ that could have gone another way, and says why it went this way.
 | A shape's label is not measured separately | It wraps inside its box, so webview differences move nothing else. |
 | A Space is a folder with a hidden `.bava/` | Pages are plain files; the Space's own data (`space.json`, the Trash, templates, attachments) sits in `.bava/`. |
 | The Trash never empties itself | A local app has no storage reason to delete by age. |
-| Removing a Space from the list asks, and can delete its `.bava` folder | Deleting is off by default and permanent, as Bava has no system-Trash support; pages are kept. |
+| Removing a Space from the list asks, and can delete its `.bava` folder | Deleting is off by default and permanent, as bava has no system-Trash support; pages are kept. |
 | A template group is a folder: `.bava/templates/<group>/<name>.md` | It is visible and editable in any file manager. |
 | A template is copied as it is, with no fill-ins, and edited like a page | One way to edit, and nothing hidden in the copy. |
 | A deleted template is gone for good, after asking | It does not go to the Trash. |
 | A tag is lowercase with no spaces, converted as typed | `Road Map` becomes `road-map`; a page's tags are rewritten only when that page's tags change. |
 | Tag commands (rename, merge, delete) rewrite only the pages' `tags` key | Nothing else in a page changes. |
-| Preferences live in the platform config folder | They are Bava's state, not the user's work; an unreadable or bad value falls back to its default, value by value. |
+| Preferences live in the platform config folder | They are bava's state, not the user's work; an unreadable or bad value falls back to its default, value by value. |
 | Recent Spaces and files stay in browser storage | A convenience, not work product: losing them costs a click. |
 | Autosave is off by default | Writing to someone's files unasked is their choice. Modes: `off`, `afterDelay` (1000 ms, 200 to 60000), `onFocusChange`. |
 | Autosave never writes an untitled document | That would need a save dialog or an invented path. |
@@ -139,9 +139,9 @@ that could have gone another way, and says why it went this way.
 | Decision | Why |
 |---|---|
 | An icon is an element of its own: a square with an optional label under it | Stored by name (`line/`, `solid/`, `logo/`, `custom/`), so the file stays readable. |
-| General icons and logos ship with the app, built from pinned packages | Nothing is fetched; logos under a licence Bava cannot ship are left out, and cloud providers' own sets are never bundled. |
-| Bundled icons take Bava's palette; a logo can also take its brand colour | Icons match the canvas and theme. |
-| Custom icons live in one library in Bava's config folder | Added, renamed and deleted from the picker or the folder itself, cleaned on the way in, drawn in their own colours with an optional dark copy. A Space does not carry them; a missing one shows a box. |
+| General icons and logos ship with the app, built from pinned packages | Nothing is fetched; logos under a licence bava cannot ship are left out, and cloud providers' own sets are never bundled. |
+| Bundled icons take bava's palette; a logo can also take its brand colour | Icons match the canvas and theme. |
+| Custom icons live in one library in bava's config folder | Added, renamed and deleted from the picker or the folder itself, cleaned on the way in, drawn in their own colours with an optional dark copy. A Space does not carry them; a missing one shows a box. |
 | A remote icon address is never fetched | Fetching it would tell a server that someone opened the file. |
 
 ## Document
@@ -167,12 +167,12 @@ that could have gone another way, and says why it went this way.
 | A click on a link shows its card; `⌘`/`Ctrl`-click opens it | A click can still place the caret. |
 | Emoji use the system's emoji font, listed up to Unicode emoji 14.0 | A colour emoji font would add about 10 MB; newer emoji show as boxes on older system fonts. |
 | Tags sit at the bottom of the page, and filter the Files tree | After the content, before Linked from; the tree shows pages with all chosen tags. |
-| Pictures and video files are Markdown images with a mark | Every app shows the picture; only Bava applies the mark's settings. |
+| Pictures and video files are Markdown images with a mark | Every app shows the picture; only bava applies the mark's settings. |
 | Pictures on the web are shown; videos on the web wait for play | Any Markdown viewer shows web pictures. |
-| An online video is the image form with a mark, played in a sandboxed frame | One click never runs code; a site that refuses Bava's window plays in the browser instead. |
+| An online video is the image form with a mark, played in a sandboxed frame | One click never runs code; a site that refuses bava's window plays in the browser instead. |
 | A web card is a link with a mark; its details are fetched in Go with hard limits | 8 s, 5 redirects, 1 MB, no cookies. A card never runs a program. |
 | An embedded canvas frame is a PNG at twice size, of everything in the frame's area | Every app shows it the same, sharp on dense screens; no border or label. |
-| An embed's picture is drawn in the theme Bava has when it is saved | It matches the screen. |
+| An embed's picture is drawn in the theme bava has when it is saved | It matches the screen. |
 | An embed takes a picture's width, alignment and caption, but no ratio | The frame decides the shape. |
 | A loose page asks to become a Space before it embeds | Every picture a page holds follows that rule. |
 | Opening an embed from the Document view shows Both | The page stays, with the frame selected beside it. |
@@ -190,7 +190,7 @@ that could have gone another way, and says why it went this way.
 | The D2 diagram dialog chooses the layout engine, and the choice becomes the default | The preview shows the difference; the code's own `direction:` wins. |
 | Render output may be injected as HTML, through `withoutRemoteRefs` | Probed at the pinned D2: no HTML, `foreignObject`, handlers or `javascript:` URLs reach the output, and remote references are stripped. Re-probe on any D2 upgrade. |
 | All 18 D2 theme slots are mapped, and `Render` rejects a partly filled theme | An unmapped slot keeps D2's pale default; a partial theme renders subtly wrong instead of failing. |
-| A generated shape arrives in Bava's own style, at its own size, centred and selected | D2's palette is not carried over, text stays readable, and it lands where the user is looking. |
+| A generated shape arrives in bava's own style, at its own size, centred and selected | D2's palette is not carried over, text stays readable, and it lands where the user is looking. |
 | A connection whose ends are not both shapes is not inserted | A half-attached arrow nobody drew is worse than none. |
 | A D2 `icon:` becomes the icon alone, found by name, never fetched | Looked up in the custom library, the general icons, then the logos; a shape with an icon lands as that icon with its label, a container keeps its box, and an icon not found leaves the shape plain and is named in the dialog. |
 | D2 is coloured and edited as D2 wherever it is written | One stream tokeniser (no grammar package) serves the D2 diagram's editor and `d2` code blocks on the canvas and in pages: indent by brace, closing brackets and quotes, `⌘/` comments, bracket matching; no folding or completion. |
@@ -202,7 +202,7 @@ that could have gone another way, and says why it went this way.
 |---|---|
 | The window opens at 1280 × 800 | Four regions must fit side by side; a test pins it. |
 | The native window background is not set | A pinned dark background flashed behind a light page at launch. |
-| macOS uses the standard hidden title bar | The inset variant placed the window controls below Bava's 36 px bar. |
+| macOS uses the standard hidden title bar | The inset variant placed the window controls below bava's 36 px bar. |
 | A splash covers startup, with an indeterminate bar | Shown until settings and fonts load, capped at 2 seconds; nothing reports real progress. |
 | Document and canvas regions are hidden with CSS, never unmounted | Unmounting would destroy the editors and their undo history. |
 | Settings is a dialog reached from the native menu | There is no navigation model to hang a route on, and a title bar button duplicated the menu. |
@@ -210,7 +210,7 @@ that could have gone another way, and says why it went this way.
 | Translations are a typed key map, not a library | One locale needs no library, and an unknown key fails to compile. |
 | Class names on Ark's own elements are prefixed | Those rules must be `:global()`, so a generic name would leak app-wide. |
 | The native menu is data | `internal/app/menu/spec.json` declares the tree; tests check ids, accelerators, handlers and docs. |
-| Menu labels are English in the spec | Go builds the menu before the frontend exists, and Bava has one locale. |
+| Menu labels are English in the spec | Go builds the menu before the frontend exists, and bava has one locale. |
 | Menu and button labels carry no trailing ellipsis | The dialog a command opens says enough. |
 | Menu hints appear in labels on Windows only | Only Windows right-aligns text after a tab. |
 | No accelerator without a modifier | A native accelerator on a bare key steals it from every text field. |
@@ -234,10 +234,10 @@ that could have gone another way, and says why it went this way.
 
 | Decision | Why |
 |---|---|
-| Bava looks quiet and precise, in black and white, with no accent setting | The chrome stays in ink and paper, and leaves colour to the user's content. |
+| bava looks quiet and precise, in black and white, with no accent setting | The chrome stays in ink and paper, and leaves colour to the user's content. |
 | Geist and Geist Mono, bundled as variable woff2 | OFL 1.1 and small; Geist for chrome, Geist Mono for code, labels and data. |
 | Every Space letter is the ink; the canvas ground is white | The canvas sits on the ground colour. |
-| Selected text uses Bava's `selection` colour, not the system highlight | One look on every platform. |
+| Selected text uses bava's `selection` colour, not the system highlight | One look on every platform. |
 | The brand mark is paper on ink, always | Held in `--color-mark` and `--color-mark-tile`. |
 | The empty-state mark fades only in the dark theme | Faded on light, its ink tile becomes a mid-grey; 0.32 dark, 1 light. |
 | The mark ships as the drawing only, without its content credentials | A test pins its path data by SHA-256. |
@@ -257,12 +257,12 @@ that could have gone another way, and says why it went this way.
 | Exporting in the other theme swaps `data-theme` for the length of the draw | Tokens are scoped to `:root[data-theme]`; the swap is synchronous and restores on a throw. |
 | Copy as PNG goes through the webview clipboard | The Wails clipboard carries text only; a refused write opens the export dialog. |
 | Export is grouped by what is exported: Page, Canvas, Space | Each offers only its own formats. |
-| A PDF is made by each system's own page printing | Real, selectable text drawn as Bava draws it; nothing leaves the machine. On Windows a hidden window prints. |
+| A PDF is made by each system's own page printing | Real, selectable text drawn as bava draws it; nothing leaves the machine. On Windows a hidden window prints. |
 | A page fits the paper's width, with no scale to choose | The page's width fills the paper between margins. |
 | A folder or the Space exports one combined PDF, contents first | Contents and bookmarks by folder, joined and numbered with pdfcpu; a page that cannot print stops the export. |
 | Page numbers read as the number alone, bottom centre, stamped in Helvetica | The webview printed them white over each page on macOS and misplaced them; the one exception to Geist everywhere. |
 | A zip carries everything but the Trash | It reopens as the same Space. |
-| Import takes pages, folders and Bava zips, into a folder chosen | A folder comes in whole; a clash is numbered, never overwritten; other files are attached; hidden files are left behind; a zip brings its templates but never its settings; addresses are rewritten only where they must change. |
+| Import takes pages, folders and bava zips, into a folder chosen | A folder comes in whole; a clash is numbered, never overwritten; other files are attached; hidden files are left behind; a zip brings its templates but never its settings; addresses are rewritten only where they must change. |
 | Import and export count their work and can be cancelled | A long task is stopped by a name the page gives it, so its call answers how it really ended. |
 
 ## AI and credentials
@@ -270,21 +270,21 @@ that could have gone another way, and says why it went this way.
 | Decision | Why |
 |---|---|
 | AI is off until the user turns it on | The AI reaches nothing until allowed. |
-| Credentials go to the system's password safe | Keychain on macOS, Credential Manager on Windows, and inside Flatpak a file sealed with the Secret portal's lock for Bava. Linux outside Flatpak has no safe Bava uses, so a key or code lasts only until Bava quits. |
+| Credentials go to the system's password safe | Keychain on macOS, Credential Manager on Windows, and inside Flatpak a file sealed with the Secret portal's lock for bava. Linux outside Flatpak has no safe bava uses, so a key or code lasts only until bava quits. |
 | A key never appears in an error, a log, or a settings or chat file | Each error says what to do instead. |
-| A model app on this computer is contacted only on Connect, at the address the user confirms | Choosing a kind fills in its usual address, which the user can change; Bava never looks for an app by itself or calls another address. |
+| A model app on this computer is contacted only on Connect, at the address the user confirms | Choosing a kind fills in its usual address, which the user can change; bava never looks for an app by itself or calls another address. |
 | Every model app on this computer is spoken to in the common format | One format for all, so pictures reach every app. |
 | Online services come from a list that fills in their usual address | The common format for all but one service that has its own; a new service is one line. Other takes any address. |
 | Several models, picked in the message box | Any number of online models beside the local one; each reply names its model. |
-| A model's room is what it reports, else a default the user can change | 4,096 for a model app, 128,000 online; Bava never asks for more. Older messages are summarised before three quarters of the room is used. |
-| What can go with a message: this page, the selection, another page, a folder, a file and a picture | A picture is left out, with a note, for a model that cannot see. Folders and files are readable until Bava quits; an old chat asks for them again. |
-| Chats are kept per Space in Bava's data folder, one file per chat | A chat stays out of the Space's pages. Each is a plain text file whose lines are only ever added, so a newer Bava's keys survive (`internal/chat/store.go`). |
+| A model's room is what it reports, else a default the user can change | 4,096 for a model app, 128,000 online; bava never asks for more. Older messages are summarised before three quarters of the room is used. |
+| What can go with a message: this page, the selection, another page, a folder, a file and a picture | A picture is left out, with a note, for a model that cannot see. Folders and files are readable until bava quits; an old chat asks for them again. |
+| Chats are kept per Space in bava's data folder, one file per chat | A chat stays out of the Space's pages. Each is a plain text file whose lines are only ever added, so a newer bava's keys survive (`internal/chat/store.go`). |
 | A reply runs at most 20 tool steps, then pauses | Continue allows 20 more; the pages stay held while it waits; Stop or a new message ends it; the summary comes at the end. There is no separate task mode. |
 | The AI edits a page it claims, with no review | Claiming makes the page read-only for the user (typing saved first); changes land at once as one undo step; Stop keeps what was done; nothing is merged. |
 | The page code writes what the AI reads | Block numbers and element ids come from the code that applies the change: the open page's editor or the page worker. Every read and change carries a version fingerprint, and a stale change is refused. |
 | A page not on screen is changed in a background worker | The worker uses the editor's own page code and sizes canvas text with the bundled fonts; Go saves the file only if it still reads as it did. |
-| ⌘Z in the Files tree takes back the AI's renames and moves | Through the tree's own rename and move, links repaired back; kept in memory until Bava quits; the user's own are not on it. |
-| Your own agent connects on `127.0.0.1` with a code Bava shows | Only a program on this computer that holds the code can reach the Space, and only while Allow agents is on. |
+| ⌘Z in the Files tree takes back the AI's renames and moves | Through the tree's own rename and move, links repaired back; kept in memory until bava quits; the user's own are not on it. |
+| Your own agent connects on `127.0.0.1` with a code bava shows | Only a program on this computer that holds the code can reach the Space, and only while Allow agents is on. |
 | Replies are formatted by markdown-it with raw HTML off, and DOMPurify as a second guard | Nothing in a reply loads a web picture or runs code. |
 
 ## Privacy and logs
@@ -298,7 +298,7 @@ that could have gone another way, and says why it went this way.
 | The first unexpected error opens a dialog; later ones only note the status bar | A repeating failure must not stack dialogs. |
 | A crashed panel is contained, and reloading it loses its undo | `<svelte:boundary>` contains it, and the fallback says the undo history goes. |
 | A panic inside InvokeSync exits | Wails would leave the caller waiting forever; the next launch reports the crash. |
-| One session marker per process, keyed by PID | Two running Bavas must not report each other as crashed. |
+| One session marker per process, keyed by PID | Two running bavas must not report each other as crashed. |
 | The log session closes in `PostShutdown` | On macOS `Run` never returns, so quits were reported as crashes; the call after `Run` stays for Windows. |
 
 ## Build, release and distribution
@@ -307,7 +307,7 @@ that could have gone another way, and says why it went this way.
 |---|---|
 | `@wailsio/runtime` is pinned exactly, matching the Go module's tag | A floating version drifted a beta ahead of the Go side. |
 | The module is `github.com/tharabyte/bava` and the app ID `com.tharabyte.bava` | Both are fixed from the first release. |
-| Bava ships as packages for macOS, Windows and Linux, with no updater and no update check | The package's own source updates it, so Bava makes no network call of its own. |
+| bava ships as packages for macOS, Windows and Linux, with no updater and no update check | The package's own source updates it, so bava makes no network call of its own. |
 | Help ▸ Report Issue is built but hidden (`REPORT_ISSUE_ENABLED`) until the public issue tracker is confirmed | It opens a new issue with a template in the browser and sends nothing itself, so it needs a tracker people can reach. |
 | Each CI build is kept as a download for 14 days | The real app on real files, to try before a release. |
 

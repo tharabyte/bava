@@ -66,7 +66,7 @@
     // A colour the user picked is shown as picked.
     if (isLiteralColour(current)) return current;
     if (current === BRAND && brand && part === 'text') return brand;
-    // An unknown name (from a newer Bava) draws as the default on the canvas;
+    // An unknown name (from a newer bava) draws as the default on the canvas;
     // the chip shows the same.
     return isSwatch(current) ? `var(--swatch-${current}-${part})` : `var(--color-shape-${part})`;
   }

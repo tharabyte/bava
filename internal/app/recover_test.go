@@ -22,7 +22,7 @@ func (e *events) emit(err app.AppError) {
 	e.sent = append(e.sent, err)
 }
 
-// A panic in work Bava starts must be logged and shown, not end the process:
+// A panic in work bava starts must be logged and shown, not end the process:
 // Wails' default is os.Exit(1), and an app that vanishes says nothing.
 func TestGoRecoversLogsAndEmits(t *testing.T) {
 	_, session, _ := logService(t)

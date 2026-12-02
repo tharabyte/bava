@@ -8,7 +8,7 @@ import { frontOf, pageLinks } from '../docs/markdown';
 import { resolveLink } from '../docs/links';
 import { AnswerError } from './answers';
 
-/** `skipped`: a page Bava refused before asking (another AI edits it, or the user stopped it), for the summary; `name` says why. */
+/** `skipped`: a page bava refused before asking (another AI edits it, or the user stopped it), for the summary; `name` says why. */
 export type OrganiseArgs = { op: 'folder' | 'rename' | 'move' | 'trash' | 'skipped'; path: string; name: string; folder: string; holder?: string };
 
 export type OrganiseAnswer = { path: string; repaired: number; skipped: string[]; missing: string[]; locked: boolean };
@@ -38,7 +38,7 @@ export async function organise(args: OrganiseArgs, deps: OrganiseDeps): Promise<
   }
   const pages = await deps.index();
   // Without the Space read, a lock could not be seen: nothing is done.
-  if (!pages) throw new AnswerError('Bava could not read the Space to check for locked pages; nothing was changed.');
+  if (!pages) throw new AnswerError('bava could not read the Space to check for locked pages; nothing was changed.');
   if (pages.some((p) => within(p.path, args.path) && isLocked(p.text))) return { ...none, locked: true };
 
   if (args.op === 'trash') {

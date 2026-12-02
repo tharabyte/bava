@@ -370,7 +370,7 @@ describe('what can be pasted', () => {
   });
 });
 
-// An edit rewrites an element; keys this Bava does not model must ride along.
+// An edit rewrites an element; keys this bava does not model must ride along.
 describe('editing an element with keys we do not model', () => {
   it('keeps them through a move, an align and a duplicate', () => {
     const history = createHistory({

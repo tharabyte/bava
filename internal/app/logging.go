@@ -29,7 +29,7 @@ func StartLogging() *logs.Session {
 	}
 	// Per user, never a shared temp path another account could own first.
 	if cache, err := os.UserCacheDir(); err == nil {
-		options.Dir = filepath.Join(cache, "Bava", "logs")
+		options.Dir = filepath.Join(cache, "bava", "logs")
 		if session, err := logs.Start(options); err == nil {
 			return session
 		}

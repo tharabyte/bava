@@ -17,7 +17,7 @@ type createIn struct {
 }
 
 // createPage makes an empty page in a folder (the Space's top when none is
-// named), its name made free as Bava makes one for the user, and claims it
+// named), its name made free as bava makes one for the user, and claims it
 // for the agent to fill.
 func (e edit) createPage(ctx context.Context, in createIn) (string, error) {
 	s, _, err := e.space(ctx)

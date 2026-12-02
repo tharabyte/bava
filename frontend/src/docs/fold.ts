@@ -3,7 +3,7 @@
  *
  * Whether a toggle is folded is never part of the page: it lives in the
  * editor, as decorations that follow edits, so folding cannot mark the page
- * unsaved. Bava remembers it on this computer, per page, as it remembers pane
+ * unsaved. bava remembers it on this computer, per page, as it remembers pane
  * sizes; a toggle it has no memory of starts folded, unless the file says
  * `<details open>`.
  */

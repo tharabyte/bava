@@ -35,7 +35,7 @@ describe('the chat pane', () => {
     const pane = createChatPane(io({ send: vi.fn(async () => 'pickAgain:orders-service') }), deps());
     pane.composer.text = 'Hi';
     await pane.send();
-    expect(pane.chat.items.at(-1)).toMatchObject({ kind: 'error', retry: false, text: 'Pick orders-service again: Bava can read it only after you choose it.' });
+    expect(pane.chat.items.at(-1)).toMatchObject({ kind: 'error', retry: false, text: 'Pick orders-service again: bava can read it only after you choose it.' });
     expect(wordProblem('notSetUp')).toBe('Set up a model on this computer in AI settings first.');
     expect(wordProblem('dial tcp: refused')).toBe('dial tcp: refused');
     expect(pane.chat.answering).toBe(false);

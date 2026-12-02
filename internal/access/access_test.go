@@ -183,7 +183,7 @@ func TestWhatTheUserChoseIsGranted(t *testing.T) {
 	}
 }
 
-// A bookmark follows a folder the user moved: Bava reaches it where it is
+// A bookmark follows a folder the user moved: bava reaches it where it is
 // now, and no longer where it was.
 func TestAFolderMovedSinceItWasAllowedIsReachableWhereItIsNow(t *testing.T) {
 	state, space := setup(t)

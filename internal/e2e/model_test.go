@@ -88,7 +88,7 @@ func TestStandInRefusesAWrongKey(t *testing.T) {
 	}
 }
 
-// A walk's nokey step: no file in Bava's settings or chats holds the text.
+// A walk's nokey step: no file in bava's settings or chats holds the text.
 func TestNoKeyStepSearchesBavasFolders(t *testing.T) {
 	dir := t.TempDir()
 	s := e2e.NewService(e2e.Options{Quit: func(int) {}, StateDirs: func() []string { return []string{dir} }})

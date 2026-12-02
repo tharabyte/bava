@@ -41,7 +41,7 @@ func TestFileWithNoCanvasBlockReadsAsEmptyScene(t *testing.T) {
 	}
 }
 
-// A newer Bava will write element types this one does not know. Dropping them
+// A newer bava will write element types this one does not know. Dropping them
 // destroys the user's work silently, which is unrecoverable once shipped.
 func TestUnknownElementTypeIsRetained(t *testing.T) {
 	src := "p\n\n```bava-canvas\n{\"version\":1,\"elements\":[{\"id\":\"x1\",\"type\":\"hologram\",\"x\":0,\"y\":0,\"w\":1,\"h\":1,\"z\":1,\"spin\":42}]}\n```\n"

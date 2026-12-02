@@ -11,7 +11,7 @@ section: "default"
 priority: "extra"
 maintainer: ${GIT_COMMITTER_NAME} <${GIT_COMMITTER_EMAIL}>
 description: "Diagrams and documents, on your own disk."
-vendor: "Tharabyte"
+vendor: "tharabyte"
 homepage: "https://github.com/tharabyte/bava"
 license: "Apache-2.0"
 release: "1"

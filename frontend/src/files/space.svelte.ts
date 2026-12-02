@@ -629,7 +629,7 @@ export function createSpace(
       return result.error ? spaceMessage(result) : "";
     },
     chooseFolder: (title: string, near = '') => io.chooseFolder(title, near),
-    /** Whether Bava may reach each path now (a store's sandbox may have forgotten it). */
+    /** Whether bava may reach each path now (a store's sandbox may have forgotten it). */
     reachable: (paths: string[]) => io.reachable(paths),
 
     /** Make a new folder named `name` in `parent`, ready to open as a Space. */

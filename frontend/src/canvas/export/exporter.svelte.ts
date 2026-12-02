@@ -236,7 +236,7 @@ export function createExporter(options: ExporterOptions) {
 
     /**
      * Copy and Cut on the canvas: the elements drawn as Copy as SVG draws
-     * them, carrying the elements themselves so Bava pastes them back as
+     * them, carrying the elements themselves so bava pastes them back as
      * shapes. Thrown errors are the caller's.
      */
     async carrying(elements: SceneElement[]): Promise<string> {

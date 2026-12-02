@@ -3,22 +3,22 @@ import { canvasShapeFor } from './shapes';
 import { SHAPE_TYPES } from '../scene';
 
 describe('mapping a D2 shape onto the canvas set', () => {
-  it('keeps the shapes Bava draws', () => {
+  it('keeps the shapes bava draws', () => {
     for (const shape of ['diamond', 'cylinder', 'hexagon', 'parallelogram', 'document', 'person', 'cloud']) {
       expect(canvasShapeFor(shape)).toBe(shape);
     }
   });
 
-  it('maps D2 names onto Bava names', () => {
+  it('maps D2 names onto bava names', () => {
     expect(canvasShapeFor('rectangle')).toBe('rect');
     expect(canvasShapeFor('square')).toBe('rect');
     expect(canvasShapeFor('circle')).toBe('ellipse');
     expect(canvasShapeFor('oval')).toBe('ellipse');
   });
 
-  // Rarer D2 shapes have no Bava equivalent and are not worth inventing: a
+  // Rarer D2 shapes have no bava equivalent and are not worth inventing: a
   // box with the right name says more than a shape nobody recognises.
-  it('gives the shapes Bava has no drawing for a rectangle', () => {
+  it('gives the shapes bava has no drawing for a rectangle', () => {
     for (const shape of ['queue', 'page', 'package', 'step', 'callout', 'stored_data', 'c4-person']) {
       expect(canvasShapeFor(shape)).toBe('rect');
     }

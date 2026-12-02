@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// deps lists the packages a build of Bava links, with the given build tags.
+// deps lists the packages a build of bava links, with the given build tags.
 func deps(t *testing.T, tags ...string) string {
 	t.Helper()
 	args := []string{"list", "-deps"}

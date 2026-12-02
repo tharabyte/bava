@@ -2,7 +2,7 @@
 #
 # This exists because a local `wails3 build` on macOS proves nothing about
 # Windows or Linux: the webviews differ (WKWebView, WebView2, WebKitGTK) and
-# so do the toolchains. Until this workflow is green, no claim that Bava
+# so do the toolchains. Until this workflow is green, no claim that bava
 # "builds on all platforms" is supportable.
 #
 # It also verifies the assumption golden files rest on: `.gitattributes` forces
@@ -294,11 +294,11 @@ jobs:
           name: store-walks-macos
           path: |
             ~/Library/Containers/com.tharabyte.bava/Data/smoke-out/
-            ~/Library/Containers/com.tharabyte.bava/Data/Library/Caches/Bava/logs/
+            ~/Library/Containers/com.tharabyte.bava/Data/Library/Caches/bava/logs/
           if-no-files-found: warn
           retention-days: 14
 
-  # The walks from an installed package, as the Microsoft Store ships Bava:
+  # The walks from an installed package, as the Microsoft Store ships bava:
   # the end-to-end build packed as an MSIX, signed with a certificate made
   # here (no account needed), installed and started by Windows. A package
   # starts without the shell's environment, so each walk is named in
@@ -335,7 +335,7 @@ jobs:
           }
           & "$sdk\makeappx.exe" pack /d $layout /p "$env:RUNNER_TEMP\bava.msix" /o
           if ($LASTEXITCODE) { throw "makeappx failed" }
-          $cert = New-SelfSignedCertificate -Type Custom -Subject "CN=Tharabyte" -KeyUsage DigitalSignature -FriendlyName "Bava CI" -CertStoreLocation "Cert:\CurrentUser\My" -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
+          $cert = New-SelfSignedCertificate -Type Custom -Subject "CN=tharabyte" -KeyUsage DigitalSignature -FriendlyName "bava CI" -CertStoreLocation "Cert:\CurrentUser\My" -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
           $secret = ConvertTo-SecureString -String "ci" -Force -AsPlainText
           Export-PfxCertificate -Cert $cert -FilePath "$env:RUNNER_TEMP\ci.pfx" -Password $secret | Out-Null
           & "$sdk\signtool.exe" sign /fd SHA256 /f "$env:RUNNER_TEMP\ci.pfx" /p ci "$env:RUNNER_TEMP\bava.msix"
@@ -368,7 +368,7 @@ jobs:
             if (-not ((Get-Content $result -First 1) -like 'PASS*')) { Write-Host "::error::$scenario failed in the package"; $failed = 1 }
           }
           Remove-Item "$env:USERPROFILE\.bava-e2e" -ErrorAction SilentlyContinue
-          # Bava's logs, kept in the package's own storage.
+          # bava's logs, kept in the package's own storage.
           $cache = "$env:LOCALAPPDATA\Packages\$($package.PackageFamilyName)\LocalCache"
           New-Item -ItemType Directory -Force "$env:USERPROFILE\smoke-out\package-cache" | Out-Null
           Copy-Item -Recurse "$cache\*" "$env:USERPROFILE\smoke-out\package-cache" -ErrorAction SilentlyContinue
@@ -383,7 +383,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-  # The walks inside Flatpak's sandbox, as Flathub ships Bava: the
+  # The walks inside Flatpak's sandbox, as Flathub ships bava: the
   # end-to-end build packed by a test-only manifest (tests/flatpak/, never
   # the submitted one), each walk laid out in the app's own folder.
   store-walks-linux:
@@ -443,7 +443,7 @@ jobs:
           name: store-walks-linux
           path: |
             ~/.var/app/com.tharabyte.bava.Devel/smoke-out/
-            ~/.var/app/com.tharabyte.bava.Devel/cache/Bava/logs/
+            ~/.var/app/com.tharabyte.bava.Devel/cache/bava/logs/
           if-no-files-found: warn
           retention-days: 14
 

@@ -1,13 +1,13 @@
 # Design
 
-Two artifacts hold Bava's look, outside the repository. The maintainer keeps
+Two artifacts hold bava's look, outside the repository. The maintainer keeps
 their links:
 
-- **Bava Design System**: tokens in both themes, the fonts, the mark, and a
+- **bava Design System**: tokens in both themes, the fonts, the mark, and a
   card per component, all taken from the app's own code: `frontend/src/styles/`
   for the tokens and shared styles, each component's styles for its card.
   Components are the app's CSS, each nested under a `bv-<component>` class.
-- **Bava Mockup**: every screen as a 1280 × 800 window, by area, in either
+- **bava Mockup**: every screen as a 1280 × 800 window, by area, in either
   theme, drawn from the design system.
 
 ## The rule

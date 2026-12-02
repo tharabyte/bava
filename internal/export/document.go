@@ -22,7 +22,7 @@ import (
 )
 
 // Page is what is printed of a page: the HTML its editor shows, the styles
-// it is shown with, and its width in Bava.
+// it is shown with, and its width in bava.
 type Page struct {
 	HTML string `json:"html"`
 	CSS  string `json:"css"`

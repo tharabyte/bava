@@ -14,7 +14,7 @@ const elements = [
 /** What Copy puts on the clipboard: the picture, with the elements inside it. */
 const copied = (els: SceneElement[]) => toSvg(exportArea({ elements: els } as SceneData, []), { read, carry: els });
 
-describe("Bava's shapes on the clipboard", () => {
+describe("bava's shapes on the clipboard", () => {
   it('carry their elements inside the picture, escaped for XML', () => {
     const svg = copied(elements);
     expect(svg).toContain('<metadata id="bava-canvas">');
@@ -54,7 +54,7 @@ describe("Bava's shapes on the clipboard", () => {
   });
 });
 
-describe("pictures inside Bava's copied shapes", () => {
+describe("pictures inside bava's copied shapes", () => {
   it('are read back by file, as the bytes the picture was drawn from', () => {
     const picture = { id: 'p', type: 'image', file: 'har gow & co.png', x: 0, y: 0, w: 10, h: 10, z: 1 } as unknown as SceneElement;
     const svg = toSvg(exportArea({ elements: [picture] } as SceneData, []), {

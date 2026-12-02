@@ -8,7 +8,7 @@ function setup(props: Record<string, unknown>) {
   return render(ErrorDialog, {
     open: true,
     title: 'Something went wrong',
-    body: 'Bava hit a problem it did not expect.',
+    body: 'bava hit a problem it did not expect.',
     details: 'Error id: a1b2c3d4',
     onCopyDetails: vi.fn(),
     onOpenLogs: vi.fn(),

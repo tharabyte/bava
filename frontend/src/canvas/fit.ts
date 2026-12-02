@@ -1,5 +1,5 @@
 /**
- * Sizing what Bava draws, as it is drawn: a text's measured size, a shape
+ * Sizing what bava draws, as it is drawn: a text's measured size, a shape
  * grown to its label, a code block fitted to its code, an icon's label.
  * The window and the page worker both size with this, the worker from a
  * copy of the window's theme values and the bundled fonts, so a change made

@@ -1,9 +1,9 @@
 /**
- * Bava's shapes read back from the system clipboard.
+ * bava's shapes read back from the system clipboard.
  *
  * Copy on the canvas puts the selection there as an SVG picture, the copied
  * elements inside it as metadata (`export/svg.ts`, `carry`): other apps see
- * the picture, and Bava, in any window or page, the same elements.
+ * the picture, and bava, in any window or page, the same elements.
  */
 import { CARRIED_ID, CARRIED_VERSION } from './export/svg';
 import { ELEMENT_TYPES, type SceneElement } from './scene';
@@ -11,7 +11,7 @@ import { ELEMENT_TYPES, type SceneElement } from './scene';
 const known = new Set<string>(ELEMENT_TYPES);
 const finite = (value: unknown) => typeof value === 'number' && Number.isFinite(value);
 
-/** Whether an entry is an element Bava can place: an id, a known type, a place and size. */
+/** Whether an entry is an element bava can place: an id, a known type, a place and size. */
 function isElement(entry: unknown): entry is SceneElement {
   if (typeof entry !== 'object' || entry === null) return false;
   const e = entry as Record<string, unknown>;
@@ -30,7 +30,7 @@ function unescapeXml(text: string): string {
 /**
  * The elements a copied picture carries, as they were copied; null for
  * anything else: plain text, a picture without them, data that is not
- * Bava's or not whole.
+ * bava's or not whole.
  */
 export function readCanvasClipboard(text: string): SceneElement[] | null {
   const match = carried.exec(text);

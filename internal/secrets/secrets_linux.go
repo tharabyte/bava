@@ -7,12 +7,12 @@ import (
 	"github.com/tharabyte/bava/internal/config"
 )
 
-// sealedName is the sealed file in Bava's config folder.
+// sealedName is the sealed file in bava's config folder.
 const sealedName = "keys.sealed"
 
 // System is, inside Flatpak, a file sealed with the Secret portal's lock for
-// Bava. Outside Flatpak there is no safe: the shared secret service would
-// show Bava every saved password, so it is not used.
+// bava. Outside Flatpak there is no safe: the shared secret service would
+// show bava every saved password, so it is not used.
 func System() Safe {
 	if os.Getenv("FLATPAK_ID") == "" {
 		return noSafe{}

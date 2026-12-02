@@ -39,7 +39,7 @@ func TestPackagingMetadataIsNotTheWailsTemplate(t *testing.T) {
 }
 
 // The key and its value, whatever the indentation between them.
-var bundleName = regexp.MustCompile(`<key>CFBundleName</key>\s*<string>Bava</string>`)
+var bundleName = regexp.MustCompile(`<key>CFBundleName</key>\s*<string>bava</string>`)
 
 func TestMacAppMenuIsTitledBava(t *testing.T) {
 	for _, name := range []string{"darwin/Info.plist", "darwin/Info.dev.plist"} {
@@ -48,7 +48,7 @@ func TestMacAppMenuIsTitledBava(t *testing.T) {
 			t.Fatalf("%s: %v", name, err)
 		}
 		if !bundleName.Match(content) {
-			t.Errorf("%s: CFBundleName is not Bava", name)
+			t.Errorf("%s: CFBundleName is not bava", name)
 		}
 	}
 }
@@ -69,20 +69,20 @@ func TestTheMSIXManifestStartsTheBuiltExecutable(t *testing.T) {
 	}
 }
 
-// The app ID the stores know Bava by, and its publisher, in every file the
+// The app ID the stores know bava by, and its publisher, in every file the
 // app is packaged from. The ID can never change after the first release.
 func TestEveryPlatformFileNamesTharabytesApp(t *testing.T) {
 	want := map[string][]string{
-		"config.yml":                    {`productIdentifier: "com.tharabyte.bava"`, `companyName: "Tharabyte"`, `copyright: "© 2026 Tharabyte"`},
-		"darwin/Info.plist":             {"<string>com.tharabyte.bava</string>", "<string>© 2026 Tharabyte</string>"},
-		"darwin/Info.dev.plist":         {"<string>com.tharabyte.bava</string>", "<string>© 2026 Tharabyte</string>"},
-		"windows/info.json":             {`"CompanyName": "Tharabyte"`, `"LegalCopyright": "© 2026 Tharabyte"`},
-		"windows/msix/app_manifest.xml": {`Name="com.tharabyte.bava"`, `Publisher="CN=Tharabyte"`, "<PublisherDisplayName>Tharabyte</PublisherDisplayName>", `<Application Id="com.tharabyte.bava"`},
-		"windows/msix/template.xml":     {`PublisherName="CN=Tharabyte"`, `PublisherDisplayName="Tharabyte"`, `Id="com.tharabyte.bava"`},
-		"windows/nsis/wails_tools.nsh":  {`!define INFO_COMPANYNAME "Tharabyte"`, `!define INFO_COPYRIGHT "© 2026 Tharabyte"`},
+		"config.yml":                    {`productIdentifier: "com.tharabyte.bava"`, `companyName: "tharabyte"`, `copyright: "© 2026 tharabyte"`},
+		"darwin/Info.plist":             {"<string>com.tharabyte.bava</string>", "<string>© 2026 tharabyte</string>"},
+		"darwin/Info.dev.plist":         {"<string>com.tharabyte.bava</string>", "<string>© 2026 tharabyte</string>"},
+		"windows/info.json":             {`"CompanyName": "tharabyte"`, `"LegalCopyright": "© 2026 tharabyte"`},
+		"windows/msix/app_manifest.xml": {`Name="com.tharabyte.bava"`, `Publisher="CN=tharabyte"`, "<PublisherDisplayName>tharabyte</PublisherDisplayName>", `<Application Id="com.tharabyte.bava"`},
+		"windows/msix/template.xml":     {`PublisherName="CN=tharabyte"`, `PublisherDisplayName="tharabyte"`, `Id="com.tharabyte.bava"`},
+		"windows/nsis/wails_tools.nsh":  {`!define INFO_COMPANYNAME "tharabyte"`, `!define INFO_COPYRIGHT "© 2026 tharabyte"`},
 		"windows/wails.exe.manifest":    {`name="com.tharabyte.bava"`},
-		"linux/nfpm/nfpm.yaml":          {`vendor: "Tharabyte"`, `license: "Apache-2.0"`, `homepage: "https://github.com/tharabyte/bava"`},
-		"windows/nsis/project.nsi":      {`# Default "Tharabyte"`},
+		"linux/nfpm/nfpm.yaml":          {`vendor: "tharabyte"`, `license: "Apache-2.0"`, `homepage: "https://github.com/tharabyte/bava"`},
+		"windows/nsis/project.nsi":      {`# Default "tharabyte"`},
 	}
 	for name, lines := range want {
 		content, err := os.ReadFile(testutil.RepoPath(t, "build", name))

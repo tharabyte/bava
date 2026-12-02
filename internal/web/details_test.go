@@ -79,7 +79,7 @@ func TestFetchSendsNoCookieAndNoIdentifier(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, r := range *asked {
-		if r.Header.Get("Cookie") != "" || r.Header.Get("User-Agent") != "Bava" {
+		if r.Header.Get("Cookie") != "" || r.Header.Get("User-Agent") != "bava" {
 			t.Errorf("%s asked with cookie %q, user agent %q", r.URL.Path, r.Header.Get("Cookie"), r.Header.Get("User-Agent"))
 		}
 	}
@@ -130,7 +130,7 @@ func TestWhatCannotBeFetchedIsAnError(t *testing.T) {
 	}
 }
 
-// Bava's own limit ends a fetch, not the caller's.
+// bava's own limit ends a fetch, not the caller's.
 func TestFetchEndsAtItsOwnTimeout(t *testing.T) {
 	srv, _ := site(t, "", map[string]http.HandlerFunc{
 		// Never answers; returns once the fetch gives up.
@@ -167,7 +167,7 @@ func TestNoPicturesAreFetchedWhenNoneAreWanted(t *testing.T) {
 	}
 }
 
-// A page on the web cannot send Bava into the user's own network: its
+// A page on the web cannot send bava into the user's own network: its
 // pictures and redirects may not reach a private or loopback address.
 func TestAPublicPageCannotReachThePrivateNetwork(t *testing.T) {
 	srv, _ := site(t, `<head><title>T</title><meta property="og:image" content="/pic.png"><link rel="icon" href="/icon.png"></head>`, map[string]http.HandlerFunc{

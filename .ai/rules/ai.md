@@ -9,7 +9,7 @@ endpoint means the feature is off.
 
 ## Credentials live in the OS secret store
 Keychain, Credential Manager; on Flathub, a file encrypted with the Secret
-portal's per-app lock (the shared secret service would show Bava every
+portal's per-app lock (the shared secret service would show bava every
 saved password). Never a plain file, config file, transcript, log or error
 message.
 
@@ -25,7 +25,7 @@ An edit enters as a ProseMirror transaction, CodeMirror change or
 `history.mutate`, so the page's undo history holds it: a reply's changes are
 one ⌘Z step. It lands at once; there are no proposals, drafts or review list.
 A page the AI changed keeps its state from before the first change in memory
-until Bava quits, so ⌘Z works on it later too.
+until bava quits, so ⌘Z works on it later too.
 
 ## No second pipeline
 The AI writes D2 source, which goes through the existing `Render` path,
@@ -35,8 +35,8 @@ debounce and goldens.
 In AI settings, before the first online model, with an unticked box; no
 company named, nothing asked per message.
 
-## The model asks, Bava acts
-The model only names tools from Bava's fixed menu; Bava runs them. It changes
+## The model asks, bava acts
+The model only names tools from bava's fixed menu; bava runs them. It changes
 only a page it has claimed: claiming makes the page read-only for the user
 before the AI reads it, so nothing is merged; a change to an unclaimed or
 locked page is refused. Claims live in memory and end on release, at the end
@@ -48,7 +48,7 @@ The AI's new folders, renames, moves and Trash are asked of the window
 (`agent:ask` `organise`), which runs the Files tree's own operations and link
 repair; nothing moves a file another way. Go refuses what is outside the
 Space or held by another; the window refuses a locked page or a folder
-holding one. A rename or move is kept in memory until Bava quits so ⌘Z in the
+holding one. A rename or move is kept in memory until bava quits so ⌘Z in the
 Files tree can take it back.
 
 ## Page code reads and changes pages, never Go
@@ -65,10 +65,10 @@ On a page the AI holds, the editor takes only transactions marked
 input, undo and redo do nothing. Canvas sizing is `canvas/fit.ts` alone, the
 window's and the worker's.
 
-## Bava writes the file, the AI says what it means
-Bava measures text, builds page-link addresses, writes date chips, numbers
+## bava writes the file, the AI says what it means
+bava measures text, builds page-link addresses, writes date chips, numbers
 footnotes, routes arrows and sizes shapes. Colours are swatches and sizes
-Bava's steps; a literal colour or off-step size from the model is refused.
+bava's steps; a literal colour or off-step size from the model is refused.
 What each block and element allows: `ai/document-rules.ts` and
 `ai/canvas-rules.ts`.
 
@@ -79,17 +79,17 @@ text to another site on a click or a load. A rewrite keeps every web link it
 does not remove.
 
 ## A model on this computer
-The user picks the kind of app and Bava fills in its usual address; Bava
+The user picks the kind of app and bava fills in its usual address; bava
 calls that one address only on Connect, choosing a model and sending, never
 by itself. Every app is spoken to in the common format (`internal/model`).
-Bava never asks an app for more room: it reads the room the app reports,
+bava never asks an app for more room: it reads the room the app reports,
 else 4,096, the user can change it, and older messages are summarised
 before a chat would pass three quarters of it. One reply runs at most 20
 tool steps, then pauses holding its pages: Continue allows 20 more; Stop or a
 new message ends it. Its summary comes once, when it ends.
 
 ## Online models with the user's key
-The user picks a service and its usual address is filled in; Bava speaks
+The user picks a service and its usual address is filled in; bava speaks
 the common format to all but Anthropic, which gets its own
 (`internal/model/online.go`). A key goes to the password safe as
 `online:<id>` and nowhere else: not settings, a log, an error or a chat
@@ -102,7 +102,7 @@ The user's agent holds its claims as `agent`, a chat's reply as
 `chat:<id>`. The other may not claim or change a held page; a reply's end
 releases only its own; Stop ends whichever holds the page.
 
-## Transcripts are Bava's state, not work product
+## Transcripts are bava's state, not work product
 `<data dir>/bava/chats/<escaped Space path>/<chat id>.jsonl`, chats per
 Space, append-only (a crash costs a line; unknown keys survive). Detached
 history (after a moved Space) is never deleted.

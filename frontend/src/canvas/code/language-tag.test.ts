@@ -15,7 +15,7 @@ describe("a code block's language tag", () => {
     expect(tag!.gap.x + tag!.gap.w).toBeGreaterThan(24);
   });
 
-  it('is nothing for plain text, or a language Bava does not know', () => {
+  it('is nothing for plain text, or a language bava does not know', () => {
     expect(languageTag(block({}), measure, { size: 10, lineHeight: 1.2, inset: 12, clearance: 4 })).toBeNull();
     expect(languageTag(block({ language: 'a-language-from-later' }), measure, { size: 10, lineHeight: 1.2, inset: 12, clearance: 4 })).toBeNull();
   });

@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
    * The AI pane before there is a chat: what the user's own agent is doing
-   * in Bava. Whether it is connected, then one line per tool it ran.
+   * in bava. Whether it is connected, then one line per tool it ran.
    *
    * Presentational: the caller supplies the status and lines, and handles
    * opening AI settings, clearing the lines and closing the pane.

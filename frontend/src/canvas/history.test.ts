@@ -183,7 +183,7 @@ describe('containment follows a change through history', () => {
 });
 
 // A file is opened with its arrows already on their shapes: the stored points
-// may have been written by another hand, or by an older Bava.
+// may have been written by another hand, or by an older bava.
 describe('opening a file', () => {
   it('aims attached arrows as part of the load', () => {
     const history = createHistory({ elements: [] });

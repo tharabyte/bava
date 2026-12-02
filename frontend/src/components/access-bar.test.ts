@@ -4,7 +4,7 @@ import { render } from '../test/render';
 import AccessBar from './AccessBar.svelte';
 
 describe('AccessBar', () => {
-  it('says what Bava cannot show and offers to allow the folder', () => {
+  it('says what bava cannot show and offers to allow the folder', () => {
     const onAllow = vi.fn();
     render(AccessBar, { folder: 'Documents', onAllow });
     const bar = document.querySelector<HTMLElement>('[role="region"]')!;

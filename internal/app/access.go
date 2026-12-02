@@ -27,10 +27,10 @@ func allow(grants *access.Store, paths ...string) {
 }
 
 // AllowDropped keeps files dropped onto the window, which a sandbox lets
-// Bava reach for this launch only otherwise.
+// bava reach for this launch only otherwise.
 func AllowDropped(grants *access.Store, paths []string) { allow(grants, paths...) }
 
-// reachable is whether Bava may reach path now; without a store, whether it
+// reachable is whether bava may reach path now; without a store, whether it
 // exists.
 func reachable(grants *access.Store, path string) bool {
 	if grants == nil {

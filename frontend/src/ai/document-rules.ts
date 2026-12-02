@@ -1,9 +1,9 @@
 /**
  * What the AI may write into a page's document. Everything
- * Bava's editor can write, in Bava's own terms, except what loads from the
+ * bava's editor can write, in bava's own terms, except what loads from the
  * web: a web link, card, picture, video, canvas embed or raw HTML may be
  * kept as it was or removed, never added or changed. A table cell holds one
- * line. Colours are swatches. Bava builds page-link addresses and writes
+ * line. Colours are swatches. bava builds page-link addresses and writes
  * date chips.
  */
 import type { Mark, Node } from 'prosemirror-model';
@@ -71,11 +71,11 @@ export function blockProblem(next: Node[], old: Node[]): string | null {
       if (child.type.name === 'table_cell' || child.type.name === 'table_header') {
         if (child.childCount !== 1 || child.firstChild?.type.name !== 'paragraph') problem = 'a table cell holds one line of text';
       }
-      if (child.marks.some(literalColour)) problem = `colours are Bava's: ${SWATCHES.join(', ')}`;
+      if (child.marks.some(literalColour)) problem = `colours are bava's: ${SWATCHES.join(', ')}`;
       const attrs = child.attrs as Record<string, unknown>;
       for (const key of ['color', 'background']) {
         const value = attrs[key];
-        if (typeof value === 'string' && value !== '' && !(SWATCHES as readonly string[]).includes(value)) problem = `colours are Bava's: ${SWATCHES.join(', ')}`;
+        if (typeof value === 'string' && value !== '' && !(SWATCHES as readonly string[]).includes(value)) problem = `colours are bava's: ${SWATCHES.join(', ')}`;
       }
       return true;
     };
@@ -86,7 +86,7 @@ export function blockProblem(next: Node[], old: Node[]): string | null {
 }
 
 /**
- * The Markdown with Bava writing what the AI means: `page:` links made into
+ * The Markdown with bava writing what the AI means: `page:` links made into
  * addresses relative to `here` (a heading by its words), and date chips
  * written from their day. Refused with why when a day does not exist.
  */

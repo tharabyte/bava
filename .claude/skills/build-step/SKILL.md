@@ -1,11 +1,11 @@
 ---
 name: build-step
-description: The complete build process for Bava. Activate for any implementation work in this repo, large or small.
+description: The complete build process for bava. Activate for any implementation work in this repo, large or small.
 ---
 
 # Build step
 
-Bava's build process, self-contained: invoke no other build-discipline skill.
+bava's build process, self-contained: invoke no other build-discipline skill.
 The order of work, and each piece's plan and settled questions, live in the
 maintainer's notes outside the repo. Plans are written there, never in the
 repo. Never skip a gate.
@@ -19,8 +19,8 @@ of ours; never run git write operations (the user commits).
 1. **Locate the work** from what the user asked and what exists in the tree. If ambiguous, ask.
 2. **Read the agreed behaviour** the user gives and the relevant `docs/`. Behaviour that seems wrong: stop and raise it.
 3. **Resolve holes** with the user, one question at a time; the answers go in the maintainer's notes, not the repo.
-4. **File format:** a change to what Bava writes goes into `docs/file-format.md` before the code, with a round-trip test.
-5. **UI:** check `.ai/rules/design-system.md` for an existing component, Ark primitive and tokens; new tokens go in `frontend/src/styles/tokens/` first. New or changed UI is drawn first: update the Bava Design System and add or change the screens in the Bava Mockup canvas (`docs/design.md`), and the user sees them before the plan.
+4. **File format:** a change to what bava writes goes into `docs/file-format.md` before the code, with a round-trip test.
+5. **UI:** check `.ai/rules/design-system.md` for an existing component, Ark primitive and tokens; new tokens go in `frontend/src/styles/tokens/` first. New or changed UI is drawn first: update the bava Design System and add or change the screens in the bava Mockup canvas (`docs/design.md`), and the user sees them before the plan.
 6. **Plan** for the maintainer's notes, never a file in the repo; the user approves it before any code.
 7. **Implement** task by task, test first per the table below, running affected tests after each.
 8. **Sync artifacts** (checklist below) in the same change.

@@ -94,7 +94,7 @@ test.describe('dialogs as they change', () => {
 
   test('the last session closed unexpectedly, with its log', async ({ page }) => {
     await openApp(page, 'light', {}, { notices: [{ kind: 'unexpectedExit', session: LAST_SESSION }] });
-    await expect(openDialog(page)).toContainText('Bava closed unexpectedly');
+    await expect(openDialog(page)).toContainText('bava closed unexpectedly');
     await expect(openDialog(page).locator('dd')).toHaveText([LAST_SESSION]);
   });
 

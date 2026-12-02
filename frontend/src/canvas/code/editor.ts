@@ -8,7 +8,7 @@
  * handed reactive props (`.ai/rules/editors.md`).
  *
  * Enter belongs to the code. Escape and clicking away are how it closes, which
- * is what every other editor in Bava does.
+ * is what every other editor in bava does.
  */
 import { EditorState, type Extension } from '@codemirror/state';
 import { EditorView, keymap, type KeyBinding } from '@codemirror/view';

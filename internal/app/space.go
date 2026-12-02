@@ -436,7 +436,7 @@ func (s *SpaceService) ChooseFolder(title, near string) DialogResult {
 	return DialogResult{Path: path}
 }
 
-// Reachable reports, for each path, whether Bava may reach it now: inside a
+// Reachable reports, for each path, whether bava may reach it now: inside a
 // store's sandbox only what the user allowed, elsewhere whatever exists.
 // The start screen and the switcher mark a recent Space that cannot be.
 func (s *SpaceService) Reachable(paths []string) []bool {

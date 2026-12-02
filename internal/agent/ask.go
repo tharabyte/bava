@@ -23,7 +23,7 @@ const OrganiseTimeout = 2 * time.Minute
 
 var (
 	// ErrNoWindow means no window is open to answer.
-	ErrNoWindow = errors.New("no Bava window is open")
+	ErrNoWindow = errors.New("no bava window is open")
 	// ErrNoAnswer means the page did not answer in time.
 	ErrNoAnswer = errors.New("the page did not answer in time")
 )

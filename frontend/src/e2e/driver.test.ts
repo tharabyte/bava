@@ -254,7 +254,7 @@ describe('the smoke driver', () => {
     expect(await runScenario([{ do: 'model', target: '#address' }], env())).toMatch(/no stand-in model app/);
   });
 
-  // A key searched for in Bava's own files, by the host.
+  // A key searched for in bava's own files, by the host.
   it('fails a nokey step with the file that holds the key', async () => {
     const noKey = vi.fn(async () => '/config/bava/settings.json holds the key');
     expect(await runScenario([{ do: 'nokey', text: 'k' }], { ...env(), noKey })).toMatch(/settings.json holds the key/);

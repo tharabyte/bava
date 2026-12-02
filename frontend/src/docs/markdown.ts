@@ -23,8 +23,8 @@ import { fixTables, TableMap } from 'prosemirror-tables';
 export type PageSettings = { locked?: boolean; width?: string };
 
 /**
- * The page's front matter: its lines other than Bava's, kept byte for byte,
- * with the place Bava's `bava:` block sat (`null` when there was none), and
+ * The page's front matter: its lines other than bava's, kept byte for byte,
+ * with the place bava's `bava:` block sat (`null` when there was none), and
  * the lines under `bava:` as written.
  */
 export type FrontMatter = {
@@ -41,7 +41,7 @@ export type FrontMatter = {
   order: { bava: number; tags: number };
 };
 
-/** A tag as Bava keeps it: lowercase, each run of spaces a dash. */
+/** A tag as bava keeps it: lowercase, each run of spaces a dash. */
 export function normaliseTag(tag: string): string {
   return tag.trim().toLowerCase().replace(/\s+/g, '-');
 }
@@ -226,7 +226,7 @@ function writeFront(front: FrontMatter): string {
   for (const block of blocks.reverse()) {
     if (block.lines.length > 0) lines.splice(block.at, 0, ...block.head, ...block.lines);
   }
-  // A header written with nothing in it stays; one that held only Bava's keys goes with them.
+  // A header written with nothing in it stays; one that held only bava's keys goes with them.
   const keptEmpty = front.lines !== null && front.lines.length === 0 && front.bavaAt === null && front.tagsLines === null;
   if (lines.length === 0) return keptEmpty ? '---\n---\n' : '';
   return `---\n${lines.join('\n')}\n---\n`;
@@ -417,7 +417,7 @@ function inlineRule(state: StateInline, silent: boolean): boolean {
 }
 
 
-/** Inline HTML Bava understands becomes marks, when it is closed; any other stays as it is. */
+/** Inline HTML bava understands becomes marks, when it is closed; any other stays as it is. */
 function inlineHtml(children: Token[], TokenCtor: typeof Token): Token[] {
   const opener = /^<(u|span)(\s[^>]*)?>$/i;
   const closer = /^<\/(u|span)>$/i;
@@ -683,7 +683,7 @@ function cellTokens(state: CoreState, header: boolean, attrs: Record<string, unk
   return [open, new state.Token('paragraph_open', 'p', 1), inline, new state.Token('paragraph_close', 'p', -1), new state.Token(`${kind}_close`, '', -1)];
 }
 
-/** Markdown tables and Bava's HTML tables become table tokens; any other table stays as it is. */
+/** Markdown tables and bava's HTML tables become table tokens; any other table stays as it is. */
 function readTables(state: CoreState): void {
   const tokens = state.tokens;
   const out: Token[] = [];
@@ -787,7 +787,7 @@ function readContents(state: CoreState): void {
     const mark = token.type === 'html_block' ? MARK.exec(token.content.trim()) : null;
     if (mark?.[1] === 'contents') {
       const end = tokens.findIndex((t, j) => j > i && t.type === 'html_block' && t.level === token.level && MARK.exec(t.content.trim())?.[1] === '/contents');
-      // Only a list, or nothing, is Bava's to rebuild; anything else between
+      // Only a list, or nothing, is bava's to rebuild; anything else between
       // the marks stays as it is, and the marks with it.
       const between = end > 0 ? tokens.slice(i + 1, end) : [];
       const onlyAList =
@@ -1557,7 +1557,7 @@ const serializer = new MarkdownSerializer(
 export type Page = { doc: Node; front: FrontMatter; body: string };
 
 /**
- * Lists side by side that Bava would write the same way are one list: written
+ * Lists side by side that bava would write the same way are one list: written
  * apart, they would merge on the next read, so a second save would change the
  * page. Joined here, the first save is the last change.
  */
@@ -1740,7 +1740,7 @@ function noteDefinition(state: StateBlock, startLine: number): void {
   if (!reading.definitions.some((d) => d.label === label)) reading.definitions.push({ label, dest: [from + pos, from + dest.pos] });
 }
 
-/** The address of each `<a href>` in one of Bava's HTML tables, in order, onto its link tokens. */
+/** The address of each `<a href>` in one of bava's HTML tables, in order, onto its link tokens. */
 function noteTableLinks(state: CoreState, block: Token, tokens: Token[]): void {
   const reading = (state.env as LinkEnv).bavaLinks;
   if (!reading || !block.map) return;
@@ -1775,7 +1775,7 @@ export type PageLink = {
   dest: Span | null;
   /** Where its words are, for an inline link; null otherwise. */
   label: Span | null;
-  /** In one of Bava's HTML tables, where text is HTML. */
+  /** In one of bava's HTML tables, where text is HTML. */
   html: boolean;
   /** In a pipe table's cell, where `|` is written `\\|`. */
   cell: boolean;
@@ -1970,7 +1970,7 @@ export function withFront(front: FrontMatter, body: string): string {
   return (body.includes('\r\n') ? head.replace(/\n/g, '\r\n') : head) + body;
 }
 
-/** Writes a page's prose in Bava's style: front matter, then the document. */
+/** Writes a page's prose in bava's style: front matter, then the document. */
 export function writePage(doc: Node, front: FrontMatter): string {
   pageHeadings = headingEntries(doc);
   pageRefOrder = [];

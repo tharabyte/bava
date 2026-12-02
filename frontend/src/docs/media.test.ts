@@ -111,7 +111,7 @@ describe('an image in the page', () => {
   });
 
   // Inside a store's sandbox, before the user allows the page's folder: the
-  // file is there, Bava may not read it yet.
+  // file is there, bava may not read it yet.
   it('waits for folder access, offering nothing, while the folder is not allowed', async () => {
     const { host } = open('![Logo](logo.png)\n', ['logo.png']);
     editor!.setMediaPlace({ root: '/Space', here: 'Page.md', waiting: true });
@@ -275,7 +275,7 @@ describe('an online video in the page', () => {
     expect(host.querySelector('iframe')).toBe(frame);
   });
 
-  it('opens in the browser instead, from a site that will not play inside Bava', () => {
+  it('opens in the browser instead, from a site that will not play inside bava', () => {
     const onOpenFile = vi.fn();
     const opened = openEditor(page, { onOpenFile, playsInPage: () => false });
     editor = opened.editor;

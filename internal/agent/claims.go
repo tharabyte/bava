@@ -49,7 +49,7 @@ func heldBy(holder string) string {
 		return "the user's agent"
 	}
 	if strings.HasPrefix(holder, "chat:") {
-		return "a chat in Bava"
+		return "a chat in bava"
 	}
 	return holder
 }
@@ -61,7 +61,7 @@ type Claim struct {
 }
 
 // Claims are the pages the AI holds, read-only for the user until each is
-// released or stopped. They live in memory: quitting Bava releases them
+// released or stopped. They live in memory: quitting bava releases them
 // all. A round ends when its last claim ends; until then a page the user
 // stopped refuses every change and a new claim. Each page has one holder:
 // the agent or one chat's reply, and the other may not claim or change it.

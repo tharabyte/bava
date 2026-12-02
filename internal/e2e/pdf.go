@@ -18,7 +18,7 @@ body { font: 14px/1.5 sans-serif; color: #0a0a0a; }
 .block { height: 120px; background: #e6eef7; border: 1px solid #4a7fb5; }
 .next { break-before: page; page-break-before: always; }
 </style></head><body>
-<h1>Printed by Bava</h1><p>The first page of the proof.</p><div class="block"></div>
+<h1>Printed by bava</h1><p>The first page of the proof.</p><div class="block"></div>
 <h1 class="next">Second page</h1><p>Forced onto a page of its own.</p>
 </body></html>`
 

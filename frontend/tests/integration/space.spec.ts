@@ -194,7 +194,7 @@ test.describe('tags', () => {
     await sure.getByRole('button', { name: 'Delete' }).click();
     await expect.poll(() => source(page, 'Marketing/Launch plan.md')).toContain('tags: [q4]\n');
     // The page's own words are untouched.
-    expect(await source(page, 'Marketing/Launch plan.md')).toContain('# Launch plan\n\nHow we take Bava 1.0');
+    expect(await source(page, 'Marketing/Launch plan.md')).toContain('# Launch plan\n\nHow we take bava 1.0');
   });
 });
 

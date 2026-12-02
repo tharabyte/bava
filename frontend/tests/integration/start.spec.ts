@@ -64,7 +64,7 @@ test.describe('removing a Space from the list', () => {
     await page.locator('.bava-space-switcher').click();
     await page.getByRole('menuitem', { name: 'Remove from List' }).click();
     const dialog = openDialog(page);
-    await dialog.getByText("Also delete Bava's data in this folder").click();
+    await dialog.getByText("Also delete bava's data in this folder").click();
     await expect(dialog.getByRole('checkbox')).toBeChecked();
     await dialog.getByRole('button', { name: 'Remove' }).click();
     await expect(page.getByRole('button', { name: 'New Space' })).toBeVisible();
@@ -101,7 +101,7 @@ test('a last Space whose folder is gone is marked on the start screen, without a
 
 // A store's sandbox can forget a Space; the start screen offers to find it
 // again, opening the folder dialog where it last was.
-test('a recent Space Bava cannot reach is found again from the start screen', async ({ page }) => {
+test('a recent Space bava cannot reach is found again from the start screen', async ({ page }) => {
   await openApp(page, 'light', { 'bava.recents': JSON.stringify(RECENTS) }, { lost: [SPACE] });
   const row = page.locator('.recent', { hasText: 'Acme Product' });
   await expect(row).toContainText("Can't open: find it again");

@@ -2,7 +2,7 @@ package secrets
 
 import "sync"
 
-// Memory is a safe that forgets everything when Bava quits; tests use it.
+// Memory is a safe that forgets everything when bava quits; tests use it.
 type Memory struct {
 	mu     sync.Mutex
 	values map[string]string

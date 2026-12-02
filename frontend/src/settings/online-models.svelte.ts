@@ -167,7 +167,7 @@ export function createOnlineModels(io: OnlineIO, store: OnlineStore) {
     get problem() {
       return problem;
     },
-    /** False when this system has no password safe: the key lasts until Bava quits. */
+    /** False when this system has no password safe: the key lasts until bava quits. */
     get kept() {
       return kept;
     },

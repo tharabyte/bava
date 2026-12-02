@@ -7,7 +7,7 @@ import (
 	"slices"
 )
 
-// The canvas changes an agent may ask for; Bava's own steps (a drawn
+// The canvas changes an agent may ask for; bava's own steps (a drawn
 // diagram's insert) are not among them.
 var canvasOps = []string{"add", "update", "remove", "connect", "group", "frame", "arrange"}
 
@@ -34,7 +34,7 @@ func changeTools(e edit) []Tool {
 		}
 	}
 	return []Tool{
-		textTool("change_canvas", "Changes the canvas of a page you claimed, against the version read_page gave. Each change names elements by id: add {element}, update {id, set}, remove {id}, connect {from, to, fromRow?, toRow?, label?, id?}, group {ids}, frame {ids, label?}, arrange {ids, how: front|back|left|centre|right|top|middle|bottom}. Colours are Bava's swatches (gray, blue, green, yellow, orange, red, purple, pink); sizes are Bava's steps. Bava measures text, sizes shapes to their labels and routes arrows. Pen strokes and pictures are never added; locked elements refuse. The answer lists what was applied and refused, and the page as it now reads.",
+		textTool("change_canvas", "Changes the canvas of a page you claimed, against the version read_page gave. Each change names elements by id: add {element}, update {id, set}, remove {id}, connect {from, to, fromRow?, toRow?, label?, id?}, group {ids}, frame {ids, label?}, arrange {ids, how: front|back|left|centre|right|top|middle|bottom}. Colours are bava's swatches (gray, blue, green, yellow, orange, red, purple, pink); sizes are bava's steps. bava measures text, sizes shapes to their labels and routes arrows. Pen strokes and pictures are never added; locked elements refuse. The answer lists what was applied and refused, and the page as it now reads.",
 			object(map[string]any{
 				"path":    stringProperty("The page's path in the Space."),
 				"version": stringProperty("The version from read_page."),

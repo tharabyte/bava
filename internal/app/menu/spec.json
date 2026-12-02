@@ -2,10 +2,10 @@
   "menus": [
     {
       "id": "app",
-      "label": "Bava",
+      "label": "bava",
       "platforms": ["darwin"],
       "items": [
-        { "kind": "command", "id": "app.about", "label": "About Bava" },
+        { "kind": "command", "id": "app.about", "label": "About bava" },
         { "kind": "command", "id": "app.settings", "label": "Settings", "shortcut": "CmdOrCtrl+,", "nativeOn": ["darwin"] },
         { "kind": "separator" },
         { "kind": "role", "role": "ServicesMenu" },
@@ -247,7 +247,7 @@
         { "kind": "command", "id": "help.openLogs", "label": "Open Logs Folder" },
         { "kind": "command", "id": "help.copyDiagnostics", "label": "Copy Diagnostics" },
         { "kind": "separator", "platforms": ["windows", "linux"] },
-        { "kind": "command", "id": "help.about", "label": "About Bava", "platforms": ["windows", "linux"] }
+        { "kind": "command", "id": "help.about", "label": "About bava", "platforms": ["windows", "linux"] }
       ]
     }
   ]

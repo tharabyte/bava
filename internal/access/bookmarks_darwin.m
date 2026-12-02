@@ -1,7 +1,7 @@
 //go:build darwin && cgo
 
 // Security-scoped bookmarks: made when the user grants a folder or file, and
-// resolved at the next launch, starting access that lasts until Bava quits.
+// resolved at the next launch, starting access that lasts until bava quits.
 
 #import <Foundation/Foundation.h>
 #include <stdlib.h>

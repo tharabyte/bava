@@ -29,14 +29,14 @@ type ModelService struct {
 
 // ModelServiceOptions wire the service, made in main.
 type ModelServiceOptions struct {
-	// Client talks to models; nil is Bava's own, which follows no redirect.
+	// Client talks to models; nil is bava's own, which follows no redirect.
 	Client *http.Client
 	Keys   *Keys
 	// Settings reads AI settings as they are now.
 	Settings func() config.Settings
 }
 
-// NewModelService talks to apps through client; nil is Bava's own.
+// NewModelService talks to apps through client; nil is bava's own.
 func NewModelService(client *http.Client) *ModelService {
 	return NewModelServiceWith(ModelServiceOptions{Client: client})
 }

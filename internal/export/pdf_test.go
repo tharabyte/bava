@@ -129,7 +129,7 @@ func TestTheCanvasFitsItsSheetAndIsNeverEnlarged(t *testing.T) {
 	}
 }
 
-// Page numbers run on from the Document into the Canvas, in Bava's font.
+// Page numbers run on from the Document into the Canvas, in bava's font.
 func TestPageNumbersRunAcrossTheParts(t *testing.T) {
 	log, out, err := export(t, Request{Setup: a4, Numbers: true, Ink: "#737373", Document: doc, Canvas: wide}, "")
 	if err != nil {

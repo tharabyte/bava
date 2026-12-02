@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * About Bava: the mark, what it is and its licence.
+   * About bava: the mark, what it is and its licence.
    *
    * No version, commit or licences view yet. Nothing stamps a version yet,
    * and showing a made-up number is worse than none.

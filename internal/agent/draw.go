@@ -14,7 +14,7 @@ type drawIn struct {
 	D2   string `json:"d2"`
 }
 
-// drawDiagram lays the D2 out through Bava's one render path and places the
+// drawDiagram lays the D2 out through bava's one render path and places the
 // result on the page as ordinary elements; a diagram that does not compile
 // places nothing, and its errors go back to the agent.
 func (e edit) drawDiagram(ctx context.Context, in drawIn) (string, error) {

@@ -1,8 +1,8 @@
 <script lang="ts">
   /**
    * A message in the chat: the user's, with what went with it, or a piece of
-   * the reply drawn from its Markdown in Bava's own style. A link opens in
-   * the browser on click; a folder or file from an earlier run of Bava shows
+   * the reply drawn from its Markdown in bava's own style. A link opens in
+   * the browser on click; a folder or file from an earlier run of bava shows
    * Pick again.
    *
    * Presentational: the caller supplies the item and handles links and

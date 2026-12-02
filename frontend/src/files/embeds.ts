@@ -21,7 +21,7 @@ export type EmbedRef = { frame: string; page: string; picture: string };
  */
 export const UNTITLED_PICTURE = 'Frame';
 
-/** What a file name cannot hold, on any system Bava runs on (control characters too, below). */
+/** What a file name cannot hold, on any system bava runs on (control characters too, below). */
 const FORBIDDEN = /[/\\:*?"<>|]/g;
 
 /** Each control character made a dash. */

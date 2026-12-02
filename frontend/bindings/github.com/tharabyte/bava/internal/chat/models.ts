@@ -99,7 +99,7 @@ export interface Info {
 
 /**
  * Record is one line of a transcript. Lines are only ever added; a newer
- * Bava's keys stay in the file because no line is written twice.
+ * bava's keys stay in the file because no line is written twice.
  */
 export interface Record {
     "v": number;

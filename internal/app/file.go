@@ -230,7 +230,7 @@ var mediaFilters = map[string]struct{ name, pattern string }{
 	"video": {"Videos", "*.mp4;*.webm;*.mov"},
 	// Any file, shown in the page as a card.
 	"file": {"Files", ""},
-	// Pages or a Bava zip, to import.
+	// Pages or a bava zip, to import.
 	"import": {"Pages and zips", "*.md;*.zip"},
 }
 

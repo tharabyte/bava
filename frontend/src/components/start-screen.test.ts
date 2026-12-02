@@ -24,7 +24,7 @@ describe('the start screen’s recent Spaces', () => {
     expect(props.onOpenRecent).not.toHaveBeenCalled();
   });
 
-  // A Space Bava cannot open is not a dead end: choosing it finds it again.
+  // A Space bava cannot open is not a dead end: choosing it finds it again.
   it('offers to find a Space it cannot open again', () => {
     const props = setup();
     const gone = [...document.querySelectorAll<HTMLButtonElement>('.recent')].find((b) => b.textContent?.includes('Gone'))!;

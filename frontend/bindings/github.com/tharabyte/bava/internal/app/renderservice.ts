@@ -17,8 +17,8 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as render$0 from "../render/models.js";
 
 /**
- * Render compiles D2 source and returns the SVG, any diagnostics, and the map
- * from SVG element id to source position.
+ * Render compiles D2 source and returns the SVG, any diagnostics, and the
+ * layout the canvas builds shapes and arrows from.
  * 
  * A returned error means the request was malformed. Source that does not
  * compile is not an error: it comes back in Result.Errors, and the frontend

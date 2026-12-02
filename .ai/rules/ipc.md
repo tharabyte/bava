@@ -3,14 +3,10 @@
 The bound surface between Go and the frontend. Shapes are in `docs/ipc.md`.
 
 ## One render surface
-`Render(source, opts) → {svg, errors, nodeMap, layout}` serves only the D2
+`Render(source, opts) → {svg, errors, layout}` serves only the D2
 diagram, both from one compile. No second D2 render path. The canvas and its
 exports are drawn in the frontend; `ExportService` writes finished bytes and
 prints PDFs (`PagePDF`, `SpacePDF`) from what the frontend sends.
-
-## Source spans and geometry are separate
-`nodeMap` is keyed by SVG element id and holds only source position (`from`,
-`to` as UTF-16 offsets, 1-indexed `line`). Geometry is in `layout`.
 
 ## Debounce and drop stale responses
 Preview renders wait 250ms after typing and carry an incrementing id; a

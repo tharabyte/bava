@@ -75,12 +75,11 @@ func (s *FileService) ClipboardImage() string {
 // the same way compile diagnostics do. A returned error means the request
 // itself was malformed.
 type OpenResult struct {
-	Path     string            `json:"path"`
-	Source   string            `json:"source"`
-	Diagrams map[string]string `json:"diagrams"`
-	Scene    format.Scene      `json:"scene"`
-	Stamp    store.Stamp       `json:"stamp"`
-	Error    string            `json:"error"`
+	Path   string       `json:"path"`
+	Source string       `json:"source"`
+	Scene  format.Scene `json:"scene"`
+	Stamp  store.Stamp  `json:"stamp"`
+	Error  string       `json:"error"`
 }
 
 // SaveResult reports a completed write.
@@ -109,10 +108,9 @@ func (s *FileService) Open(path string) OpenResult {
 	result := OpenResult{
 		Path: path,
 		// The page edits the prose; the canvas block is written from Scene.
-		Source:   format.Prose(parsed.Source),
-		Diagrams: parsed.Diagrams,
-		Scene:    parsed.Scene,
-		Stamp:    file.Stamp,
+		Source: format.Prose(parsed.Source),
+		Scene:  parsed.Scene,
+		Stamp:  file.Stamp,
 	}
 	if err != nil {
 		result.Error = err.Error()

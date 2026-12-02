@@ -9,6 +9,5 @@ export type {
     LayoutShape,
     Options,
     Result,
-    Span,
     Theme
 } from "./models.js";

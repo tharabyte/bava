@@ -22,8 +22,8 @@ type RenderService struct{}
 // NewRenderService constructs the service registered with the application.
 func NewRenderService() *RenderService { return &RenderService{} }
 
-// Render compiles D2 source and returns the SVG, any diagnostics, and the map
-// from SVG element id to source position.
+// Render compiles D2 source and returns the SVG, any diagnostics, and the
+// layout the canvas builds shapes and arrows from.
 //
 // A returned error means the request was malformed. Source that does not
 // compile is not an error: it comes back in Result.Errors, and the frontend
@@ -37,7 +37,7 @@ func (s *RenderService) Render(source string, opts render.Options) (render.Resul
 		"engine", opts.Engine,
 		"sourceBytes", len(source),
 		"diagnostics", len(result.Errors),
-		"nodes", len(result.NodeMap),
+		"shapes", len(result.Layout.Shapes),
 		"failed", err != nil,
 		"duration", time.Since(started),
 	)

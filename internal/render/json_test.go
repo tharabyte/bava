@@ -15,9 +15,8 @@ func TestRenderTypesKeepTheirJSONKeys(t *testing.T) {
 		value any
 		keys  []string
 	}{
-		{"Result", render.Result{}, []string{"errors", "layout", "nodeMap", "svg"}},
+		{"Result", render.Result{}, []string{"errors", "layout", "svg"}},
 		{"Diagnostic", render.Diagnostic{}, []string{"from", "line", "message", "to"}},
-		{"Span", render.Span{}, []string{"from", "line", "to"}},
 		// Colours are deliberately not among the layout's names: a generated
 		// shape arrives in Bava's own style.
 		{"Layout", render.Layout{}, []string{"connections", "shapes"}},

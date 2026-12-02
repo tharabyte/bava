@@ -140,7 +140,9 @@ func main() {
 				w.Event.Emit(app.ChatEvent, e)
 			}
 		},
-		Choose: app.ChooseForChat,
+		Choose:    app.ChooseForChat,
+		Logger:    session.Logger,
+		EmitError: emit,
 	})
 	// Only a -tags e2e build has a driver and answers pickers itself.
 	driver, answers := smokeRun(current.Load, func() { _ = session.Close() }, func() []string {

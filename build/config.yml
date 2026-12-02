@@ -12,9 +12,6 @@ info:
   copyright: "© 2026 Tharabyte" # Copyright text
   comments: "Diagrams and documents, on your own disk." # Comments
   version: "0.0.1" # The application version
-  # cfBundleIconName: "appicon" # The macOS icon name in Assets.car icon bundles (optional)
-  #                               # Should match the name of your .icon file without the extension
-  #                               # If not set and Assets.car exists, defaults to "appicon"
 
 # Dev mode configuration
 dev_mode:
@@ -44,21 +41,3 @@ dev_mode:
       type: background
     - cmd: wails3 task run
       type: primary
-
-# File Associations
-fileAssociations:
-#  - ext: wails
-#    name: Wails
-#    description: Wails Application File
-#    iconName: wailsFileIcon
-#    role: Editor
-#  - ext: jpg
-#    name: JPEG
-#    description: Image File
-#    iconName: jpegFileIcon
-#    role: Editor
-#    mimeType: image/jpeg  # (optional)
-
-# Other data
-other:
-  - name: My Other Data

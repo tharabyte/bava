@@ -3,7 +3,6 @@ package format
 import (
 	"encoding/json"
 	"fmt"
-	"strings"
 )
 
 // Read parses a Bava file.
@@ -12,10 +11,7 @@ import (
 // the prose. Losing a whole document to one bad trailing block is the worst
 // outcome available, so the caller can still show what was written.
 func Read(source string) (File, error) {
-	file := File{
-		Source:   source,
-		Diagrams: map[string]string{},
-	}
+	file := File{Source: source}
 
 	for _, block := range Scan(source) {
 		switch {
@@ -26,11 +22,6 @@ func Read(source string) (File, error) {
 				return file, fmt.Errorf("canvas block: %w", err)
 			}
 			file.Scene = scene
-
-		case strings.HasPrefix(block.Info, "d2"):
-			if id := infoAttribute(block.Info, "id"); id != "" {
-				file.Diagrams[id] = block.Body
-			}
 		}
 	}
 
@@ -72,15 +63,4 @@ func parseScene(body string) (Scene, error) {
 	}
 
 	return scene, nil
-}
-
-// infoAttribute reads `key=value` out of a fence info string.
-func infoAttribute(info, key string) string {
-	for _, field := range strings.Fields(info) {
-		name, value, found := strings.Cut(field, "=")
-		if found && name == key {
-			return value
-		}
-	}
-	return ""
 }

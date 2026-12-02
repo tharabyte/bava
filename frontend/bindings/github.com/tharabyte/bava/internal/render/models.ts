@@ -135,29 +135,10 @@ export interface Result {
     "errors": Diagnostic[] | null;
 
     /**
-     * NodeMap maps SVG element id to the source that produced it.
-     */
-    "nodeMap": { [_ in string]?: Span } | null;
-
-    /**
      * Layout is the geometry the canvas builds shapes from. Empty when the
      * source did not compile.
      */
     "layout": Layout;
-}
-
-/**
- * Span locates something in the source.
- * 
- * From and To are offsets in UTF-16 code units, which is how JavaScript and
- * CodeMirror index a document, not byte offsets. Line is 1-indexed; D2's own
- * lines are 0-indexed and the conversion happens here, once, so nothing
- * downstream repeats it.
- */
-export interface Span {
-    "from": number;
-    "to": number;
-    "line": number;
 }
 
 /**

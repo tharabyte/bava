@@ -184,7 +184,6 @@ that could have gone another way, and says why it went this way.
 | A D2 diagram is rendered once and converted into ordinary shapes and arrows | Converted shapes (`frontend/src/canvas/import/convert.ts`) edit like any other, with no second copy to keep in sync; the D2 is not kept. |
 | D2 is the only diagram language | It covers writing a diagram as text; a second language would cost a large library. |
 | No `internal/compile/` package | `d2lib.Compile` fuses parse, compile and layout, so the package would wrap one call. |
-| `nodeMap` is keyed by SVG element id, valued by source span | One structure serves both lookup directions with nothing to keep in sync. |
 | Positions cross the boundary as UTF-16 code units (`CompileOptions.UTF16Pos`) | D2 reports UTF-8 bytes and JavaScript indexes UTF-16, so markers landed wrong on non-ASCII source. |
 | `OmitVersion` and `NoXMLTag` are set on every render | D2 emits a wrong version string a golden must not record, and an XML declaration is invalid inside a div. |
 | An unknown layout engine is an error, never a fallback to another engine | A typo that silently changed engine would go unnoticed. |

@@ -15,7 +15,6 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/d2lang/d2/d2graph"
 	"github.com/d2lang/d2/d2lib"
 	"github.com/d2lang/d2/d2parser"
 	"github.com/d2lang/d2/d2renderers/d2svg"
@@ -40,18 +39,6 @@ type Options struct {
 	Theme *Theme `json:"theme,omitempty"`
 }
 
-// Span locates something in the source.
-//
-// From and To are offsets in UTF-16 code units, which is how JavaScript and
-// CodeMirror index a document, not byte offsets. Line is 1-indexed; D2's own
-// lines are 0-indexed and the conversion happens here, once, so nothing
-// downstream repeats it.
-type Span struct {
-	From int `json:"from"`
-	To   int `json:"to"`
-	Line int `json:"line"`
-}
-
 // Diagnostic is one compiler complaint about the source.
 type Diagnostic struct {
 	Message string `json:"message"`
@@ -70,8 +57,6 @@ type Result struct {
 	// state, not a failed call: the caller keeps the last good diagram on
 	// screen and shows these.
 	Errors []Diagnostic `json:"errors"`
-	// NodeMap maps SVG element id to the source that produced it.
-	NodeMap map[string]Span `json:"nodeMap"`
 	// Layout is the geometry the canvas builds shapes from. Empty when the
 	// source did not compile.
 	Layout Layout `json:"layout"`
@@ -143,52 +128,7 @@ func Render(ctx context.Context, source string, opts Options) (Result, error) {
 		return Result{}, fmt.Errorf("render svg: %w", err)
 	}
 
-	return Result{SVG: string(svg), NodeMap: nodeMap(graph), Layout: layoutOf(diagram, graph)}, nil
-}
-
-// nodeMap maps each object's SVG element id to where it was declared.
-//
-// Keyed by SVG id rather than by source position: click-on-node is then a
-// direct lookup, and highlighting a shape from a diagnostic is a reverse scan,
-// which is cheap at the diagram sizes this canvas supports.
-func nodeMap(graph *d2graph.Graph) map[string]Span {
-	if graph == nil {
-		return nil
-	}
-	out := make(map[string]Span, len(graph.Objects))
-	for _, obj := range graph.Objects {
-		span, ok := declarationSpan(obj)
-		if !ok {
-			continue
-		}
-		out[obj.AbsID()] = span
-	}
-	return out
-}
-
-// declarationSpan locates where an object was declared. An object can be
-// referenced several times (`web.api` is both declared inside `web` and named
-// again by an edge), and jumping to source should land on the declaration, so
-// the earliest reference wins.
-func declarationSpan(obj *d2graph.Object) (Span, bool) {
-	var best Span
-	found := false
-	for _, ref := range obj.References {
-		if ref.Key == nil || ref.KeyPathIndex >= len(ref.Key.Path) {
-			continue
-		}
-		// The key path segment, not the whole path: for `web.api` the object
-		// is the `api` segment alone.
-		r := ref.Key.Path[ref.KeyPathIndex].Unbox().GetRange()
-		span := Span{From: r.Start.Byte, To: r.End.Byte, Line: r.Start.Line + 1}
-		if span.To < span.From {
-			span.To = span.From
-		}
-		if !found || span.From < best.From {
-			best, found = span, true
-		}
-	}
-	return best, found
+	return Result{SVG: string(svg), Layout: layoutOf(diagram, graph)}, nil
 }
 
 // positionPrefix matches the "3:9: " that D2 prepends to its messages. The

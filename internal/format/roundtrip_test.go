@@ -50,13 +50,8 @@ func TestRoundTripPreservesEverything(t *testing.T) {
 					t.Errorf("element %d changed: %+v -> %+v", i, element, got)
 				}
 			}
-			if len(second.Diagrams) != len(first.Diagrams) {
-				t.Errorf("diagram blocks changed: %v -> %v", first.Diagrams, second.Diagrams)
-			}
-			for id, body := range first.Diagrams {
-				if second.Diagrams[id] != body {
-					t.Errorf("diagram %q changed: %q -> %q", id, body, second.Diagrams[id])
-				}
+			if format.Prose(second.Source) != format.Prose(first.Source) {
+				t.Errorf("prose changed: %q -> %q", format.Prose(first.Source), format.Prose(second.Source))
 			}
 		})
 	}

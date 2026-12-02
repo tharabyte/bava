@@ -275,3 +275,33 @@ func TestContinueNeedsAChat(t *testing.T) {
 		t.Fatalf("problem %q", problem)
 	}
 }
+
+func TestAReplyThatPanicsIsReportedAndEnds(t *testing.T) {
+	address, _ := wordsApp(t, false, "never")
+	h := &heard{}
+	s := chatService(t, address, h)
+	var mu sync.Mutex
+	var reported []AppError
+	s.opts.EmitError = func(e AppError) { mu.Lock(); reported = append(reported, e); mu.Unlock() }
+	id := s.New()
+	broken := func(ctx context.Context, c *chat.Conversation, set chat.Settings, p chat.Prepared) error {
+		_ = s.opts.Claims.TakeFor("chat:"+id, "Notes.md")
+		panic("a reply broke")
+	}
+	if problem := s.start("/S", id, broken, chat.Draft{Text: "Tidy"}); problem != "" {
+		t.Fatal(problem)
+	}
+	done := h.wait(t, "done")
+	if done.Done.Code != ProblemBroke || len(done.Done.Released) != 1 || done.Done.Released[0] != "Notes.md" {
+		t.Fatalf("done %+v", done.Done)
+	}
+	if held := s.opts.Claims.Held(); len(held) != 0 {
+		t.Fatalf("still held %v", held)
+	}
+	WaitForWork()
+	mu.Lock()
+	defer mu.Unlock()
+	if len(reported) != 1 {
+		t.Fatalf("reported %+v", reported)
+	}
+}

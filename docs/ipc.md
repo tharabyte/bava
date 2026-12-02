@@ -46,19 +46,14 @@ D2 source is not kept, and the canvas never round-trips through Go.
 type Result = {
   svg: string;                      // no XML declaration; empty on failure
   errors: Diagnostic[] | null;      // compile diagnostics
-  nodeMap: Record<string, Span> | null;
   layout: Layout;                   // geometry to build shapes from; empty on failure
 };
 type Diagnostic = { message: string; from: number; to: number; line: number };
-type Span = { from: number; to: number; line: number }; // where in the source
 ```
 
 - **Compile errors** return a successful call with `errors` set and `svg`
   empty. `from`/`to` are **UTF-16 code units** (`UTF16Pos`), never bytes;
   `line` is **1-indexed**.
-- **`nodeMap`** maps an SVG element id to the node's earliest reference in the
-  source (its declaration). No geometry. It is returned, but the window does
-  not use it.
 - **`layout`**: each shape's `id`, `type`, `parent`, position, size and
   label, a `sql_table`'s or `class`'s `rows` as Bava writes them ("id int
   pk", "+ save(): bool"), and its `icon` as written (a name or an address,
@@ -80,7 +75,7 @@ Reads and writes files; parsing is `internal/format`'s.
 
 | Method | Returns |
 |---|---|
-| `Open(path)` | `OpenResult`: prose (the file without its canvas block), diagram blocks by id (filled, but nothing in the frontend reads it), scene, stamp, error. A malformed canvas block still returns the prose. Allows the page's folder for `/bava-file/` |
+| `Open(path)` | `OpenResult`: prose (the file without its canvas block), scene, stamp, error. A malformed canvas block still returns the prose. Allows the page's folder for `/bava-file/` |
 | `Save(path, source, scene)` | `SaveResult`: path, new stamp, error |
 | `ChangedOnDisk(path, stamp)` | bool |
 | `ChooseFileToOpen()` | `DialogResult`: a path, empty when cancelled |
@@ -365,5 +360,5 @@ A chat with that model (`internal/chat`). The model gets the agent's menu, run a
 
 ### `chat:event` (Go to frontend)
 
-`{chat, kind, …}` as a reply goes: `text` (a piece of the words), `step` (the `agent:step` shape), `note` (`checking`, `diagramBroken`, `summarised`, `pictureLeftOut`, with `args`), `error`, and `done` with `{sent, received, prompt, stopped, stepLimit, paused?, model, failed?, code?, released?}`; `paused` is a reply at its step limit that keeps its pages and waits for `Continue`, `Stop` or a new message (which gives them back); `code` is one of `CheckKey`'s or `refusedPicture`, for the window to word, and no key is ever in `failed`.
+`{chat, kind, …}` as a reply goes: `text` (a piece of the words), `step` (the `agent:step` shape), `note` (`checking`, `diagramBroken`, `summarised`, `pictureLeftOut`, with `args`), `error`, and `done` with `{sent, received, prompt, stopped, stepLimit, paused?, model, failed?, code?, released?}`; `paused` is a reply at its step limit that keeps its pages and waits for `Continue`, `Stop` or a new message (which gives them back); `code` is one of `CheckKey`'s, `refusedPicture`, or `broke` (the reply ended on an internal error: it is logged with an id, its pages are given back), for the window to word, and no key is ever in `failed`.
 

@@ -15,7 +15,6 @@ function baseIO() {
     open: vi.fn().mockResolvedValue({
       path: '/w/notes.md',
       source: '# T\n',
-      diagrams: {},
       scene: emptyScene,
       stamp: { size: 4, modifiedUnixNano: '1' },
       error: '',
@@ -67,7 +66,6 @@ describe('document state', () => {
     io.open.mockResolvedValueOnce({
       path: '/w/missing.md',
       source: '',
-      diagrams: {},
       scene: emptyScene,
       stamp: { size: 0, modifiedUnixNano: '0' },
       error: 'open missing.md: no such file',
@@ -166,7 +164,7 @@ describe('whether a document is open', () => {
 
   it('a failed open from nothing stays closed', async () => {
     const doc = createDocument(
-      stubIO({ open: vi.fn().mockResolvedValue({ path: '', source: '', diagrams: null, scene: emptyScene, stamp: { size: 0, modifiedUnixNano: '0' }, error: 'cannot read' }) }),
+      stubIO({ open: vi.fn().mockResolvedValue({ path: '', source: '', scene: emptyScene, stamp: { size: 0, modifiedUnixNano: '0' }, error: 'cannot read' }) }),
     );
     await doc.open('/w/missing.md');
     expect(doc.isOpen).toBe(false);
@@ -234,7 +232,6 @@ describe('the scene around the elements', () => {
       open: vi.fn().mockResolvedValue({
         path: '/w/notes.md',
         source: '',
-        diagrams: {},
         scene: { version: 2, elements: [{ id: 'e1' }], grid: { size: 8 } },
         stamp: { size: 1, modifiedUnixNano: '1' },
         error: '',
@@ -318,7 +315,7 @@ describe('style properties survive a load and a save', () => {
 
   it('writes back every key it was given', async () => {
     const io = stubIO({
-      open: vi.fn().mockResolvedValue({ path: '/w/styled.md', source: '', diagrams: {}, scene: styled, stamp: { size: 1, modifiedUnixNano: '1' }, error: '' }),
+      open: vi.fn().mockResolvedValue({ path: '/w/styled.md', source: '', scene: styled, stamp: { size: 1, modifiedUnixNano: '1' }, error: '' }),
     });
     const doc = createDocument(io);
     const opened = await doc.open('/w/styled.md');
@@ -415,7 +412,7 @@ describe('each page that arrives', () => {
 describe('opens that overlap', () => {
   it('keeps the newest open, and drops an older one that answers last', async () => {
     const answers: ((value: unknown) => void)[] = [];
-    const opened = (path: string, source: string) => ({ path, source, diagrams: {}, scene: emptyScene, stamp: { size: 1, modifiedUnixNano: '1' }, error: '' });
+    const opened = (path: string, source: string) => ({ path, source, scene: emptyScene, stamp: { size: 1, modifiedUnixNano: '1' }, error: '' });
     const io = stubIO({ open: vi.fn(() => new Promise((resolve) => answers.push(resolve))) });
     const doc = createDocument(io);
     const first = doc.open('/w/a.md');

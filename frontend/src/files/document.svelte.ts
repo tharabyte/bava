@@ -13,7 +13,6 @@ import type { Stamp } from '../../bindings/github.com/tharabyte/bava/internal/st
 export type OpenResult = {
   path: string;
   source: string;
-  diagrams: Record<string, string> | null;
   scene: Scene;
   stamp: Stamp;
   error: string;
@@ -72,7 +71,6 @@ export function createDocument(io: DocumentIO = overIPC) {
   let opening = 0;
   // Where the page's text lives while an editor has it (bindSource).
   let readSource: (() => string) | null = null;
-  let diagrams = $state.raw<Record<string, string>>({});
   let stamp = $state.raw<Stamp | null>(null);
   let dirty = $state.raw(false);
   // Counts edits. A save records the count it started from and marks the
@@ -95,9 +93,6 @@ export function createDocument(io: DocumentIO = overIPC) {
     },
     get source() {
       return source;
-    },
-    get diagrams() {
-      return diagrams;
     },
     get dirty() {
       return dirty;
@@ -142,7 +137,6 @@ export function createDocument(io: DocumentIO = overIPC) {
       isOpen = true;
       path = result.path;
       source = result.source;
-      diagrams = result.diagrams ?? {};
       sceneExtra = extraOf(result.scene);
       stamp = result.stamp;
       dirty = false;
@@ -191,7 +185,6 @@ export function createDocument(io: DocumentIO = overIPC) {
       isOpen = false;
       path = null;
       source = '';
-      diagrams = {};
       sceneExtra = {};
       stamp = null;
       dirty = false;
@@ -205,7 +198,6 @@ export function createDocument(io: DocumentIO = overIPC) {
       isOpen = true;
       path = null;
       source = '';
-      diagrams = {};
       sceneExtra = {};
       stamp = null;
       dirty = false;

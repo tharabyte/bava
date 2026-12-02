@@ -219,7 +219,6 @@ export interface OpenChat {
 export interface OpenResult {
     "path": string;
     "source": string;
-    "diagrams": { [_ in string]?: string } | null;
     "scene": format$0.Scene;
     "stamp": store$0.Stamp;
     "error": string;

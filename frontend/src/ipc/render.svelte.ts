@@ -11,7 +11,6 @@ import type {
   Diagnostic,
   Layout as WireLayout,
   Result,
-  Span,
 } from '../../bindings/github.com/tharabyte/bava/internal/render/models';
 
 /** The layout with its lists present, which is what every reader wants. */
@@ -29,7 +28,6 @@ export const DEBOUNCE_MS = 250;
 export type RenderResult = {
   svg: string;
   errors: Diagnostic[];
-  nodeMap: Record<string, Span>;
   /** The geometry a diagram is built from. Absent in older responses. */
   layout?: Layout;
 };
@@ -48,7 +46,6 @@ function normalise(result: Result): RenderResult {
   return {
     svg: result.svg ?? '',
     errors: result.errors ?? [],
-    nodeMap: (result.nodeMap ?? {}) as Record<string, Span>,
     layout: {
       shapes: layout?.shapes ?? [],
       connections: layout?.connections ?? [],
@@ -76,11 +73,10 @@ export function createRenderClient(options: RenderClientOptions = {}) {
   const debounceMs = options.debounceMs ?? DEBOUNCE_MS;
 
   // $state.raw, not $state: these are replaced wholesale on every render and
-  // consumed imperatively by the canvas. Deep-proxying a nodeMap of a thousand
-  // spans on every property access buys nothing.
+  // consumed imperatively by the canvas. Deep-proxying a layout of a thousand
+  // shapes on every property access buys nothing.
   let svg = $state.raw('');
   let errors = $state.raw<Diagnostic[]>([]);
-  let nodeMap = $state.raw<Record<string, Span>>({});
   // The geometry the canvas builds shapes from, kept beside the SVG it
   // previews: Insert converts the last good one.
   let layout = $state.raw<Layout>({ shapes: [], connections: [] });
@@ -103,7 +99,6 @@ export function createRenderClient(options: RenderClientOptions = {}) {
         // Only a successful compile replaces the diagram. Users type through
         // invalid states constantly; blanking the canvas would be unusable.
         svg = result.svg;
-        nodeMap = result.nodeMap;
         if (result.layout) layout = result.layout;
       }
     } catch (cause) {
@@ -127,9 +122,6 @@ export function createRenderClient(options: RenderClientOptions = {}) {
       },
       get errors() {
         return errors;
-      },
-      get nodeMap() {
-        return nodeMap;
       },
       get layout() {
         return layout;

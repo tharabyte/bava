@@ -841,13 +841,13 @@ export function createFakes(first: FakeSpace = seedSpace()) {
     },
     FileService: {
       async Open(path: string) {
-        if (path in loose) return { path, source: loose[path].source, diagrams: null, scene: structuredClone(loose[path].scene), stamp, error: '' };
+        if (path in loose) return { path, source: loose[path].source, scene: structuredClone(loose[path].scene), stamp, error: '' };
         harness.pagesOpened.push(path);
         const found = pageAt(path);
         if (faults.slowOpen) await new Promise((resolve) => setTimeout(resolve, faults.slowOpen));
-        if (!found || found.rel === faults.unreadable) return { path, source: '', diagrams: null, scene: { version: 1, elements: [] }, stamp, error: `open ${path}: no such file` };
+        if (!found || found.rel === faults.unreadable) return { path, source: '', scene: { version: 1, elements: [] }, stamp, error: `open ${path}: no such file` };
         const page = found.space.pages[found.rel];
-        return { path, source: page.source, diagrams: null, scene: structuredClone(page.scene), stamp, error: '' };
+        return { path, source: page.source, scene: structuredClone(page.scene), stamp, error: '' };
       },
       async Save(path: string, source: string, scene: FakeSpace['pages'][string]['scene']) {
         if (faults.saveFails) throw new Error('the call to Save failed');
@@ -906,7 +906,7 @@ export function createFakes(first: FakeSpace = seedSpace()) {
     RenderService: {
       async Render(source: string, _opts: unknown) {
         const errors = d2Errors(source);
-        if (errors.length > 0) return { svg: '', errors, nodeMap: {}, layout: { shapes: [], connections: [] } };
+        if (errors.length > 0) return { svg: '', errors, layout: { shapes: [], connections: [] } };
         // The dialog's starting code lays out as nothing, so it opens with
         // Insert off as pictured; anything typed lays out as the one box.
         const typed = source.trim() !== 'a -> b';
@@ -923,11 +923,10 @@ export function createFakes(first: FakeSpace = seedSpace()) {
         }));
         // As D2 draws an icon in its preview: a picture by its address.
         const pictures = withIcons.map((shape) => `<image href="${shape.icon}" x="${shape.x}" y="${shape.y}" width="24" height="24"/>`).join('');
-        if (withIcons.length > 0) return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120">${pictures}</svg>`, errors: [], nodeMap: {}, layout: { shapes: withIcons, connections: [] } };
+        if (withIcons.length > 0) return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120">${pictures}</svg>`, errors: [], layout: { shapes: withIcons, connections: [] } };
         return {
           svg: '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120"><rect x="10" y="10" width="100" height="50" rx="4" fill="#fff" stroke="#8b8b83"/><text x="60" y="40" text-anchor="middle" font-size="13">api</text></svg>',
           errors: [],
-          nodeMap: {},
           layout: { shapes: typed ? [{ id: 'api', type: 'rectangle', x: 10, y: 10, w: 100, h: 50, label: 'api' }] : [], connections: [] },
         };
       },

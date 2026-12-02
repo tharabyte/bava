@@ -100,23 +100,6 @@ export class SourcePane {
   }
 
   /**
-   * Put the cursor on a source position and scroll it into view. Used when a
-   * click on a diagram node resolves through the response's nodeMap.
-   */
-  revealRange(from: number, to: number): void {
-    const view = this.#view;
-    if (!view) return;
-    const end = view.state.doc.length;
-    const start = Math.min(Math.max(from, 0), end);
-    const stop = Math.min(Math.max(to, start), end);
-    view.dispatch({
-      selection: { anchor: start, head: stop },
-      scrollIntoView: true,
-    });
-    view.focus();
-  }
-
-  /**
    * Edit commands from the native menu. The menu owns Cmd+Z and friends and
    * the editor's keymap has those bindings removed (`isReserved`), so these
    * are the one way they arrive.

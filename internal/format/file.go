@@ -111,9 +111,7 @@ type File struct {
 	// Source is the original text, byte for byte. Writing replaces only the
 	// canvas block within it.
 	Source string
-	// Diagrams maps a d2 block's id to its source.
-	Diagrams map[string]string
-	Scene    Scene
+	Scene  Scene
 	// HasCanvas records whether the file had a canvas block, so writing an
 	// empty scene back to a file that never had one adds nothing.
 	HasCanvas bool

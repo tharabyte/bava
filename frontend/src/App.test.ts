@@ -6,13 +6,12 @@ import { render, unmount } from './test/render';
 // The binding calls into Go, which does not exist in a test process.
 vi.mock('../bindings/github.com/tharabyte/bava/internal/app', () => ({
   RenderService: {
-    Render: vi.fn().mockResolvedValue({ svg: '<svg id="stub"/>', errors: [], nodeMap: {} }),
+    Render: vi.fn().mockResolvedValue({ svg: '<svg id="stub"/>', errors: [] }),
   },
   FileService: {
     Open: vi.fn().mockResolvedValue({
       path: '/w/Acme/Roadmap.md',
       source: '# Hello\n\nWorld.\n',
-      diagrams: {},
       scene: { version: 1, elements: [] },
       stamp: { size: 1, modifiedUnixNano: '1' },
       error: '',
@@ -391,7 +390,6 @@ describe('launch', () => {
     vi.mocked(FileService.Open).mockResolvedValueOnce({
       path: '/w/Acme/Roadmap.md',
       source: '# Hello\n',
-      diagrams: {},
       scene: { version: 1, elements: [rect('a', 0), rect('b', 100)] },
       stamp: { size: 1, modifiedUnixNano: '1' },
       error: '',

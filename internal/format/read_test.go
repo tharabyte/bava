@@ -17,8 +17,8 @@ func TestReadsProseDiagramBlocksAndScene(t *testing.T) {
 	if !strings.Contains(file.Source, "# Ingest") {
 		t.Error("prose is missing from Source")
 	}
-	if len(file.Diagrams) != 1 || file.Diagrams["write-path"] != "writer -> queue\n" {
-		t.Errorf("diagrams = %+v", file.Diagrams)
+	if !strings.Contains(file.Source, "```d2 id=write-path\nwriter -> queue\n```") {
+		t.Error("the d2 block is missing from Source")
 	}
 	if len(file.Scene.Elements) != 1 {
 		t.Fatalf("scene has %d elements, want 1", len(file.Scene.Elements))
@@ -84,27 +84,5 @@ func TestMalformedCanvasBlockIsAnErrorButProseSurvives(t *testing.T) {
 	}
 	if !strings.Contains(file.Source, "# Keep me") {
 		t.Error("prose was lost along with the bad block")
-	}
-}
-
-func TestSeveralDiagramBlocks(t *testing.T) {
-	src := "a\n\n```d2 id=one\nx\n```\n\nb\n\n```d2 id=two\ny\n```\n"
-	file, err := format.Read(src)
-	if err != nil {
-		t.Fatalf("Read: %v", err)
-	}
-	if len(file.Diagrams) != 2 {
-		t.Errorf("diagrams = %+v", file.Diagrams)
-	}
-}
-
-func TestDiagramBlockWithoutAnIdIsIgnoredForReferences(t *testing.T) {
-	// Still prose, still written back, just not referenceable from the canvas.
-	file, err := format.Read("a\n\n```d2\nx -> y\n```\n")
-	if err != nil {
-		t.Fatalf("Read: %v", err)
-	}
-	if len(file.Diagrams) != 0 {
-		t.Errorf("diagrams = %+v, want none", file.Diagrams)
 	}
 }

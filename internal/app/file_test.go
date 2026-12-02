@@ -27,9 +27,6 @@ func TestOpenReturnsProseAndScene(t *testing.T) {
 	if result.Source != source {
 		t.Errorf("Source = %q", result.Source)
 	}
-	if result.Diagrams["a"] != "x -> y\n" {
-		t.Errorf("Diagrams = %v", result.Diagrams)
-	}
 }
 
 // A missing file is something the user can act on, so it is data rather than

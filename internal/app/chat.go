@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"path/filepath"
 	"sync"
 	"time"
@@ -29,6 +30,8 @@ const (
 	ProblemNoKey = "noKey"
 	// ProblemPickAgain is followed by the name of what must be picked again.
 	ProblemPickAgain = "pickAgain:"
+	// ProblemBroke: the reply ended on an internal error, logged with its id.
+	ProblemBroke = "broke"
 )
 
 // ChatServiceOptions wire the chat to Bava's tools, made in main.
@@ -43,6 +46,10 @@ type ChatServiceOptions struct {
 	// Settings reads AI settings as they are when a message is sent.
 	Settings func() config.Settings
 	Emit     func(chat.Event)
+	// Logger and EmitError report a reply that panics, as every goroutine
+	// of the app is reported.
+	Logger    *slog.Logger
+	EmitError func(AppError)
 	// Choose shows the system picker for a folder, file or picture; an
 	// empty path means the user cancelled.
 	Choose func(kind string) (string, error)
@@ -66,6 +73,9 @@ func NewChatService(opts ChatServiceOptions) *ChatService {
 	}
 	if opts.Now == nil {
 		opts.Now = time.Now
+	}
+	if opts.Logger == nil {
+		opts.Logger = slog.New(slog.DiscardHandler)
 	}
 	if opts.Settings == nil {
 		opts.Settings = func() config.Settings { s, _ := config.Load(); return s }
@@ -217,13 +227,31 @@ func (s *ChatService) start(space, id string, run answer, draft chat.Draft) stri
 	set.Editing = settings.AllowAIEdits
 	set.System = s.system(ctx)
 	set.Extra = prepared.Extra
-	go func() {
-		defer finish()
-		if err := run(ctx, c, set, prepared); err != nil {
+	Go(s.opts.Logger, s.opts.EmitError, func() {
+		ended := false
+		defer func() {
+			finish()
+			if !ended {
+				s.broke(id)
+			}
+		}()
+		err := run(ctx, c, set, prepared)
+		ended = true
+		if err != nil {
 			s.emit(chat.Event{Chat: id, Kind: "error", Text: err.Error()})
 		}
-	}()
+	})
 	return ""
+}
+
+// broke ends a reply that panicked: Go has logged it and told the window;
+// the chat shows the reply failed, and its pages are given back.
+func (s *ChatService) broke(id string) {
+	var released []string
+	if s.opts.Claims != nil {
+		released = s.opts.Claims.ReleaseHolder("chat:" + id)
+	}
+	s.emit(chat.Event{Chat: id, Kind: "done", Done: &chat.Done{Failed: "internal error", Code: ProblemBroke, Released: released}})
 }
 
 // answering is the model a message goes to, and whether it sees pictures.

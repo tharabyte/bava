@@ -10,7 +10,7 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-const ok = (svg: string): RenderResult => ({ svg, errors: [], nodeMap: {} });
+const ok = (svg: string): RenderResult => ({ svg, errors: [] });
 
 describe('render client', () => {
   beforeEach(() => vi.useFakeTimers());
@@ -61,7 +61,6 @@ describe('render client', () => {
       .mockResolvedValueOnce({
         svg: '',
         errors: [{ message: 'maps must be terminated with }', from: 4, to: 6, line: 3 }],
-        nodeMap: {},
       } satisfies RenderResult);
     const client = createRenderClient({ send });
 
@@ -83,7 +82,6 @@ describe('render client', () => {
       .mockResolvedValueOnce({
         svg: '',
         errors: [{ message: 'boom', from: 0, to: 1, line: 1 }],
-        nodeMap: {},
       } satisfies RenderResult)
       .mockResolvedValueOnce(ok('<svg id="fixed"/>'));
     const client = createRenderClient({ send });
@@ -179,7 +177,6 @@ describe('the layout of the last good render', () => {
     const send = vi.fn().mockResolvedValue({
       svg: '<svg/>',
       errors: [],
-      nodeMap: {},
       layout: { shapes: [{ id: 'a', type: 'rectangle', x: 0, y: 0, w: 10, h: 10 }], connections: [] },
     });
     const client = createRenderClient({ send, debounceMs: 0 });
@@ -195,10 +192,9 @@ describe('the layout of the last good render', () => {
       .mockResolvedValueOnce({
         svg: '<svg/>',
         errors: [],
-        nodeMap: {},
         layout: { shapes: [{ id: 'a', type: 'rectangle', x: 0, y: 0, w: 10, h: 10 }], connections: [] },
       })
-      .mockResolvedValueOnce({ svg: '', errors: [{ message: 'broken', line: 1, from: 0, to: 1 }], nodeMap: {}, layout: { shapes: [], connections: [] } });
+      .mockResolvedValueOnce({ svg: '', errors: [{ message: 'broken', line: 1, from: 0, to: 1 }], layout: { shapes: [], connections: [] } });
     const client = createRenderClient({ send, debounceMs: 0 });
     client.request('a');
     await vi.waitFor(() => expect(client.state.layout.shapes).toHaveLength(1));
@@ -220,7 +216,6 @@ describe('the real transport', () => {
         Render: async () => ({
           svg: '<svg/>',
           errors: [],
-          nodeMap: {},
           layout: { shapes: [{ id: 'a', type: 'rectangle', x: 0, y: 0, w: 10, h: 10 }], connections: [] },
         }),
       },
@@ -236,7 +231,7 @@ describe('the real transport', () => {
     vi.resetModules();
     vi.doMock('../../bindings/github.com/tharabyte/bava/internal/app', () => ({
       RenderService: {
-        Render: async () => ({ svg: null, errors: null, nodeMap: null, layout: null }),
+        Render: async () => ({ svg: null, errors: null, layout: null }),
       },
     }));
     const { createRenderClient: fresh } = await import('./render.svelte');

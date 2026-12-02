@@ -883,6 +883,7 @@ export const messages = {
   'ai.error.noConsent': 'Agree to send your work in AI settings to use an online model.',
   'ai.error.noKey': 'The key for this model is missing. Add the model again in AI settings.',
   'ai.error.noModel': 'Add a key or a model first.',
+  'ai.error.broke': 'The reply stopped on an error in Bava. Retry; if it happens again, Help ▸ Copy Diagnostics has the details.',
   'ai.organise.notClosed': 'The open page could not be closed, so nothing was moved to Trash.',
   'chat.models.local': 'This computer',
   'chat.models.online': 'Online',

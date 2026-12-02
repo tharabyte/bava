@@ -19,7 +19,7 @@ func TestServiceTypesKeepTheirJSONKeys(t *testing.T) {
 		value any
 		keys  []string
 	}{
-		{"OpenResult", app.OpenResult{}, []string{"diagrams", "error", "path", "scene", "source", "stamp"}},
+		{"OpenResult", app.OpenResult{}, []string{"error", "path", "scene", "source", "stamp"}},
 		{"SaveResult", app.SaveResult{}, []string{"error", "path", "stamp"}},
 		{"DialogResult", app.DialogResult{}, []string{"error", "path"}},
 		{"PathsResult", app.PathsResult{}, []string{"error", "paths"}},

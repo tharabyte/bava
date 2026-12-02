@@ -18,16 +18,16 @@ platform. Arrows bind by id (`startBinding`, `endBinding`); a missing target
 leaves the end detached, never deleted.
 
 ## Round trips, through the frontend bridge
-Every format change ships a write, read, compare test. Go-only round trips
-once passed while every app save dropped data: new tests go on the path of
+Every format change ships a write, read, compare test. A Go-only round trip
+misses what the frontend bridge drops: new tests go on the path of
 `TestSceneSurvivesTheFrontendBridge`, which passes the scene through JSON.
 
 ## Forward compatibility
 Unknown keys and block types are kept on read and written back unchanged.
 
 ## Space data lives in `.bava`, never a page
-`.bava/` holds `space.json` (order, default page width), `trash/` and
-`attachments/`; a page's text and canvas stay in its `.md`. Every Space change
+`.bava/` holds `space.json` (order, default page width), `trash/`,
+`attachments/` and `templates/`; a page's text and canvas stay in its `.md`. Every Space change
 goes through `internal/space`, which refuses paths outside or hidden.
 
 ## A rename rewrites other pages, byte for byte

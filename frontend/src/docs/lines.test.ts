@@ -164,7 +164,7 @@ describe('the line at the end of the page', () => {
   });
 });
 
-describe('what the review found', () => {
+describe('adding beside nested blocks, containers and selections', () => {
   it('moves out of a list item level by level: a quote in an item, a list in a list', () => {
     const quote = press(press(press(stateOf('- A\n\n  > Q‸\n'), 'after'), 'after'), 'after');
     expect(outline(quote)).toEqual(['bullet_list', '  list_item', '    paragraph: A', '    blockquote', '      paragraph: Q', '  list_item', '    paragraph: |']);
@@ -202,7 +202,7 @@ describe('what the review found', () => {
   });
 });
 
-describe('the second review: moving out before, one level a press', () => {
+describe('moving out before, one level a press', () => {
   it('leaves a list from its empty first item', () => {
     expect(outline(press(stateOf('Intro\n\n- ‸x\n- B\n'.replace('x', '')), 'before'))).toEqual(['paragraph: Intro', 'paragraph: |', 'bullet_list', '  list_item', '    paragraph: B']);
   });
@@ -227,7 +227,7 @@ describe('the second review: moving out before, one level a press', () => {
   });
 });
 
-describe('the third review: an empty item in the middle of a list', () => {
+describe('an empty item in the middle of a list', () => {
   it('leaves one level, as Enter does, and a further press reaches the page', () => {
     const middle = press(stateOf('- A‸\n- B\n'), 'after');
     const lifted = press(middle, 'after');

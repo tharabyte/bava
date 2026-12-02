@@ -57,7 +57,7 @@ describe('converting a D2 layout into canvas elements', () => {
     expect({ w: frame.w, h: frame.h }).toEqual({ w: source.w, h: source.h });
   });
 
-  // The user's decision: a generated shape looks like one drawn by hand, and
+  // A generated shape looks like one drawn by hand, and
   // follows the theme. D2's palette is not carried at all.
   it('gives nothing a colour', () => {
     for (const element of converted()) {

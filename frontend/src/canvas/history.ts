@@ -1,7 +1,7 @@
 /**
  * Undo and redo over scene mutations.
  *
- * One history. Every mutation (a drag, a tool, an AI edit later) goes
+ * One history. Every mutation (a drag, a tool, an AI edit) goes
  * through `mutate`, so Ctrl+Z means one thing. Two histories is where undo
  * becomes unpredictable, and the first thing a user does after a change they
  * dislike is press it.

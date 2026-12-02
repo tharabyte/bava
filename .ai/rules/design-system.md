@@ -21,9 +21,12 @@ CSS custom properties, authored in SCSS under `styles/tokens/`, emitted on
 Colour names: `surface`, `surface-raised`, `surface-sunken`, `surface-overlay`,
 `surface-nav` · `border-subtle`, `border-strong`, `border-hairline` ·
 `text-primary`, `text-secondary`, `text-muted`, `text-faint`, `text-prose` ·
-`accent`, `accent-contrast`, `accent-subtle` · `selection` · `focus-ring`,
-`focus-halo` · `danger`, `danger-subtle` · `ok`, `pending` · `backdrop` ·
-`canvas-bg`, `canvas-dot` · `note-fill`, `note-border` · the seven `diagram-*`.
+`placeholder` · `accent`, `accent-hover`, `accent-active`, `accent-contrast`,
+`accent-subtle` · `control-hover`, `control-active`, `segment-chosen` ·
+`selection` · `find-match`, `find-match-active` · `focus-ring`, `focus-halo` ·
+`danger`, `danger-active`, `danger-subtle` · `ok`, `pending` · `backdrop` ·
+`canvas-bg`, `canvas-dot` · `note-fill`, `note-border` · `code-surface` ·
+`mark`, `mark-tile` · the seven `diagram-*`.
 
 ## Token rules
 - **Semantic, never literal**: `--color-surface-raised`, not a grey scale. Dark
@@ -35,7 +38,7 @@ Colour names: `surface`, `surface-raised`, `surface-sunken`, `surface-overlay`,
   the whole rule; use descendant selectors.
 
 ## The look
-Quiet and precise, black and white (`.claude/work/specs/look.md`).
+Quiet and precise, black and white.
 - The accent is the ink: `accent` equals `text-primary`, as do the focus ring
   and canvas handles, guides and attach outline (`tokens.test.ts`). Neutrals
   are pure greys. Red deletes, green is saved, amber unsaved. No accent setting.
@@ -73,7 +76,6 @@ Never a raw `z-index`; one portal root, at `--z-portal`.
 - **Tooltips open only on real pointer events**; `bind:open` leaves them 0×0.
 - **A modal Dialog sets `pointer-events: none` on `body`**, reaching the canvas.
 - **A menu at a point** reads it through `positioning.getAnchorRect` (`atPoint`).
-- **Open a field from a menu item a frame later**, or the menu takes focus back.
 
 ## Component rules
 - Every button answers the pointer: `.bava-button` (`primary`, `danger`,
@@ -91,7 +93,7 @@ Never a raw `z-index`; one portal root, at `--z-portal`.
 ## Inventory
 Ark primitives not yet wrapped: Accordion, Avatar, Checkbox, Clipboard,
 Collapsible, ColorPicker, Combobox, Editable, Field, Fieldset, FileUpload,
-NumberInput (in `NumberField`), Toast, ToggleGroup. Build when a screen needs.
+Toast, ToggleGroup. Build when a screen needs.
 
 | Component | What it is (Ark primitive) |
 |---|---|
@@ -106,6 +108,7 @@ NumberInput (in `NumberField`), Toast, ToggleGroup. Build when a screen needs.
 | `ChatList` | The Space's chats by today, this week, older (lives in `ai/`) |
 | `ClaimBar` | Across a page the AI holds: says so, Stop (lives in `ai/`) |
 | `AISection` | Settings ▸ AI: editing, your own agent with address, code, port (lives in `settings/`) |
+| `AdvancedSection` | Settings ▸ Advanced: verbose logging (lives in `settings/`) |
 | `AboutDialog` | Mark, title, tagline, licence |
 | `BlockHandle` | + and grip left of a hovered block |
 | `CanvasControls` | Zoom readout and buttons |
@@ -119,14 +122,15 @@ NumberInput (in `NumberField`), Toast, ToggleGroup. Build when a screen needs.
 | `EmptyState` | Empty panes; `mark`, `hints`, `size` (`pane` for a whole pane with nothing open) |
 | `EquationField` | TeX field over an equation, live render |
 | `ErrorDialog` | One sentence, detail rows, Copy details, Open logs folder; never a stack |
+| `FilesSection` | Settings ▸ Files: autosave mode and delay (lives in `settings/`) |
 | `ExportDialog` | Export canvas: PNG, SVG, Copy over a preview |
 | `FindBar` | Find and replace; `look="floating"` for the canvas |
 | `FormatBubble` | Toolbar over selected text; keeps the selection |
 | `FramePicker` | `/` Embed frame list |
 | `ImportDialog` | Import: what comes in as it lands, Into, renames, progress and Cancel |
 | `Icon` | SVG path wrapper, tokenised size |
-| `InsertPanel` | Insert search, categories, tiles; the Icon category's picker |
-| `IconGrid` | The icon picker's grid, a page at a time (Segments for its tabs) |
+| `InsertPanel` | Insert search, categories, tiles; the Icon category's picker (Segments for its tabs) |
+| `IconGrid` | The icon picker's grid, a page at a time |
 | `Keycaps` | A shortcut as mono key boxes |
 | `LayoutEnginePicker` | TALA, Dagre, ELK; direction hidden under TALA |
 | `LinkCard` | Card under a clicked link |
@@ -157,6 +161,7 @@ NumberInput (in `NumberField`), Toast, ToggleGroup. Build when a screen needs.
 | `StepLine` | One line per AI tool call, spinner, tick or cross; a run folds (lives in `ai/`) |
 | `Segments` | Few exclusive choices (SegmentGroup); never `role="radio"` buttons |
 | `Select` | Dropdown choice (Select) |
+| `SettingsDialog` | Settings: section list beside one section; Appearance in it (Dialog, `SectionTabs`; lives in `settings/`) |
 | `SelectionToolbar` | Bottom-centre selection toolbar; model in `canvas/toolbar.ts` |
 | `ShortcutsDialog` | Shortcut groups from the menu spec |
 | `SlashMenu` | `/`, `:` and `@` lists at the caret |

@@ -1,3 +1,6 @@
+// Command bava is the Bava desktop app: a local-only canvas and document
+// editor. It opens the session log, binds the Go services the window calls,
+// builds the native menu and serves the embedded frontend in one window.
 package main
 
 import (

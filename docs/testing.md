@@ -8,16 +8,21 @@ How Bava is checked, where each check runs, and how to run it.
 |---|---|---|
 | Unit (Go, Vitest) | host and CI | `go test ./internal/... .` and `(cd frontend && npm run check && npm run lint && npm test)` |
 | Integration (`frontend/tests/integration/<area>.spec.ts`) | Docker, host and CI | `cd frontend && npm run browser -- --project=integration` |
-| Visual regression (`frontend/tests/visual/<area>[-<topic>].spec.ts`) | Docker, host and CI | `cd frontend && npm run browser -- --project=visual` |
+| Visual regression (`frontend/tests/visual/<area>.spec.ts`) | Docker, host and CI | `cd frontend && npm run browser -- --project=visual` |
 | End-to-end (`tests/e2e/<scenario>.json`) | CI only: Linux, macOS, Windows | none locally |
 
 Unit tests run without real layout or styles, so they are blind to drawing.
-Areas: `canvas`, `components`, `dialogs`, `document`, `settings`, `shell`,
-`space`, `start`.
+
+Integration areas: `agent`, `canvas`, `components`, `dialogs`, `document`,
+`export`, `import`, `palette`, `search`, `settings`, `shell`, `space`, `start`.
+
+Visual areas: `agent`, `canvas`, `chat`, `components`, `dialogs`, `document`,
+`settings`, `shell`, `space`, `start`. The `agent` and `chat` specs keep
+their pictures under `ai/`.
 
 ## Browser tests
 
-- Start OrbStack (or another Docker) first. `npm run browser` runs both
+- Start Docker first. `npm run browser` runs both
   projects in `tests/docker/browser.Dockerfile` via `tests/scripts/browser.sh`.
 - WebKit, with the Go side replaced by a stand-in (`frontend/tests/harness/`)
   over a pretend Space. The repo is mounted read-only, there is no network,
@@ -27,16 +32,35 @@ Areas: `canvas`, `components`, `dialogs`, `document`, `settings`, `shell`,
 
 ## Pictures
 
-- References: `testdata/visual/<area>[-<topic>]/<screen>--<state>--<theme>.png`,
-  both themes, compared pixel by pixel (only edge-smoothing noise tolerated).
+- References: `testdata/visual/<area>/<screen>--<state>--<theme>.png`, the
+  area and name set by `shot()` in `frontend/tests/helpers.ts`, the folder by
+  `snapshotPathTemplate` in `frontend/tests/playwright.config.ts`. Both
+  themes, compared pixel by pixel (only edge-smoothing noise tolerated).
 - `npm run browser:update` accepts a change. Look at every new image first.
 - One sheet per family of things, every state side by side
   (`harness/gallery/sheets.ts`). Assert state as data before the picture.
 - Pictures show a finished state, set by fixtures or one direct action.
   Hover, focus and press are forced with `data-force` (`harness/force-states.ts`).
-- Crop with `shotPane`, `shotDialog`, `shotFloating`; only `start` and `shell`
+- Crop with `shotPane`, `shotDialog`, `shotFloating`, `shotBlock` and
+  `shotRegion`; only `start` and `shell`
   picture the whole window. Text selection is hidden (`harness/screenshot.css`).
 - A full run lists references no test compared, to be deleted.
+
+## Goldens
+
+D2 rendering is pinned by golden SVGs in `testdata/golden/`: each `.d2`
+source beside its expected `.svg`, light and dark.
+`internal/render/golden_test.go` compares them byte for byte, with no
+normalising. To accept a change, run
+`go test ./internal/render -run Golden -update` and read the diff by eye.
+
+CI runs the goldens as their own step (`golden files`) on Linux, macOS and
+Windows, so the same D2 must give the same bytes on every system;
+`.gitattributes` keeps `*.svg` at LF line endings for that. A `password safe`
+step runs `go test ./internal/secrets -run TestSystemSafe` with
+`BAVA_SYSTEM_SAFE=1` against the real Keychain and Credential Manager, which
+the ordinary run skips; Linux has a safe only inside Flatpak, which the
+store walk covers.
 
 ## End-to-end
 
@@ -48,7 +72,8 @@ one and stops the chain. A failed result also says what had focus, whether
 a new page or folder was waiting to be named, in which steps the window
 lost and regained focus, and the app's last 40 log lines, so a run that kept nothing else still shows what led up to it. A default build must not contain the driver: the
 `release check` job checks the frontend bundle, `release_test.go` (in
-`test`) the Go side.
+`test`) the Go side. The same job also fails if the bundle holds `data-force`,
+the browser tests' forced states.
 
 | Scenario | Does |
 |---|---|
@@ -57,7 +82,7 @@ lost and regained focus, and the app's last 40 log lines, so a run that kept not
 | `canvas` | Shapes and an attached arrow, move, undo, redo, D2 diagram, an embed from `/`; reads back shapes, bindings, labels, embed |
 | `export-proof` | System printing to PDF: A4 portrait, Letter landscape, A3 no margins, and a page over 2 MB |
 | `import` | Imports the zip `reopen` wrote into a new folder of that Space: pages, their picture address rewritten, a link kept, a template numbered to keep both |
-| `agent` | Turns on Allow agents and AI edits, connects as the user's own agent with the shown address and code, lists, reads and searches; claims a closed page, adds a text through the page worker, releases it, and checks the stored size is what the window measures; the AI pane shows the steps; makes a folder and moves the page into it, then ⌘Z in Files moves it back, each checked on disk |
+| `agent` | Turns on Allow agents and Allow the AI to edit pages, connects as the user's own agent with the shown address and code, lists, reads and searches; claims a closed page, adds a text through the page worker, releases it, and checks the stored size is what the window measures; the AI pane shows the steps; makes a folder and moves the page into it, then ⌘Z in Files moves it back, each checked on disk |
 | `online` | Adds an online model (Other, at the stand-in, with a made-up key), ticking the consent; checks the key, picks the model in the message box, asks a question, sees the reply name its model; then finds the key in no file of Bava's settings or chats |
 | `chat` | Connects AI settings to a stand-in model app on this computer (never a real model), asks a question in the AI pane, sees the model list the pages as a step and answer, then finds the chat in Chats and reopens it from its file |
 
@@ -85,13 +110,13 @@ the end-to-end build as an `.app`, signs it ad hoc with
 (its scenarios and fixtures are built in) and leaves its result there.
 Screenshots the sandbox refuses are skipped, not failures.
 
-As the Microsoft Store ships Bava, the `store walks (windows)` job packs
+The `store walks (windows)` job packs
 the end-to-end build as an MSIX (`build/windows/msix/app_manifest.xml`),
 signs it with a certificate it makes, installs it and starts it through
 Windows. A package starts without the shell's environment, so each walk is
 named in `~/.bava-e2e` and lays itself out in the home.
 
-As Flathub ships Bava, the `store walks (linux)` job packs the end-to-end
+The `store walks (linux)` job packs the end-to-end
 build with a test-only manifest (`tests/flatpak/bava-ci.yml`, ID
 `com.tharabyte.bava.Devel`, never submitted), installs it and runs the walks
 with `flatpak run`; each lays itself out in the app's own folder,

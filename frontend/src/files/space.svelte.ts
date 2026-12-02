@@ -7,8 +7,8 @@
  * user did, and opening a page is the shell's decision.
  *
  * Which folders are open and the last page opened are per-viewer
- * conveniences, kept in localStorage per Space (docs/file-format.md, "What is
- * not in a file"). The order the user arranged lives in the Space's own
+ * conveniences, kept in localStorage per Space (docs/file-format.md, "Not in a
+ * file"). The order the user arranged lives in the Space's own
  * `.bava/space.json`, in Go.
  */
 import { SpaceService } from "../../bindings/github.com/tharabyte/bava/internal/app";

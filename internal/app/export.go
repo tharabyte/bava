@@ -15,7 +15,8 @@ import (
 	"github.com/tharabyte/bava/internal/store"
 )
 
-// ExportService writes an exported picture to disk.
+// ExportService writes an exported picture to disk and prints pages and
+// Spaces to PDF.
 //
 // The picture itself is drawn in the frontend, which owns the canvas: this
 // side only puts bytes where the user asked. It is deliberately not part of

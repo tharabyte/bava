@@ -3,9 +3,10 @@
 The bound surface between Go and the frontend. Shapes are in `docs/ipc.md`.
 
 ## One render surface
-`Render(source, opts) → {svg, errors, nodeMap, layout}` serves only Diagram
-from Code, both from one compile. No second D2 render path. The canvas and its
-exports are drawn in the frontend; `ExportService` only writes finished bytes.
+`Render(source, opts) → {svg, errors, nodeMap, layout}` serves only the D2
+diagram, both from one compile. No second D2 render path. The canvas and its
+exports are drawn in the frontend; `ExportService` writes finished bytes and
+prints PDFs (`PagePDF`, `SpacePDF`) from what the frontend sends.
 
 ## Source spans and geometry are separate
 `nodeMap` is keyed by SVG element id and holds only source position (`from`,
@@ -25,8 +26,9 @@ Go emits `menu:command` with an id and never decides what it does. The ids in
 `spec.json` and `shell/commands.ts` must match; a test checks both ways.
 
 ## The one web fetch is the user's, and bounded
-`internal/web` (`SpaceService.FetchCard`) is the only place Go reaches the web:
-a card's details on paste or Refresh, never on draw. 8 s, 5 redirects, 1 MB
+`internal/web` (`SpaceService.FetchCard`) is the only web fetch; besides it,
+Go reaches only the AI endpoint the user configured (`internal/model`,
+`internal/chat`). A card's details come on paste or Refresh, never on draw. 8 s, 5 redirects, 1 MB
 page, 2 MB picture, no cookies, `User-Agent: Bava`. Any other fetch goes here or
 is raised first.
 

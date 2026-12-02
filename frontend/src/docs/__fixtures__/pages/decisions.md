@@ -1,230 +1,324 @@
 # Decisions
 
-Dated rows, newest last. A row belongs here when it closes a question that
-could reasonably have gone another way.
+The choices that shape Bava's code, grouped by area. Each closes a question
+that could have gone another way, and says why it went this way.
 
-| Date | Decision | Why |
-|---|---|---|
-| 2026-09-16 | `nodeMap` is keyed by SVG element id, valued by source span | One structure serves both directions. Click-on-node is a direct lookup; diagnostic-to-shape is a reverse scan, cheap at the sizes this canvas supports. Two maps would be faster one way and a synchronisation risk both ways. |
-| 2026-09-16 | ~~Positions cross the boundary as byte offsets plus 1-indexed lines~~ **superseded same day** | Kept as a record: the reasoning was right about converting once in Go, and wrong about the unit. See the UTF-16 row below. |
-| 2026-09-16 | `OmitVersion` is set on every render | Measured: D2 emits `data-d2-version="v0.8.1-HEAD"` while running v0.9.0. A golden must not record a version string that is false. |
-| 2026-09-16 | `NoXMLTag` is set on every render | The canvas injects the SVG into a div it owns; an XML declaration is invalid in that position. |
-| 2026-09-16 | Golden SVGs are compared byte-for-byte with no normalisation | Measured stable across three processes and three in-process calls, with and without a salt: ids derive from content, and TALA's seeds are fixed. A scrubbing step would only hide real regressions. |
-| 2026-09-16 | An unknown layout engine is an error, never a fallback to TALA | dagre and elk are alternatives, not fallbacks. A typo that silently changed layout engine would not be noticed for a long time. |
-| 2026-09-16 | No `internal/compile/` package | `d2lib.Compile` fuses parse, compile and layout, so the package would be an empty shell wrapping one call. ~~The glob stays registered in `.ai/rules/index.md`, unused, until there is something real for it.~~ **Amended:** the glob has since been removed from `.ai/rules/index.md`. |
-| 2026-09-16 | Milestone 1 ships no D2 language mode | Highlighting is a tokeniser plus tests, and it competes with getting debounce, staleness and goldens right. Scheduled as Milestone 10 after the re-plan, before Milestone 12 puts AI-generated D2 into those editors. |
-| 2026-09-16 | Positions cross the boundary as UTF-16 code units, via `CompileOptions.UTF16Pos` | Supersedes the row above it. D2 reports UTF-8 bytes; JavaScript indexes UTF-16. Measured: in `café: Café\nweb: Web`, `web` is at byte 13 and UTF-16 index 11, so every marker and jump landed two characters out on any non-ASCII source. An all-ASCII test suite never sees it. |
-| 2026-09-16 | The canvas may inject render output with `innerHTML` at D2 v0.9.0 | Probed the actual vectors: `\|html\|` blocks render as syntax-highlighted `<tspan>` text, markdown labels reject HTML elements outright ("native Markdown SVG does not support HTML element `<span>`"), and no `foreignObject`, live handler attribute or `javascript:` URL appears in output. **Re-probe on any D2 bump**: this is a property of v0.9.0, not a guarantee. |
-| 2026-09-16 | `@wailsio/runtime` is pinned exactly, matching the Go tag | It floated on `latest` and had resolved to `beta.21` against a Go side pinned to `beta.20`. `.ai/rules/wails.md` forbids floating a version whose betas are near-nightly. |
-| 2026-09-16 | Bava is licensed Apache-2.0 | Keeps the MIT dependency stack usable and Mac App Store distribution possible, which GPL-3.0 would foreclose permanently. Adds what MIT lacks and this project needs: an explicit patent grant, and a trademark clause so a fork cannot ship under the name. `NOTICE` carries third-party attribution and feeds the About screen. |
-| 2026-09-16 | ~~D2 is dropped entirely;~~ the canvas is free-placement. **D2 part superseded 2026-09-17:** D2 renders once for Diagram from Code and is converted into shapes (row below); `internal/render`, the goldens and `nodeMap` remain | The product is a free-placement canvas where the user places and draws anything, not a layout-engine language where an engine computes positions. `top`/`left` pinning was bending D2 into a shape it was not built for. Consequence: `internal/render`, the goldens, `nodeMap` and the diagnostics mapping are retired, and Go stops owning layout and rendering. |
-| 2026-09-16 | Konva (MIT) is the canvas foundation | Scene graph, hit-testing and transform handles without writing transform maths. Framework-agnostic, so it sits in Svelte without a second runtime. Rejected: a ready-made whiteboard component (either not standard open source or built on React), elkjs (EPL-2.0/GPL where dagre is MIT). SVG export must be written by hand, which Fabric would have provided; accepted, since the file format is ours anyway. |
-| 2026-09-16 | ~~A `diagram` element stores its D2 source inline~~ **superseded 2026-09-17:** there is no `diagram` element; diagrams become shapes and the D2 source is discarded (row below) | A canvas can hold several diagrams; referencing would scatter a sidecar `.d2` per diagram per canvas, and the binding model assumes the diagram is an object in the same file. Inline keeps a file self-contained. The source is stored as readable D2, not escaped into unrecognisability. |
-| 2026-09-16 | ~~Bindings store a node id, never coordinates~~ **superseded 2026-09-19:** a binding stores the attached element's id ("An attached arrow aims at the centre"); the detached rule stands | D2 absolute ids come from source text and survive re-layout; coordinates do not. A binding whose node disappears freezes at its last position and is marked detached, never silently deleted, because the user drew it. |
-| 2026-09-16 | Canvas text is measured in the frontend, and the measurement is stored in the file | Measurement had to leave Go once the frontend owned scene layout. The reason the old rule existed did not go away (WebKitGTK and WebView2 disagree on glyph advances), so the mitigation is bundled fonts plus persisted dimensions, which makes a scene reopen identically elsewhere. D2 diagram text is still measured in Go. |
-| 2026-09-16 | Geist and Geist Mono, bundled as variable woff2 | SIL OFL 1.1. Variable `woff2` (~70KB per family) rather than 58 static TTFs. Geist for chrome, Geist Mono for code; one token change makes the app monospace throughout if wanted. Replaces the scaffold's bundled-but-unreferenced Inter. |
-| 2026-09-16 | One chat thread per file, not per object | The pane serves the document and every diagram on the canvas as a single conversation. A diagram attaches to a *message* as a context reference rather than spawning its own thread, which keeps the per-file JSONL transcript decision intact. |
-| 2026-09-16 | A remote icon URL is never fetched | Measured: D2 emits `href="https://…"` straight into its SVG for `icon:` with a remote URL, so the webview would fetch it: opening a file someone sent you would phone a CDN and leak that you opened it. Icons are resolved locally and inlined; a file arriving with a remote URL gets a diagnostic and an explicit one-time fetch offer. |
-| 2026-09-17 | Radius, motion and z scales are ours, not the design's | The token sheet specifies none. Radii pinned to the values the mockups actually use (4px dominant, 3px chips, 6px cards). Motion is conservative desktop timing and honours `prefers-reduced-motion`, which the design's own "reduce motion" setting implies. Z-layers exist because Ark ships no z-index and portalled content painted below app chrome in the spike. |
-| 2026-09-17 | Two colour tokens added beyond the design sheet | `text-prose` (document body copy, 27 uses in the mockups as `color:` on prose, softer than `text-primary`) and `focus-halo` (described in the sheet's focus recipe but never named). Both evidenced by usage, not invented. |
-| 2026-09-17 | No hover or pressed tokens, and no `warning` | Checked the mockups: no such states appear. Adding them now would be inventing a palette nobody asked for. They arrive with the first component that needs one, which is what `design-system.md` already prescribes. |
-| 2026-09-17 | Shape colours are scene data, not tokens | The swatches in the design's colour picker are content the user chooses per element. Tokenising them would conflate chrome with the user's own work. |
-| 2026-09-17 | All 18 D2 theme slots are mapped, not just the plausible ones | D2 has two colour families that are not interchangeable: neutrals carry text and canvas, the B and A families carry shapes. Measured by rendering with a distinct colour per slot. An unmapped slot keeps its default pale blue and surfaces on whichever shape type uses it (found by rasterising a dark golden and seeing a near-white cylinder, not by a passing test). |
-| 2026-09-17 | `Render` rejects a partly-filled theme | A struct with three of seven fields set would render the rest from D2's defaults and look subtly wrong rather than fail, which is the harder bug to find. |
-| 2026-09-17 | The no-literals rule is a test, not a grep | `src/styles/no-literals.test.ts` fails the suite on any hex, rgb/hsl or px outside `tokens/`, including in comments. The roadmap's exit criterion was a shell one-liner; a rule enforced only by a command nobody runs decays. |
-| 2026-09-17 | The window is 1280×800 | Four regions (files, document, canvas, AI) have to fit side by side, and the design's artboard is 1280 wide for that reason. The scaffold's 1000×618 leaves each region unusable. Pinned by a test so a later change is deliberate. |
-| 2026-09-17 | The native window background is no longer set | The scaffold pinned a near-black, which fights `color-scheme: light dark` and flashes dark behind a light page on launch. The webview paints from the token layer instead. |
-| 2026-09-17 | Settings is a dialog, not a route | It also exercises the portal path this milestone had to prove, and there is no navigation model to hang a route on. |
-| 2026-09-17 | Translations are a typed key map, not a library | One locale, no plural or date formatting yet, so a library would be weight without a use. The rule it enforces (no user-facing string written inline) is the part that matters, and an unknown key fails to compile rather than rendering itself. |
-| 2026-09-17 | Document and canvas regions are hidden with CSS, never unmounted | CodeMirror and the canvas own their own DOM and are mounted once. Letting a view switch unmount them would destroy the editor and take its undo history and cursor with it (caught by the App mount test). |
-| 2026-09-17 | Class names on Ark's own elements are prefixed | Ark renders those elements itself, so Svelte's scoping cannot reach them and the rules must be `:global()`. A generic `.content` or `.title` leaks across the whole app. |
-| 2026-09-17 | ~~Milestone 1's keyboard debt moves to Milestone 4~~ **closed:** there is no click-on-node since diagrams became shapes | Click-on-node jump-to-source still has no keyboard equivalent. Paying it in Milestone 3 meant building selection over the interim canvas that Milestone 4 replaces, so it belongs with the real selection model rather than being built twice. |
-| 2026-09-17 | Undo is patch-based, via `immer` | A snapshot per step grows with scene size; hand-rolled inverse operations are where undo bugs live. Immer produces both directions from the same mutation. A mutation that changes nothing records no step, so undo never appears to do nothing. |
-| 2026-09-17 | Canvas tests use `vitest-canvas-mock`, not the native `canvas` package | Konva needs a 2D context that jsdom lacks. The native module would have to build on three CI platforms; these tests assert scene patching, not pixels. |
-| 2026-09-17 | ~~No spatial index yet~~ **superseded 2026-09-27** by "No spatial index", which measured it | Konva's own hit-testing is sufficient at the sizes this milestone builds. `rbush` answers a measured problem, and Milestone 7 revisits it when bindings need hit-testing into diagrams. |
-| 2026-09-17 | Grouping does not move its children | A group is a labelled element that knows its children and covers them; children keep their own coordinates. Ungrouping is then removal of the wrapper rather than an inverse transform, which is the version that cannot drift. |
-| 2026-09-17 | ~~The D2 preview is absent between Milestones 4 and 6~~ **closed:** the preview lives in the Diagram from Code dialog | The canvas pane is a drawing surface now; a rendered diagram becomes an element on it in Milestone 6. The pipeline still runs and is still tested (diagnostics still reach the editor), but nothing paints the SVG. Accepted rather than building a diagram element twice. |
-| 2026-09-17 | A Bava file is Markdown with a trailing `bava-canvas` block | Options two and three (two file types, or a sidecar) both lose the canvas silently on a rename, a partial copy, or `git add` of one file. For an app whose premise is that these are the user's files, that is not an edge case. A fenced block cannot be separated from its document, and every Markdown tool preserves a fence it does not recognise. Cost accepted: a JSON block at the end of a human document. |
-| 2026-09-17 | Markdown is scanned, never parsed | We need fenced blocks with their info strings and every other byte untouched. A real Markdown parser round-trips prose approximately (normalising whitespace, rewriting emphasis, reordering reference links), and approximate is a synonym for corrupting a file someone else wrote. |
-| 2026-09-17 | Saves are atomic | Write to a temporary file in the same directory, fsync, then rename. A crash mid-save leaves the old file or the new one, never a truncated one. Same directory because a cross-filesystem rename is not atomic. |
-| 2026-09-17 | Saving into a directory that does not exist is an error | Silently creating directories turns a typo in a path into a mess of empty folders. The user asked to save one file. Bava's own config directory is the exception: that file is ours. |
-| 2026-09-17 | Conflict detection is size plus modification time, not a hash | Enough to prompt, and cheap enough to check on every focus change. A hash would mean re-reading every open file each time. |
-| 2026-09-17 | Preferences live in the platform config directory | They are Bava's state, not work product. A settings file that cannot be read or makes no sense falls back to defaults rather than stopping the app, including per-value, so a negative debounce or an unknown engine is replaced rather than propagated. |
-| 2026-09-17 | Recent files stay in `localStorage` | A convenience, not work product. Milestone 16 can promote them if the settings UI wants them. |
-| 2026-09-17 | A drag is one undo step | However many pointer events a drag produces, it records one history step. A user who drags a shape across the canvas expects one undo to put it back, not fifty. |
-| 2026-09-17 | Movement under three pixels is a click | Below the threshold, a shape tool or the pen creates nothing. Otherwise a click leaves a zero-size element that cannot be selected or explained. |
-| 2026-09-17 | Canvas repaints from a published snapshot, not a counter | The scene is deliberately not reactive, so the render effect needs something to subscribe to. Publishing the current snapshot makes that dependency the actual data rather than a bare expression read for its side effect. |
-| 2026-09-17 | Saving and opening policy lives in `files/actions.svelte.ts`, not markup | It is exactly the logic that was broken (see the Milestone 5.5 completion record), so it is tested directly: untitled saves, the unsaved-changes prompt, and the conflict prompt. |
-| 2026-09-17 | ~~"Open" opens a file and lists its folder~~ **superseded 2026-09-27** by "⌘O opens a Space; ⇧⌘O opens a file" | There is no separate folder picker yet. Opening a file is the common case, and showing its siblings covers most of what a folder picker would. |
-| 2026-09-17 | The native menu is data | `internal/app/menu/spec.json` declares the whole tree (submenus, radio groups, platforms), so adding an item is a data change checked by tests: unique ids, unique accelerators including those native roles bind, every id handled in the frontend, every accelerator documented. Grouped for growth now, because Import, Export, Find and Insert are already on the roadmap. |
-| 2026-09-17 | No accelerator without a modifier | Tool keys (`V`, `R`, …) are shown in the menu as hints, never bound. A native accelerator on a bare key fires before the webview sees it and would steal the letter from every text field. |
-| 2026-09-17 | `⌘B`, `⌘I`, `⌘U`, `⌘K`, `⇧⌘X` are reserved | Prose formatting in Milestone 8 needs them, and a menu item that takes one first is a rename nobody wants later. Enforced by a test. |
-| 2026-09-17 | Menu-bound shortcuts leave the JS keymap | A shortcut handled in both places acts twice per keypress: two undos, two pastes. The canvas keymap now handles nothing with Cmd or Ctrl; a test reads the spec's accelerators to hold it there. |
-| 2026-09-17 | Edit commands route by focus | Undo, Redo, Cut, Copy, Paste, Select All and Delete arrive from the menu rather than as keys, so the focused element decides: the source editor, the browser for a text field, or the canvas, and nothing while a dialog has focus or the canvas is hidden, so Select All then Delete cannot empty a canvas nobody can see. Delete is a custom item with no accelerator, because the native Delete role binds bare Backspace. |
-| 2026-09-17 | Cut, Copy and Paste are commands, not native roles | On Windows the roles run `navigator.clipboard` scripts in the page, and on Linux `execCommand('paste')`, which WebKitGTK blocks; neither reaches the canvas. Text goes through the Wails clipboard API, which behaves the same on all three and asks no permission. Cost: macOS loses the native text services those roles bring. |
-| 2026-09-17 | Punctuation shortcuts are handled by the page | Wails on Windows matches accelerators by virtual-key name and never fires `CmdOrCtrl+=`. Such items carry a `shortcut` the menu displays and the page matches by physical key (`event.code`), so `⇧⌘]` works although Shift turns the key into `}`. |
-| 2026-09-17 | Menu labels are English in the spec, for now | The i18n rule says no inline user-facing strings; the menu spec is the exception, because Go builds the menu before any frontend exists and there is one locale. When a second locale arrives, labels become message keys resolved on both sides. Role labels are not in the spec at all: Wails derives them from the application name, which is `Bava` for that reason. |
-| 2026-09-17 | Loading a document resets history | Opening a file or starting a new one is not an edit. Recording it as one let undo after File ▸ New bring the previous file's shapes back. |
-| 2026-09-17 | A save marks the document clean only if nothing changed while it wrote | Autosave writes while the user works. An edit made during the write is not on disk; clearing `dirty` anyway would skip the unsaved prompt and lose it. The document counts edits and compares. |
-| 2026-09-17 | Autosave is off by default | Writing to someone's files unasked is their choice. Three modes: `off`, `afterDelay` (1000ms default, clamped to 200–60000), `onFocusChange`. An unknown mode reads as off, never a guess at a different kind of autosave. |
-| 2026-09-17 | Autosave never writes an untitled document | That would need a save dialog nobody asked for, or a path made up for them. |
-| 2026-09-17 | A conflict pauses autosave without prompting | A dialog appearing mid-sentence because a background save found a conflict is worse than no autosave. The status bar says so; the next save by hand raises the normal conflict prompt and resumes autosave. |
-| 2026-09-17 | Open and Save left the title bar | They live in the File menu, where a desktop user looks for them. The title bar keeps the filename, the view switcher, and the AI and Settings toggles. |
-| 2026-09-17 | The brand mark is paper on ink, always | The v2 brand handover's rule replaces the roadmap's earlier "ink on light, paper on dark". On a light ground the mark carries its own ink tile; it never inverts. Held in two tokens, `--color-mark` and `--color-mark-tile`, so no component decides it. |
-| 2026-09-17 | App icons are designer exports, not generated in-repo | Each platform wants a different master and the construction is a design decision (sheet 06). Generating them would add an SVG rasteriser dependency to reproduce what a designer already drew. Cost accepted: a change to the mark needs a new export. |
-| 2026-09-17 | The mark ships without its C2PA manifest | The export embedded ~7KB of provenance metadata. The app ships the drawing; a test pins the path data by SHA-256 so stripping cannot alter it. The repo holds the only copy the product depends on; design folders outside it are temporary. |
-| 2026-09-17 | No Assets.car until Xcode is available | macOS 26 prefers the compiled asset catalogue over `icons.icns`, and the template's held the Wails logo. It cannot be rebuilt without `actool`, so it and `CFBundleIconName` are removed. The Liquid Glass icon is deferred. |
-| 2026-09-17 | About shows no version yet | There is no version stamping until Milestone 16. A placeholder number would be a false claim in the one place people look for the truth. |
-| 2026-09-17 | DMG installer art waits for release | The DMG's file icon and background are still the Wails template. Nothing ships a DMG before Milestone 16, so replacing or dropping them belongs with packaging there rather than commissioning art now. The volume icon already uses Bava's `icons.icns`. |
-| 2026-09-17 | The empty-state mark fades only in the dark theme | The brand sheet fades the mark to 32% but shows only a dark ground, where the mark is bare. On light the mark carries an ink tile, and fading it makes a mid-grey ground the misuse sheet forbids. The fade is a per-theme token: 0.32 in dark, 1 in light. |
-| 2026-09-17 | Chat rendering: `markstream-svelte` is the candidate, subject to a spike | One library for streamed markdown and code blocks beats wiring two. Its Svelte port is beta and its network and theming behaviour are unverified, so Milestone 11 opens with a spike gating adoption on zero network requests, theming to tokens, bundle size without Mermaid, and smooth streaming. Fallback: `@humanspeak/svelte-markdown` with Shiki. Tailwind-based kits (Svelte AI Elements, shadcn-svelte) are ruled out. Provider calls stay in Go whichever renders. |
-| 2026-09-17 | Menu hints appear in labels on Windows only | Seen at a running window: macOS and GTK do not right-align text after a tab, so hints landed mid-row. On macOS `⌘,` `⌘=` `⌘-` `⌘/` become native accelerators, which AppKit aligns; everything else is listed in Help ▸ Keyboard Shortcuts rather than drawn out of line. |
-| 2026-09-17 | Errors and logs stay on the user's machine | Release builds of Wails discard every log line, and a panic outside a bound method exits silently. Bava keeps per-session logs locally (10 sessions, 50 MB), shows plain-language dialogs with Copy Details and Open Logs Folder, and never uploads anything: a report leaves the machine only when the user sends it. Logs never contain document content, prompts or credentials, held by a test. Spec: `.claude/work/specs/errors-and-logs.md`. |
-| 2026-09-17 | Report Issue is hidden until release | The destination must be a public tracker, which is confirmed in Milestone 16. The item and its template are built in 5.8 behind one constant. |
-| 2026-09-17 | The first unexpected error opens a dialog; later ones only note the status bar | A failure repeating in a loop must not stack modals. Everything is logged regardless. Startup notices (the last session ended unexpectedly, the window was reloaded) each open once. |
-| 2026-09-17 | A crashed panel is contained, and reloading it loses its undo | `<svelte:boundary>` keeps a render error inside one region. Reloading the document or canvas panel remounts its editor, so the fallback says plainly that its undo history goes. |
-| 2026-09-17 | Logs never hold file paths or names | Found writing the privacy test: a file name can be content. Logs carry sizes, counts, durations and outcomes; the path stays in the UI where the user sees it. |
-| 2026-09-17 | Wails gets a warn-only logger with no attribute values | Found in review: Wails logs every bound call's arguments and result at debug level, which is document content. Sharing the session logger would have written documents into the log whenever verbose was on. |
-| 2026-09-17 | A panic inside InvokeSync exits | Wails does not defer `wg.Done()` there, so a handler that returns leaves the caller waiting forever: a bound call that never answers, or a quit that never finishes. Exiting leaves the session marker, and the next launch reports it. |
-| 2026-09-17 | Frontend errors are logged by kind and frames, never message | JavaScript messages quote input. The dialog's details show only what the log keeps. |
-| 2026-09-17 | One marker per session, keyed by PID | Two windows of Bava at once must not report each other as crashed or prune each other's live logs. |
-| 2026-09-17 | Elements carry every key across the frontend bridge | Found planning Milestone 6: saving from the app dropped a stroke's points, a text element's text, a group's children and every unknown key, because `format.Element` kept them in a `json:"-"` field. Element and Scene now encode and decode themselves whole, tested on the read, bridge, write path. |
-| 2026-09-17 | Shape colours are eight named swatches plus the theme default | `gray`, `blue`, `green`, `yellow`, `orange`, `red`, `purple`, `pink`, each with fill, border and text values in light and dark. A file stores the name. Arbitrary colours wait for Milestone 15. |
-| 2026-09-17 | A shape's label is not separately measured | It wraps inside the shape's box, so a glyph's difference between webviews reflows it within the box and moves nothing else. Free text elements still store their measured size. |
-| 2026-09-17 | Resize goes through the pointer handler, not Konva's Transformer | One input path: the Transformer's anchors take Konva events, so a press on one would also start a move in the pointer handler. The stage draws the outline and handles only. |
-| 2026-09-17 | Scaled geometry is rounded to three decimals | Resizing by a ratio leaves floating-point dust (220.00000000000003) that would otherwise be written into the user's file. |
-| 2026-09-17 | The file writer does not HTML-escape | encoding/json turns "<", ">" and "&" into "\u003c" and friends by default, which rewrote labels like "A -> B" on every save. |
-| 2026-09-17 | Placing text is one undo step | The text tool opens the editor at the click and records nothing until text is typed. Recording an empty element first left an invisible, unselectable element behind after undo. |
-| 2026-09-17 | Text block size is the widest line and one line height per line | Measured as one line, multi-line text stored a single line's height and Konva drew only the first line. The stage and the measurement share `--text-body` and `--leading-tight`. |
-| 2026-09-17 | Canvas keys leave Enter, Space, Tab and arrows to a focused control | Handled at window level, they cancelled button activation everywhere outside fields and dialogs. Tool letters and Delete still reach the canvas. |
-| 2026-09-17 | Canvas drawing sizes are tokens; behavioural constants stay named in code | Handle size, label inset, arrowhead, stroke widths and editor minimums are `--size-*` tokens. Resize minimum, zoom step and wheel sensitivity are named constants beside the logic they tune. |
-| 2026-09-17 | Bava launches with no file open | Launching into an untitled document with demo D2 source showed content nobody wrote. The window shows the no-file state (title bar, faded mark, Open and New keys, status bar); New or Open leaves it. Regions stay mounted underneath. See `.claude/work/specs/launch.md`. |
-| 2026-09-17 | A splash covers startup, with an indeterminate bar | It shows until settings and fonts have loaded, capped at 2 seconds. Nothing reports real progress, so no percentage; no version, because nothing stamps one yet. |
-| 2026-09-17 | Settings is reached only from the native menu | The title bar's Settings button duplicated Bava ▸ Settings… (macOS) and File ▸ Settings… (Windows, Linux). |
-| 2026-09-17 | The log session closes in `PostShutdown` | On macOS `[NSApp terminate:]` exits the process after Wails' cleanup, so `Run` never returns and closing after it never ran: every quit was reported as a crash. `PostShutdown` is the last cleanup step, after services stop. The call after `Run` is still required: on Windows, closing the last window posts `WM_QUIT` and skips cleanup, so `Run` returns without `PostShutdown`. `Session.Close` is idempotent. On Linux, a non-zero exit after cleanup is logged into the closed session and lost. |
-| 2026-09-17 | Diagrams become free shapes; Diagram from Code renders D2 once and converts it | Replaces the live `diagram` element. D2 lays the diagram out once and the result is converted into ordinary canvas shapes and arrows (`frontend/src/canvas/import/convert.ts`), which move, restyle, connect and delete like anything drawn by hand. The D2 source is discarded, so no element refers to a `d2` block and nothing keeps a second copy in sync. Spec: `.claude/work/specs/diagrams-as-shapes.md`. |
-| 2026-09-18 | A properties panel is the baseline for canvas controls | Every style a selection has is set in one panel beside it, so the canvas stays clear. Left out: no sloppiness, hatch fills or font choice (Bava bundles Geist only); theme-aware swatches, not a fixed palette. See `.claude/work/specs/canvas-toolbar.md`. |
-| 2026-09-18 | Comments are dropped | Bava is local only with no sharing: a comment has no one to address. |
-| 2026-09-18 | An icon rail with an insert panel replaces the labelled rail and shape menu | Common tools on the rail with key letters and tooltips; every other shape in the insert panel (`/`), searchable. |
-| 2026-09-18 | A right-click menu and a bottom selection toolbar, grouped, with submenus | One tree (`canvas/context-menu.ts`) serves right-click and More; only working actions are listed. |
-| 2026-09-18 | ~~Arrange, align, distribute, flip, duplicate and copy/paste styles are canvas-scoped shortcuts~~ **superseded 2026-09-26** by "Only necessary shortcuts are bound" | The same keys mean something else in the source editor and in text fields; a `scope: "canvas"` entry acts only when the canvas has the keyboard. Bring to Front and Send to Back moved from `⇧⌘]`/`⇧⌘[` to `⌥⌘]`/`⌥⌘[`, leaving the shifted pair to text. |
-| 2026-09-18 | Flip mirrors positions and points only, until 06.3 | Mirroring an asymmetric shape's body (parallelogram, person, document) needs a stored flag, a file format change. |
-| 2026-09-18 | Lucide is bundled now, at 1.44.0 | Brought forward from Milestone 9 for interface icons. Pinned to a release older than the project's 7-day minimum; 1.47.0 was a day old. |
-| 2026-09-18 | macOS uses the standard hidden title bar | The inset variant placed the traffic lights for a ~52pt toolbar, below Bava's 36px bar. |
-| 2026-09-18 | Export and code blocks move forward, to Milestones 6.4 and 6.7 | Sequencing agreed with the user; rotation joins 6.3. |
-| 2026-09-18 | Shift constrains a drag, and is read while dragging | A square, a circle, 15° lines, and proportions kept from any resize handle. Read on every move so the preview follows the key; read at the press it could not. |
-| 2026-09-18 | A resize draws no marquee | The dashed rectangle belongs to dragging empty space. A resize is a select-drag that moves nothing, so it drew one. |
-| 2026-09-18 | The toolbar's colour controls are chips, named by tooltip | Labels beside each chip made the bar wide enough to wrap once align buttons joined it. |
-| 2026-09-18 | A picked colour is stored once and adapted to the other theme | Inverting the whole canvas in dark mode is not open to Bava, which themes per element, so one authored colour is stored and adapted for dark mode. The swatch palette stays theme-aware. Storage and the adaptation rule land in Milestone 6.3, in `docs/file-format.md` first. |
-| 2026-09-18 | Eleven style keys are optional, with the element's default meaning "unset" | `strokeWidth`, `strokeStyle`, `edges`, `opacity`, `fontSize`, `align`, `verticalAlign`, `arrowType`, `startArrowhead`, `endArrowhead`, `angle`. Absent means the theme default, so a file written before this milestone still reads the same and a control set back to the default removes the key rather than writing it. Unknown values round-trip untouched: a future Bava may know a style this one does not. |
-| 2026-09-18 | A colour is a swatch name or a `#rrggbb` literal, adapted at draw time | Stored once as authored. `palette.ts` returns a literal as picked when it reads against the theme's canvas, and otherwise flips its lightness, keeping hue, until it clears `MIN_CONTRAST` (0.1 relative luminance). That threshold leaves palette yellow alone on light (0.112) and lifts near-black on dark (0.034). |
-| 2026-09-18 | Round edges are a fixed radius on a rectangle and a proportional one on a polygon | A rectangle's corners stay the same size as it grows; a polygon's grow with it. Curved outlines (cloud, person, cylinder, document) have no corners, so `edges` is not offered for them. |
-| 2026-09-18 | An arrow's shape is a route, computed from its points | `arrows.ts` turns the stored points into the drawn path: straight as given, elbow as orthogonal segments with the longer axis first, arc as a quadratic through a perpendicular offset. Pure, so the geometry is tested without a stage, and the stored points stay what the user dragged. |
-| 2026-09-18 | A locked element is inert but still drawn and exported | `locked: true` takes it out of click, marquee, select-all, the eraser and every edit; it keeps its place in the file and on the canvas. Unlock is reached from right-click on empty canvas (Unlock All) rather than by selecting what cannot be selected. |
-| 2026-09-18 | A toolbar control that does not fit the row moves into More, as a submenu of its choices | The row computed an overflow that nothing rendered, so at an ordinary window width the later controls vanished. More now lists each one; a choice reports `property:<key>:<value>` or `style:<key>:<swatch>` rather than a command id. |
-| 2026-09-18 | Choosing a property's default removes its key | `setProperty` clears rather than writing the value a reader would assume anyway, so a file records only what was actually chosen and an element can be taken back to unset. |
-| 2026-09-19 | An element stores an upright box and an `angle`, and Konva turns it about the centre | The file keeps geometry a person can read and edit: `x`, `y`, `w`, `h` are what the element would be upright, and rotation is one number. The stage sets the group's offset to the centre so nothing else has to know. |
-| 2026-09-19 | One selected element is outlined at its own angle; several are outlined upright | A single element's handles sit on the shape, so a resize runs along its axes. Several elements have no shared angle, so their outline is the upright box around everything as drawn, and rotation turns the group about that box's centre. |
-| 2026-09-19 | Shift snaps one element to a multiple of 15°, and a multi-selection's turn to 15° steps | Aiming a single shape at 45° is what the user means; several elements have to keep their relative angles, so the turn snaps instead of each element's angle. |
-| 2026-09-19 | An elbow arrow does not rotate | Its segments are orthogonal by definition, and a turned elbow is no longer one. It is the one element the rotate handle passes over. |
-| 2026-09-19 | The log permissions test skips on Windows | Go reports 0666/0777 there whatever mode was asked for, and access is an ACL question; logs live under `%LOCALAPPDATA%`, which is already the user's own. Asserting mode bits there would assert nothing. The test still holds on macOS and Linux. |
-| 2026-09-19 | Every pointer drag expands a group to its children | A group is selected as one id, so dragging, resizing or rotating it only touched the wrapper, which draws nothing. Move and resize had shipped that way since Milestone 6. `dragTargets` expands once, for all three. |
-| 2026-09-19 | A rotated member of a multi-selection scales through its drawn bounds | The frame is the box around what is on screen, so scaling a rotated element's stored box against it stretches an axis that is no longer there. The frame's scale is resolved into the element's own axes: exact at quarter turns and for uniform scaling, an even spread between. |
-| 2026-09-19 | An export is drawn by the canvas's own code, never a second renderer | The SVG writer feeds `drawOutline`, `routePoints` and `drawHead` through an SVG sink, and the PNG is an offscreen `CanvasStage`. Paint decisions moved into `canvas/paint.ts`, which the stage and the exporter share. |
-| 2026-09-19 | An exported SVG carries the font when it carries lettering | Geist is embedded as base64 (about 93KB) so the file reads the same on a machine without it, with the text still selectable. An export without text embeds nothing, and a font that cannot be read leaves a valid SVG that names the family. |
-| 2026-09-19 | Copy as PNG goes through the webview clipboard | The pinned Wails clipboard carries text only. PNG uses an `image/png` `ClipboardItem`, with the promise-shaped retry WKWebView needs; SVG, being text, goes through Wails on all three platforms. A refused write says why and opens the export dialog, so the action still ends with the user holding the image. |
-| 2026-09-19 | Exporting in the other theme swaps `data-theme` for the length of the draw | Tokens are scoped to `:root[data-theme]`, so no nested probe can carry a theme. The swap is synchronous, restores on a throw, and refuses to nest; only the encoding happens after it. |
-| 2026-09-19 | Line breaking and smoothing happen once, outside the renderers | Konva wraps and smooths internally, where an exporter cannot follow, so the same scene drew differently on the canvas and in a file. `text-layout.ts` and `curves.ts` do both, and Konva is handed the result with its own wrapping and tension switched off. |
-| 2026-09-19 | An embedded face is named after the first family of the stack | `--font-ui` is `'Geist', system-ui, sans-serif`; an `@font-face` named after the whole stack matches nothing, so the file carried the font and still rendered in a fallback. |
-| 2026-09-19 | An attached arrow aims at the centre and stops on the outline | The file stores only which element each end is attached to, so moving either shape re-aims the arrow with nothing else to keep in sync. The outline is the drawn one: an ellipse's curve, a polygon's edges through `shapes.ts`, turned by the shape's angle. |
-| 2026-09-19 | Drawing an arrow onto a shape attaches it, ~~and Alt prevents it~~ **Alt part superseded 2026-09-26** by "An arrow end dropped inside a shape is pinned there" | The behaviour that makes a generated diagram survive its first move. A line never binds: a line is geometry, not a connector. |
-| 2026-09-19 | Deleting a frame keeps its contents | Deleting a container must not delete work the user did not select. The contents stay where they are and stop claiming a frame that is gone. |
-| 2026-09-19 | Re-routing runs inside `history.mutate` | Every edit path gets it without remembering to ask, and the re-routing belongs to the step that caused it, so one undo puts a shape and its arrows back together. The cost is that the canvas's history module knows about bindings. |
-| 2026-09-19 | An inserted diagram lands centred in the view, selected | It arrives where the user is looking and can be dragged away at once. Bava does not hunt for empty space on their behalf, and does not make them place it with a second click. |
-| 2026-09-19 | A generated shape arrives in Bava's own style | D2's palette is not carried across the IPC boundary at all, so a converted diagram looks like the rest of the canvas and follows the theme. Colouring one is then the same act as colouring a shape drawn by hand. |
-| 2026-09-19 | A diagram arrives at its own size, one to one | Text stays readable and two diagrams inserted at different zoom levels match each other. A large one extends past the view, which zooming out solves. |
-| 2026-09-19 | A previewed SVG has its remote references stripped | D2 writes an icon's URL and a link's `href` straight into its output, so injecting a preview fetched that icon as the user typed and a click could navigate the app window away. `withoutRemoteRefs` runs on both previews. Bava makes no network call the user did not configure. |
-| 2026-09-19 | A connection whose endpoints are not shapes is not inserted | D2 features Bava cannot place yet (sequence lifelines) name endpoints that never appear among the shapes. A half-attached arrow the user did not draw is worse than a missing one. |
-| 2026-09-20 | A code block is drawn as canvas text, not a picture | It stays sharp at any zoom, exports as selectable text, and follows the theme. The cost is laying out each line ourselves, which the mono advance makes cheap. |
-| 2026-09-20 | Each language loads the first time it is used | Twelve language packages bundled at startup would slow the app for everyone to give most people nothing. Each is a dynamic import of a bare package name, so it comes from the app's own files and never a network; a test asserts that. |
-| 2026-09-20 | ~~A code block is sized by its code, and has no resize handles~~ **superseded 2026-09-26** by "A code block's width is the user's" | Nothing it holds is ever hidden, which a fixed size with clipping or wrapping cannot promise. Its size is rewritten on every edit, in the same step. |
-| 2026-09-20 | A language name is a proper noun, not a message key | JavaScript is JavaScript in every locale. `PropertyOption` takes a message key or a literal name, so `messages.ts` does not collect twelve strings nobody should translate. |
-| 2026-09-26 | Mermaid is not supported now; revisit with the AI milestone | D2 already turns text into a laid-out diagram, which is the need. Mermaid would add a second language, a several-megabyte library or a translator, and a picture element for the diagram kinds that cannot become shapes. Its real draw is that AI tools write it well, which is decided when the AI milestone picks what the model writes. |
-| 2026-09-26 | The Diagram from Code dialog chooses the layout engine, and the choice becomes the default | Comparing TALA, Dagre and ELK is only useful before inserting, where the preview shows the difference. The engine used last is what the next dialog opens with; direction is per diagram and not kept. The code's own `direction:` wins over the control. |
-| 2026-09-26 | A code block's width is the user's, and its code wraps | Supersedes 2026-09-20 "sized by its code, and has no resize handles". The user wants blocks resized like shapes; wrapping, with the height following, keeps the old promise that nothing a block holds is hidden. Clipping or scrolling would hide code, and an export cannot scroll. |
-| 2026-09-26 | An elbow arrow stores its route in its points | Routing around shapes needs the scene, which the drawing path does not have, so the route is computed once, where attached arrows are re-aimed, and stored. Switching to elbow therefore replaces bends and switching away keeps only the ends; this amends 06.10's "switching kinds never loses a bend", with the user's agreement. |
-| 2026-09-26 | Only necessary shortcuts are bound | Reviewed with the user: universal ones, the canvas ones used while drawing, Flip, Lock and the three views. Nineteen rare or clashing keys were dropped (align, distribute, front/back, styles, PNG, Unlock All, panes, Help, Export, Diagram from Code, Tab, `/`); their commands stay in menus, the toolbar and the right-click menu. |
-| 2026-09-26 | An arrow end dropped inside a shape is pinned there | An "inside" mode, chosen by the user over a "deep inside only" variant: inside pins, just outside attaches to the edge. Stored as `startMode`/`endMode: "inside"`. Alt pins an end anywhere on a shape and Cmd/Ctrl leaves it unattached; this replaces Bava's Alt-leaves-it-free. |
-| 2026-09-26 | A bent line offers its segment middles only in point editing | Amends 06.10, where every segment of a selected line had one. Outside point editing only a two-point line or arrow shows its middle, so a bent line's handles stay few; its bends are added in point editing (double-click a line, Cmd/Ctrl+double-click an arrow, or Enter). |
-| 2026-09-26 | All 90 items of one line and arrow checklist are built | The user found parts left out slice by slice. One checklist of 90 items was built across 06.14 to 06.16 (`.claude/work/plans/06-canvas.md`, where each is tracked; the list itself is not kept), and where one conflicts with an earlier Bava choice the checklist wins (`.claude/work/specs/arrows-and-code.md`). |
-| 2026-09-26 | An attached elbow is not dragged away by its body | Reverses 06.10's let-go for elbows only: its route belongs to its shapes; in a multi-selection it moves when both its shapes move. |
-| 2026-09-26 | A segment's middle handle beats an arrow label over it | Reverses 06.13: a labelled arrow can still be bent at its middle; the label is dragged elsewhere on its box. |
-| 2026-09-26 | Elbow padding is 40 clear on every side | Replaces 06.12's 20 on every side. A route keeps 40 clear on every side, the heading side included, so a turn never crowds a shape or its head; "less on the heading side" would let a route hug the side its head points at. |
-| 2026-09-26 | A code block's height is the user's, never below its code | The user asked to resize the height; taller-only keeps the promise that code is never hidden. |
-| 2026-09-27 | Drawing reads the style defaults from their own module | `canvas/style-defaults.ts`: switching an arrow's kind needs the binding code, which draws through `paint.ts`, which needed `style.ts` for the defaults; the loop left the defaults undefined at load. |
-| 2026-09-27 | The rotate cursor is a small inline image, black on white | CSS has no rotate cursor. Drawn as the system's own cursors are, the same in both themes, so it takes no theme colour. |
-| 2026-09-27 | New arrows are curved and new lines round | The user's answer: a hand-drawn line reads as drawn. The kind is written into each new element, so an absent key keeps meaning straight and older files are unchanged. |
-| 2026-09-27 | A two-point curved arrow is straight | With nothing to bend around, a bow is a surprise; Bava bowed it 0.2 of its length. A visible change to such arrows in existing files, accepted with the curved default. |
-| 2026-09-27 | `Q`, `⌘`/`Ctrl`+`Enter` and `⌘`/`Ctrl`+`D` in point editing are shortcuts | The user's answer, after the shortcut trim: keep the tool, edit an arrow's points, duplicate points. |
-| 2026-09-27 | Delete with no point selected, and double-click on a bend, do nothing | The user's answer: both could delete by mistake. Reverses 06.10 decision 2 and a 06.13 review choice. |
-| 2026-09-27 | A line can be closed into a loop, and a closed line filled | A polygon drawn as a line, stored as `closed: true`; `fill` on a line only while closed. |
-| 2026-09-27 | New elements take the last style chosen, for the session only | The next element looks like the last one, so a run of shapes needs one style choice. Held in memory: it is not document state, and it is not a convenience worth a stored preference. |
-| 2026-09-27 | An arrow's label sits on its middle point | The user's answer: the middle point, or the middle of the middle segment. A bent arrow without a `labelPosition` moves its label. |
-| 2026-09-27 | Deleting a shape still freezes its arrows' ends | Letting them go would lose where they pointed; `CLAUDE.md` says a binding whose target disappears freezes and is marked detached, never silently dropped, and that rule outranks the line and arrow inventory. |
-| 2026-09-27 | Heads are sized by kind, in scene units | Sizes per kind (arrow 25, bar 15, diamond 12, crow's foot 15, cardinality 20, others 15), capped on short arrows; the `--size-arrowhead` token is retired. Every existing head redraws. |
-| 2026-09-27 | Outline heads are filled with the canvas colour | The line no longer shows through them. |
-| 2026-09-27 | Dash patterns scale with the stroke width | Dashed [8, 8 + width] and dotted [1.5, 6 + width], a non-solid line 0.5 thicker. Existing dashed lines redraw. |
-| 2026-09-27 | A lone attached arrow lets go only past 10 units, and when resized or rotated | A small slip no longer detaches an arrow; replaces 06.10's let-go after the 3 px drag threshold and the thrown-away rotation. |
-| 2026-09-27 | Both ends of an arrow may attach to one shape | Both are pinned inside at their drop points, so a self-loop can be drawn; Bava refused the second. |
-| 2026-09-27 | Attaching and the side-middle snap are settings | Two toggles, in Settings ▸ Canvas, stored in Bava's config, on by default. |
-| 2026-09-27 | A file's modification time crosses to the frontend as a string | As a JSON number its nanoseconds were rounded in JavaScript, so every second save said "This file changed on disk". Found by the user. |
-| 2026-09-27 | A code block shows its language on its top edge, and takes a font size | The user's request: the name at the top left, on the border, the border hidden behind it; plain text shows none. Sizes 11, 13, 16, 20, absent 13, so existing blocks are unchanged. |
-| 2026-09-27 | An arrow's label can lie along the arrow | The user's request (`labelDirection: along`), turned to the path at its place and never upside down; absent means upright, as before. |
-| 2026-09-27 | Shapes snap to other objects, off by default | Milestone 7, object snapping: edges, side middles, centres and equal spacing within 8 px on screen, with guides. Off by default, so free placement stays free; Settings ▸ Canvas, Canvas ▸ Snap to Objects, `⌥S` / `Alt+S` (canvas only), and `⌘` / `Ctrl` held during a drag does the opposite. |
-| 2026-09-27 | Every element snaps by its box | The user's choice over per-shape points: every element offers its box's four corners, four side middles and centre, turned with it, so one rule matches the selection box and fits images and icons later. A guide may end at an empty box corner (an ellipse's, a cloud's). |
-| 2026-09-27 | A moving frame's contents and the arrows attached to what moves are not snap targets | Snapping to them at their old places would draw guides to where nothing is. |
-| 2026-09-27 | Equal spacing counts neighbours only | The user's choice: a gap is two shapes with nothing between them. Counting every pair is 90,848 gaps on 2,000 shapes seen at once and a 152 ms stall when a drag starts. |
-| 2026-09-27 | No spatial index | Measured on 2,000 shapes plus two bars across the board (`canvas/scale.bench.test.ts`): finding what an arrow attaches to takes 0.04 ms; with every shape on screen, a snapping drag takes 15 ms to start (once), then 0.29 ms a move, and hovering a shape tool takes 1.9 ms. At normal zoom each is under 0.5 ms. Snapping keeps its targets' positions sorted instead, which is what made moves cheap (8.3 ms a move before). |
-| 2026-09-27 | A Space is a folder with a hidden `.bava/` | Milestone 8 decisions 2 to 10, 53 and 69: folders and pages on disk, with the Space's own data (`space.json`: the order and the default page width; the Trash) in `.bava/`, never a page's text or canvas. The name follows `.git`. |
-| 2026-09-27 | The Trash never empties itself | Decision 70: deleted pages stay in `.bava/trash` until the user deletes them or empties it, as the Finder's Trash does; a local app has no storage reason to delete by age. |
-| 2026-09-27 | ⌘O opens a Space; ⇧⌘O opens a file; ⌘N makes a page beside the open one | Decision 71: a Space is the main way in; a page is named in the tree before it opens (decision 69). |
-| 2026-09-27 | Menu and button labels carry no trailing ellipsis | The user's call: "Open Space", not "Open Space…". The dialog a command opens says enough. |
-| 2026-09-27 | New Space asks for a name and a place | One dialog: the Space's name and the folder it is made in (the Location starts beside the open Space; Choose opens the native folder picker). Bava makes the folder and opens it; a taken name is refused, never merged. Open Space still opens an existing folder. |
-| 2026-09-27 | Code comments do not cite plans, milestones, decisions or reviews | Plans, specs and review records are working documents that will be deleted and regenerated before release; a comment says why the code is as it is, in its own words. |
-| 2026-09-27 | The canvas shows a dot grid | The user's choice, as the mockups draw it: a dot every 20px of the drawing, panning and zooming with it, thinned when zoomed far out, never exported and never part of the file. |
-| 2026-09-27 | Space settings apply on Save | As the mockups draw it: the name and page width are held in the dialog; Save applies what changed, Cancel, the close button and Escape discard. |
-| 2026-09-27 | A picked colour shows as picked in light and inverted in dark | Replaces the 2026-09-18 rule that flipped a colour too close to the canvas: that turned pale fills near-black in the light theme and left their labels unreadable. The user's choice. Named swatches keep their own designed dark values. |
-| 2026-09-27 | A page's settings live in a front-matter header under `bava:` | Decision 75, the user's choice: `locked` and `width` sit in a YAML header at the top of the file, where other Markdown tools expect one. Only the `bava:` lines are read and written; every other header line is kept as written. |
-| 2026-09-27 | Formatting Markdown lacks is written as invisible marks and small HTML | Decision 76, the user's choice: a block's colour, background and list style go in an HTML comment before it (`<!-- bava: color=red -->`), underline, text colour and highlight in `<u>` and `<span data-…>`. Any other viewer shows the text plainly and loses nothing. |
-| 2026-09-27 | What the Document cannot edit yet is kept byte for byte | Code blocks, tables, footnotes, maths, images and unknown HTML are held as written and shown as such, so opening and saving a file never changes what Bava does not understand. A hand-written file is tidied once to Bava's style; a second save changes nothing. |
-| 2026-09-27 | ⌘/ opens the block menu; Alt+F10 moves into the formatting bubble | The user's choice, so both can be reached from the keyboard. Alt+F10 is the common editor key for a toolbar; the arrows move along it and Escape goes back to the page. |
-| 2026-09-27 | Find in the Document is ⌘F; Find and Replace is ⌥⌘F | Both in the Edit menu; the bar sits across the top of the page and marks every match. |
-| 2026-09-27 | 8.3 is built in three parts | Decision 77, the user's choice: 8.3a blocks inside a page, 8.3b rich tables, 8.3c links between pages and date chips, each planned, checked and committed on its own. |
-| 2026-09-27 | A custom callout keeps its colour and icon in an invisible mark | Decision 78: `<!-- bava: color=purple icon=🚀 -->` above `> [!note]`; other apps show a plain note. |
-| 2026-09-27 | ~~Only headings made toggles fold;~~ folding is remembered on this computer. **Toggle headings superseded 2026-09-28** by "No toggle headings" | Decisions 79 and 80: `<!-- bava: toggle -->` above the heading; folding never changes the file or marks it unsaved. |
-| 2026-09-27 | A code block's wrap and caption go in an invisible mark | Decision 81: the fence stays plain, so every app shows and colours the code. |
-| 2026-09-27 | The contents block is written out as a list | Decision 82: the links between `<!-- bava: contents -->` and `<!-- bava: /contents -->`, rewritten on every save, with GitHub's heading anchors. |
-| 2026-09-27 | Code in a page is page text, highlighted, not a code editor inside the page | The user's confirmation: the canvas code blocks' parsers and colours, one undo history, no focus hand-off; CodeMirror's multiple cursors and bracket matching are not in the page. |
-| 2026-09-27 | Emoji use the system's emoji font | The user's confirmation: a colour emoji font would add about 10 MB; document text is not measured into the file, so platforms may differ harmlessly. |
-| 2026-09-27 | Emoji are listed up to Unicode's emoji 14.0 | Emoji draw with the system's own font (decided above); newer ones showed as empty boxes where that font is older, as the screen checks' Linux font showed. 14.0 (2021) is drawn by every current system. |
-| 2026-09-27 | A toggle's summary is plain text | Formatting written inside `<summary>` shows as raw asterisks on GitHub, so the summary takes none. |
-| 2026-09-27 | A footnote whose reference is deleted loses its note only on save | The user's choice: deleting the note at once lost its text when a sentence was cut and pasted elsewhere. The note stays until the page is saved; a note the file already had with nothing referring to it is kept. |
-| 2026-09-28 | The `/` menu is one list in three groups: Basic, Advanced, Inline | Decision 83, the user's choice after testing: labels and dividers, never submenus; all six heading levels listed; one Callout item (Info), its kind switched in the block menu; lettered and roman lists are a Numbered list's Numbering; a toggle heading was switched on from a heading's block menu (toggle headings are gone: decision 91). |
-| 2026-09-28 | Enter in a footnote starts a new line in that note | The user's choice: a note can run to more than one line without leaving it. |
-| 2026-09-28 | Turn into only within a family | Decision 84, the user's choice: Text and Heading 1 to 6 into one another; a Bulleted, Numbered or To-do list into another of those, the whole list at once. No other block has Turn into; each keeps its own switches. |
-| 2026-09-28 | A table is a Markdown table until it uses a rich option, then HTML | Decision 85, the user's choice: merged cells, a cell colour, a column width, a header column or no header row switch the whole table to an HTML `<table>`. |
-| 2026-09-28 | A table cell holds formatted text, never blocks | Decision 86, the user's choice: both table forms can hold it, so other apps show the same table. |
-| 2026-09-28 | A date chip is a date tag around the readable date | Decision 87, the user's choice: `<time datetime="2026-10-02">2 Oct 2026</time>`; other apps show the date, and a date typed as plain text never becomes a chip. |
-| 2026-09-28 | A page link's text follows the page's name, unless reworded | Decision 88, the user's choice: an ordinary relative Markdown link, `%20`-encoded; a rename or move inside Bava rewrites every link's address, and its text where it still reads the old name. |
-| 2026-09-28 | A click on a link shows its card; ⌘/Ctrl-click opens it | The user's choice: the card shows the address with Open, Edit and Remove, so a click can still place the caret. A web address opens in the system browser only then. |
-| 2026-09-28 | One reader decides what a link is | Decision 89, the user's choice: the Document's own Markdown reader finds and rewrites links in every page, so a rename can never touch text the Document does not show as a link, or miss one it does. The file side lists pages with their text and writes back only a page unchanged since it was read. |
-| 2026-09-28 | A line before or after any block; always a line at the end | Decision 90, the user's choice: ⌘Enter adds an empty line after the nearest block, ⇧⌘Enter before it, for every block; the block menu and the handle's `+` (⌥ for above) do the same; the page always ends with an empty line, never saved. |
-| 2026-09-28 | No toggle headings | Decision 91, the user's choice, reversing decision 79: a folded heading hid every line after it up to the next heading of its size. The toggle list is the one fold; an old `<!-- bava: toggle -->` mark is kept as written and no longer folds. |
-| 2026-09-29 | Images and video files are Markdown images with a mark | Decisions 92 and 93, the user's choice: `![alt](.bava/attachments/x.png)` alone on its line, its width, ratio, alignment, caption, poster, loop and mute in the mark above; every app shows the image, other Markdown editors may play the video, only Bava applies the settings. |
-| 2026-09-29 | Online videos and cards | Decisions 94 and 95: an online video is the image form with a mark, loaded only on play; a card is a link with a mark holding its look and saved details. Built in 8.4.2. |
-| 2026-09-29 | A missing attachment is offered for relinking, never relinked by itself | Decision 96, settling decisions 10 and 69: "Relink to <file>" when one file of that name is in the attachments; nothing changes until pressed. |
-| 2026-09-29 | Images on the web are shown; videos on the web wait for play | The user's choice: an image at `https://…` is a media block loaded when the page shows it, as any Markdown viewer does, so opening the page reaches that site. A video on the web loads nothing until play is pressed. An address from the disk's root or by another scheme stays kept. Recorded in `docs/file-format.md`. |
-| 2026-09-29 | Online videos play in a sandboxed frame, falling back to the browser; a card never runs a program | 8.4.2: YouTube (from `youtube-nocookie.com`), Vimeo (with `dnt=1`) and Loom play inside the page once play is pressed. Whether each does inside Bava's window on every platform is read from the smoke run's screenshots; ~~a site that does not will open in the browser instead (the editor's `playsInPage`), not yet needed.~~ **Superseded 2026-09-29** by the row below: YouTube opens in the browser. Clicking a file card opens it in its own app, but a program, a script or a folder is shown in its folder: one click never runs code. A web card's details are fetched in Go with hard limits (8 s, 5 redirects, 1 MB, 2 MB a picture, no cookies, `User-Agent: Bava`). |
-| 2026-09-29 | Videos show a picture when the page opens; YouTube plays in the browser where it refuses Bava's window | The user's choices after trying it, revising decision 32: a video file (local or on the web) shows its first frame as the page opens, and an online video its thumbnail, loaded from the site each time the page is shown (YouTube's; offline, the placeholder). Nothing plays until play is pressed. YouTube refuses to play for a page with no web address (error 153 in Bava's window on macOS), so there play opens the browser. |
-| 2026-09-29 | 8.4 is built in three parts | Decision 97: 8.4.1 attachments, images and video files; 8.4.2 online videos and cards; 8.4.3 the Media section and dialog. |
+## Licence and principles
 
+| Decision | Why |
+|---|---|
+| Bava is licensed Apache-2.0 | It keeps MIT dependencies and store distribution open, and adds a patent grant and a trademark clause. |
+| Canvas code adapted from MIT-licensed sources keeps its attribution in `NOTICE` | That is the usual way to reuse such code; rewriting it would risk the canvas's most delicate parts for no gain. |
+| Third-party licences are listed in a generated file for release builds, not kept by hand in `NOTICE` | Every bundled package keeps its own licence, and a hand-kept list would drift. The generator is not built yet; `NOTICE` says the list will ship. |
+| Code comments explain the code in their own words | Anything a comment pointed to elsewhere would go out of date. |
+| Bava launches with no file open | Demo content would be content nobody wrote. |
+| Comments on a canvas or page are not a feature | A local-only app has no one to address a comment to. |
+
+## Files and format
+
+| Decision | Why |
+|---|---|
+| A Bava file is Markdown with a trailing `bava-canvas` block | A fenced block cannot be separated from its page by a rename or a partial copy. |
+| Markdown is scanned, never parsed and rewritten | A parser round-trips prose approximately, which corrupts files others wrote. |
+| What the page editor cannot edit is kept byte for byte | Opening and saving never changes what Bava does not understand. |
+| A page's settings live in a front-matter header under `bava:` | Other Markdown tools expect a YAML header; other lines are kept as written. |
+| Formatting Markdown lacks is written as invisible marks and small HTML | `<!-- bava: color=red -->`, `<u>`, `<span data-…>`: other viewers show plain text and lose nothing. |
+| Saves are atomic: a temp file in the same folder, fsync, rename | A crash leaves the old file or the new one, never a truncated one. |
+| Saving into a folder that does not exist is an error | Creating folders would turn a path typo into empty folders. Bava's own config folder is the exception. |
+| A conflict is found by size plus modification time, not a hash | It is cheap enough to check on every focus change. |
+| A file's modification time crosses to the frontend as a string | As a number its nanoseconds rounded, raising false conflicts. |
+| The file writer does not HTML-escape | Escaping rewrote labels like "A -> B" on every save. |
+| Elements carry every key across the frontend bridge | Unknown and element-specific keys must survive a save. |
+| Choosing a property's default removes its key | The file records only what was chosen, and older files read the same. |
+| Scaled geometry is rounded to three decimals | Floating-point dust would be written into the file. |
+| Canvas text is measured in the frontend, and the size is stored in the file | Webviews disagree on glyph advances, so stored sizes make a scene reopen the same. D2 text is measured in Go. |
+| A shape's label is not measured separately | It wraps inside its box, so webview differences move nothing else. |
+| A Space is a folder with a hidden `.bava/` | Pages are plain files; the Space's own data (`space.json`, the Trash, templates, attachments) sits in `.bava/`. |
+| The Trash never empties itself | A local app has no storage reason to delete by age. |
+| Removing a Space from the list asks, and can delete its `.bava` folder | Deleting is off by default and permanent, as Bava has no system-Trash support; pages are kept. |
+| A template group is a folder: `.bava/templates/<group>/<name>.md` | It is visible and editable in any file manager. |
+| A template is copied as it is, with no fill-ins, and edited like a page | One way to edit, and nothing hidden in the copy. |
+| A deleted template is gone for good, after asking | It does not go to the Trash. |
+| A tag is lowercase with no spaces, converted as typed | `Road Map` becomes `road-map`; a page's tags are rewritten only when that page's tags change. |
+| Tag commands (rename, merge, delete) rewrite only the pages' `tags` key | Nothing else in a page changes. |
+| Preferences live in the platform config folder | They are Bava's state, not the user's work; an unreadable or bad value falls back to its default, value by value. |
+| Recent Spaces and files stay in browser storage | A convenience, not work product: losing them costs a click. |
+| Autosave is off by default | Writing to someone's files unasked is their choice. Modes: `off`, `afterDelay` (1000 ms, 200 to 60000), `onFocusChange`. |
+| Autosave never writes an untitled document | That would need a save dialog or an invented path. |
+| A conflict, or a save Go refuses, pauses autosave without a prompt | A dialog mid-sentence is worse. The status bar says why, and a manual save resumes. |
+| A save marks the document clean only if nothing changed while it wrote | An edit made during the write is not on disk. |
+| Loading a document resets its undo history | Opening a file is not an edit, and undo must not bring the previous file back. |
+| A missing attachment is offered for relinking, never relinked by itself | Nothing changes until the user presses Relink. |
+
+## Canvas
+
+| Decision | Why |
+|---|---|
+| The canvas is free placement, on Konva | Konva gives a scene graph, hit-testing and transforms, framework-agnostic. |
+| Undo is patch-based, through `immer` | One mutation gives both directions, and a no-op records no step. |
+| A drag, a resize, an erase or placing text is one undo step | One undo puts it back, and never leaves an empty element behind. |
+| Re-routing arrows runs inside `history.mutate` | Every edit gets it, and one undo restores a shape with its arrows. |
+| The canvas repaints from a published snapshot, not a counter | The render effect then depends on the actual data. |
+| No spatial index | Measured on 2,000 shapes (`canvas/scale.bench.test.ts`), every query is cheap enough; snapping keeps sorted targets instead. |
+| Movement under three pixels is a click | Otherwise a click leaves a zero-size element. |
+| Resize goes through the pointer handler, not Konva's Transformer | One input path, so a handle press cannot also start a move. |
+| Shift constrains a drag, and is read while dragging | The preview follows the key as it is pressed or released. |
+| An element stores an upright box and an `angle`, turned about its centre | The file stays readable: upright `x`, `y`, `w`, `h` plus one number. |
+| One selected element is outlined at its own angle; several are outlined upright | Several elements share no angle. |
+| Shift snaps rotation to 15° steps; a multi-selection turns in 15° steps | Several elements keep their relative angles. |
+| A rotated member of a multi-selection scales through its drawn bounds | The frame's scale is resolved into each element's own axes. |
+| Grouping does not move its children | Children keep their coordinates, so ungrouping only removes the wrapper. |
+| Every pointer drag expands a group to its children | Dragging only the wrapper moved nothing visible. |
+| Deleting a frame keeps its contents | Deleting a container must not delete unselected work. |
+| A locked element is inert but still drawn and exported | Unlock All on the empty canvas's right-click avoids selecting the unselectable. |
+| New elements take the last style chosen, for the session only | A run of shapes needs one style choice; it is not document state. |
+| Shape colours are scene data: eight named swatches plus the theme default | `gray`, `blue`, `green`, `yellow`, `orange`, `red`, `purple`, `pink`, each with light and dark values; the file stores the name. They are the user's content, not chrome. |
+| A colour is a swatch name or a `#rrggbb` literal | A picked colour shows as picked in light and inverted in dark; named swatches keep their own dark values. |
+| Eleven style keys are optional, the element's default meaning "unset" | Older files read the same, and unknown values round-trip. |
+| Round edges are a fixed radius on a rectangle, a proportional one on a polygon | Rectangle corners keep their size; curved outlines take no `edges`. |
+| Drawing reads style defaults from `canvas/style-defaults.ts` | It breaks an import loop that left defaults undefined. |
+| A properties panel holds every style a selection has | Every style is set in one place. |
+| A right-click menu and a bottom selection toolbar share one tree | `canvas/context-menu.ts` serves both, listing only working actions. |
+| A toolbar control that does not fit moves into More, as a submenu | Overflowing controls had vanished. |
+| The toolbar's colour controls are chips, named by tooltip | Labels made the bar wrap. |
+| An icon rail with an insert panel holds the tools | Common tools on the rail, every other shape searchable in the panel. |
+| Flip mirrors positions and points only | Mirroring an asymmetric body would need a stored flag. |
+| Canvas keys leave Enter, Space, Tab and arrows to a focused control | Handled at window level they broke button activation. |
+| The canvas shows a dot grid | A dot every 20 px, thinned when zoomed out, never exported or saved. |
+| Shapes snap to other objects, off by default | Free placement stays free; on in Settings ▸ Canvas or with `⌥S`, inverted by `⌘`/`Ctrl` while dragging. |
+| Every element snaps by its box | One rule (corners, side middles, centre) fits every element and the selection box. |
+| A moving frame's contents and arrows attached to what moves are not snap targets | They would draw guides to where nothing is. |
+| Equal spacing counts neighbours only | Counting every pair stalled a drag start by 152 ms on 2,000 shapes. |
+| A resize draws no marquee | The marquee belongs to dragging empty space. |
+| The rotate cursor is a small inline image, black on white | CSS has no rotate cursor, and system cursors ignore the theme too. |
+| Canvas drawing sizes are tokens; tuning constants stay named in code | Sizes are `--size-*` tokens; tuning constants sit beside their logic. |
+
+### Arrows and lines
+
+| Decision | Why |
+|---|---|
+| A binding stores the attached element's id, never coordinates | Moving a shape re-aims its arrows with nothing to sync. |
+| A binding whose target disappears freezes its end and is marked detached | Deleting a shape must not move or delete its arrows. |
+| An attached arrow aims at the centre and stops on the outline | The file stores only the attached ids. |
+| An arrow end dropped inside a shape is pinned there | Stored as `startMode`/`endMode: "inside"`; `⌥` pins anywhere, `⌘`/`Ctrl` leaves it free. |
+| Drawing an arrow onto a shape attaches it; a line never binds | A generated diagram survives its first move. |
+| Both ends of an arrow may attach to one shape | So a self-loop can be drawn. |
+| A lone attached arrow lets go only past 10 units, and when resized or rotated | A small slip no longer detaches it. |
+| Attaching and the side-middle snap are settings | Two toggles in Settings ▸ Canvas, on by default. |
+| An arrow's shape is a route computed from its points | `arrows.ts` is pure and testable, and stored points stay what the user dragged. |
+| An elbow arrow stores its route in its points | Routing needs the scene, which the drawing path lacks, so it is computed once and stored. |
+| An elbow arrow does not rotate | A turned elbow is no longer orthogonal. |
+| An attached elbow is not dragged away by its body | Its route belongs to its shapes. |
+| Elbow padding is 40 clear on every side | A turn never crowds a shape or its head. |
+| New arrows are curved and new lines round | A hand-drawn line reads as drawn; the kind is written, so older files are unchanged. |
+| A two-point curved arrow is straight | With nothing to bend around, a bow surprises. |
+| A line can be closed into a loop, and a closed line filled | Stored as `closed: true`; `fill` only while closed. |
+| A bent line offers its segment middles only in point editing | A bent line's handles stay few outside point editing. |
+| A middle handle sits beside an arrow's label, never on it | It covered the label's text; one rule (`besideLabel`) places it. |
+| Delete with no point selected, and double-click on a bend, do nothing | Both could delete by mistake. |
+| An arrow's label sits on its middle point | The middle point, or the middle of the middle segment. |
+| An arrow's label can lie along the arrow | `labelDirection: along`, never upside down; absent means upright. |
+| Heads are sized by kind, in scene units | Arrow 25, diamond 12, crow's foot 15, cardinality 20, others 15, capped on short arrows. |
+| Outline heads are filled with the canvas colour | The line does not show through them. |
+| Dash patterns scale with the stroke width | Dashed [8, 8 + width], dotted [1.5, 6 + width], non-solid 0.5 thicker. |
+
+### Text and code on the canvas
+
+| Decision | Why |
+|---|---|
+| A text block's size is its widest line and one line height per line | Measured as one line, multi-line text drew only its first line. |
+| Line breaking and smoothing happen once, outside the renderers | `text-layout.ts` and `curves.ts` keep canvas and export identical. |
+| A code block is drawn as canvas text, not a picture | Sharp at any zoom, selectable in exports, themed. |
+| A code block's width and height are the user's, never below its code | Code wraps with the height following, so it is never hidden. |
+| A code block shows its language on its top edge, and takes a font size | Sizes 11, 13, 16, 20 (absent means 13); plain text shows no name. |
+| Each code language loads the first time it is used | Dynamic imports from the app's own files keep startup light; a test asserts no network. |
+| A language name is a proper noun, not a message key | Language names are not translated. |
+
+### Icons
+
+| Decision | Why |
+|---|---|
+| An icon is an element of its own: a square with an optional label under it | Stored by name (`line/`, `solid/`, `logo/`, `custom/`), so the file stays readable. |
+| General icons and logos ship with the app, built from pinned packages | Nothing is fetched; logos under a licence Bava cannot ship are left out, and cloud providers' own sets are never bundled. |
+| Bundled icons take Bava's palette; a logo can also take its brand colour | Icons match the canvas and theme. |
+| Custom icons live in one library in Bava's config folder | Added, renamed and deleted from the picker or the folder itself, cleaned on the way in, drawn in their own colours with an optional dark copy. A Space does not carry them; a missing one shows a box. |
+| A remote icon address is never fetched | Fetching it would tell a server that someone opened the file. |
+
+## Document
+
+| Decision | Why |
+|---|---|
+| Code in a page is page text, highlighted, not a code editor inside the page | One undo history and no focus hand-off. |
+| The `/` menu is one list in three groups: Basic, Advanced, Inline | Labels and dividers, never submenus. |
+| Turn into works only within a family | Text and headings into one another; lists into lists, the whole list at once. |
+| A line can be added before or after any block; a page always ends in a line | `⌘Enter` after, `⇧⌘Enter` before; the trailing empty line is never saved. |
+| The toggle list is the only fold, and folding is remembered on this computer | A folded heading hid too much; folding never changes the file. |
+| A toggle's summary is plain text | Formatting in `<summary>` shows as raw asterisks elsewhere. |
+| A custom callout keeps its colour and icon in an invisible mark | Other apps show a plain note. |
+| A code block's wrap and caption go in an invisible mark | The fence stays plain for every app. |
+| The contents block is written out as a list | Links between `<!-- bava: contents -->` marks, rewritten on save. |
+| A footnote whose reference is deleted loses its note only on save | Cut and paste does not lose the note's text. |
+| Enter in a footnote starts a new line in that note | A note can span lines. |
+| A table is a Markdown table until it uses a rich option, then HTML | Merged cells, colours, widths or header changes need `<table>`. |
+| A table cell holds formatted text, never blocks | Both table forms can hold it, so other apps show the same table. |
+| A date chip is a date tag around the readable date | `<time datetime="…">`: other apps show the date. |
+| A page link's text follows the page's name, unless reworded | A relative, `%20`-encoded link; a rename rewrites addresses and unreworded text. |
+| One reader decides what a link is | A rename touches exactly the links the page shows, and only changed pages are written. |
+| A click on a link shows its card; `⌘`/`Ctrl`-click opens it | A click can still place the caret. |
+| Emoji use the system's emoji font, listed up to Unicode emoji 14.0 | A colour emoji font would add about 10 MB; newer emoji show as boxes on older system fonts. |
+| Tags sit at the bottom of the page, and filter the Files tree | After the content, before Linked from; the tree shows pages with all chosen tags. |
+| Pictures and video files are Markdown images with a mark | Every app shows the picture; only Bava applies the mark's settings. |
+| Pictures on the web are shown; videos on the web wait for play | Any Markdown viewer shows web pictures. |
+| An online video is the image form with a mark, played in a sandboxed frame | One click never runs code; a site that refuses Bava's window plays in the browser instead. |
+| A web card is a link with a mark; its details are fetched in Go with hard limits | 8 s, 5 redirects, 1 MB, no cookies. A card never runs a program. |
+| An embedded canvas frame is a PNG at twice size, of everything in the frame's area | Every app shows it the same, sharp on dense screens; no border or label. |
+| An embed's picture is drawn in the theme Bava has when it is saved | It matches the screen. |
+| An embed takes a picture's width, alignment and caption, but no ratio | The frame decides the shape. |
+| A loose page asks to become a Space before it embeds | Every picture a page holds follows that rule. |
+| Opening an embed from the Document view shows Both | The page stays, with the frame selected beside it. |
+
+## D2 diagrams
+
+| Decision | Why |
+|---|---|
+| A D2 diagram is rendered once and converted into ordinary shapes and arrows | Converted shapes (`frontend/src/canvas/import/convert.ts`) edit like any other, with no second copy to keep in sync; the D2 is not kept. |
+| D2 is the only diagram language | It covers writing a diagram as text; a second language would cost a large library. |
+| No `internal/compile/` package | `d2lib.Compile` fuses parse, compile and layout, so the package would wrap one call. |
+| `nodeMap` is keyed by SVG element id, valued by source span | One structure serves both lookup directions with nothing to keep in sync. |
+| Positions cross the boundary as UTF-16 code units (`CompileOptions.UTF16Pos`) | D2 reports UTF-8 bytes and JavaScript indexes UTF-16, so markers landed wrong on non-ASCII source. |
+| `OmitVersion` and `NoXMLTag` are set on every render | D2 emits a wrong version string a golden must not record, and an XML declaration is invalid inside a div. |
+| An unknown layout engine is an error, never a fallback to another engine | A typo that silently changed engine would go unnoticed. |
+| The D2 diagram dialog chooses the layout engine, and the choice becomes the default | The preview shows the difference; the code's own `direction:` wins. |
+| Render output may be injected as HTML, through `withoutRemoteRefs` | Probed at the pinned D2: no HTML, `foreignObject`, handlers or `javascript:` URLs reach the output, and remote references are stripped. Re-probe on any D2 upgrade. |
+| All 18 D2 theme slots are mapped, and `Render` rejects a partly filled theme | An unmapped slot keeps D2's pale default; a partial theme renders subtly wrong instead of failing. |
+| A generated shape arrives in Bava's own style, at its own size, centred and selected | D2's palette is not carried over, text stays readable, and it lands where the user is looking. |
+| A connection whose ends are not both shapes is not inserted | A half-attached arrow nobody drew is worse than none. |
+| A D2 `icon:` becomes the icon alone, found by name, never fetched | Looked up in the custom library, the general icons, then the logos; a shape with an icon lands as that icon with its label, a container keeps its box, and an icon not found leaves the shape plain and is named in the dialog. |
+| D2 is coloured and edited as D2 wherever it is written | One stream tokeniser (no grammar package) serves the D2 diagram's editor and `d2` code blocks on the canvas and in pages: indent by brace, closing brackets and quotes, `⌘/` comments, bracket matching; no folding or completion. |
+| In the D2 diagram's editor, `⇧⌥M` lets Tab move focus again | Tab indents; the editor's usual key for this is Minimise on Windows and Linux. |
+
+## Shell, menus and keys
+
+| Decision | Why |
+|---|---|
+| The window opens at 1280 × 800 | Four regions must fit side by side; a test pins it. |
+| The native window background is not set | A pinned dark background flashed behind a light page at launch. |
+| macOS uses the standard hidden title bar | The inset variant placed the window controls below Bava's 36 px bar. |
+| A splash covers startup, with an indeterminate bar | Shown until settings and fonts load, capped at 2 seconds; nothing reports real progress. |
+| Document and canvas regions are hidden with CSS, never unmounted | Unmounting would destroy the editors and their undo history. |
+| Settings is a dialog reached from the native menu | There is no navigation model to hang a route on, and a title bar button duplicated the menu. |
+| Space settings apply on Save | Cancel, close and Escape discard. |
+| Translations are a typed key map, not a library | One locale needs no library, and an unknown key fails to compile. |
+| Class names on Ark's own elements are prefixed | Those rules must be `:global()`, so a generic name would leak app-wide. |
+| The native menu is data | `internal/app/menu/spec.json` declares the tree; tests check ids, accelerators, handlers and docs. |
+| Menu labels are English in the spec | Go builds the menu before the frontend exists, and Bava has one locale. |
+| Menu and button labels carry no trailing ellipsis | The dialog a command opens says enough. |
+| Menu hints appear in labels on Windows only | Only Windows right-aligns text after a tab. |
+| No accelerator without a modifier | A native accelerator on a bare key steals it from every text field. |
+| `⌘B`, `⌘I`, `⌘U`, `⌘E`, `⌘K`, `⌘/` and `⇧⌘X` are reserved for the Document | A test fails if a menu accelerator takes one. |
+| Only necessary shortcuts are bound | Universal, drawing, Flip, Lock, view and point-editing keys are kept; rare or clashing ones live in menus. |
+| Menu-bound shortcuts leave the JS keymap | Handled in both places, a key would act twice. |
+| Edit commands route by focus | The focused element decides, so Select All then Delete cannot empty a hidden canvas. |
+| Cut, Copy and Paste are commands, not native roles | The roles never reach the canvas on Windows and Linux; the Wails clipboard works on all three. |
+| Punctuation shortcuts are handled by the page | Wails on Windows never fires a punctuation accelerator, so the page matches `event.code`. |
+| ⌘O opens a Space; ⇧⌘O opens a file; ⌘N makes a page beside the open one | A Space is the main way in; a new page is named in the tree first. |
+| New Space asks for a name and a place | One dialog makes and opens the folder; a taken name is refused, never merged. |
+| Open and Save live in the File menu | A desktop user looks for them there. |
+| No menu state for unsaved changes or undo, no Clear Recent, no native About panel | About is an in-app dialog. |
+| About shows no version while nothing stamps one into the build | A placeholder number would be a false claim. |
+| No Copy link in the page menu | Pages link to each other from inside a page. |
+| What adds to the canvas sits in the Canvas menu | D2 Diagram, Picture and Icon are under Canvas, and in the command palette. |
+| Search is a palette on ⇧⌘F over names, page text and canvas text, one row per page | Results open at their match; ⌘K stays Link. |
+| The Canvas has its own find bar on ⌘F | It outlines matching elements and steps through them. |
+
+## Look
+
+| Decision | Why |
+|---|---|
+| Bava looks quiet and precise, in black and white, with no accent setting | The chrome stays in ink and paper, and leaves colour to the user's content. |
+| Geist and Geist Mono, bundled as variable woff2 | OFL 1.1 and small; Geist for chrome, Geist Mono for code, labels and data. |
+| Every Space letter is the ink; the canvas ground is white | The canvas sits on the ground colour. |
+| Selected text uses Bava's `selection` colour, not the system highlight | One look on every platform. |
+| The brand mark is paper on ink, always | Held in `--color-mark` and `--color-mark-tile`. |
+| The empty-state mark fades only in the dark theme | Faded on light, its ink tile becomes a mid-grey; 0.32 dark, 1 light. |
+| The mark ships as the drawing only, without its content credentials | A test pins its path data by SHA-256. |
+| App icons are designer exports, not generated in the repo | Each platform's master is a design decision, and generating needs a rasteriser. |
+| No `Assets.car` on macOS | It cannot be rebuilt without Xcode's `actool`, so `CFBundleIconName` is not set. |
+| Radius, motion and z scales follow the mockups and honour reduced motion | The design sheet specifies none. |
+| No hover or pressed tokens until a component needs one | The mockups show no such states. |
+| The no-literals rule is a test, not a grep | `src/styles/no-literals.test.ts` runs with the suite; a command nobody runs decays. |
+
+## Export and import
+
+| Decision | Why |
+|---|---|
+| An export is drawn by the canvas's own code, never a second renderer | Stage and exporter share `canvas/paint.ts`, so they cannot differ. |
+| An exported SVG carries the font when it carries lettering | Geist embedded as base64 (about 93 KB) reads the same without the font installed. |
+| An embedded face is named after the first family of the stack | A face named after the whole stack matches nothing. |
+| Exporting in the other theme swaps `data-theme` for the length of the draw | Tokens are scoped to `:root[data-theme]`; the swap is synchronous and restores on a throw. |
+| Copy as PNG goes through the webview clipboard | The Wails clipboard carries text only; a refused write opens the export dialog. |
+| Export is grouped by what is exported: Page, Canvas, Space | Each offers only its own formats. |
+| A PDF is made by each system's own page printing | Real, selectable text drawn as Bava draws it; nothing leaves the machine. On Windows a hidden window prints. |
+| A page fits the paper's width, with no scale to choose | The page's width fills the paper between margins. |
+| A folder or the Space exports one combined PDF, contents first | Contents and bookmarks by folder, joined and numbered with pdfcpu; a page that cannot print stops the export. |
+| Page numbers read as the number alone, bottom centre, stamped in Helvetica | The webview printed them white over each page on macOS and misplaced them; the one exception to Geist everywhere. |
+| A zip carries everything but the Trash | It reopens as the same Space. |
+| Import takes pages, folders and Bava zips, into a folder chosen | A folder comes in whole; a clash is numbered, never overwritten; other files are attached; hidden files are left behind; a zip brings its templates but never its settings; addresses are rewritten only where they must change. |
+| Import and export count their work and can be cancelled | A long task is stopped by a name the page gives it, so its call answers how it really ended. |
+
+## AI and credentials
+
+| Decision | Why |
+|---|---|
+| AI is off until the user turns it on | The AI reaches nothing until allowed. |
+| Credentials go to the system's password safe | Keychain on macOS, Credential Manager on Windows, and inside Flatpak a file sealed with the Secret portal's lock for Bava. Linux outside Flatpak has no safe Bava uses, so a key or code lasts only until Bava quits. |
+| A key never appears in an error, a log, or a settings or chat file | Each error says what to do instead. |
+| A model app on this computer is contacted only on Connect, at the address the user confirms | Choosing a kind fills in its usual address, which the user can change; Bava never looks for an app by itself or calls another address. |
+| Every model app on this computer is spoken to in the common format | One format for all, so pictures reach every app. |
+| Online services come from a list that fills in their usual address | The common format for all but one service that has its own; a new service is one line. Other takes any address. |
+| Several models, picked in the message box | Any number of online models beside the local one; each reply names its model. |
+| A model's room is what it reports, else a default the user can change | 4,096 for a model app, 128,000 online; Bava never asks for more. Older messages are summarised before three quarters of the room is used. |
+| What can go with a message: this page, the selection, another page, a folder, a file and a picture | A picture is left out, with a note, for a model that cannot see. Folders and files are readable until Bava quits; an old chat asks for them again. |
+| Chats are kept per Space in Bava's data folder, one file per chat | A chat stays out of the Space's pages. Each is a plain text file whose lines are only ever added, so a newer Bava's keys survive (`internal/chat/store.go`). |
+| A reply runs at most 20 tool steps, then pauses | Continue allows 20 more; the pages stay held while it waits; Stop or a new message ends it; the summary comes at the end. There is no separate task mode. |
+| The AI edits a page it claims, with no review | Claiming makes the page read-only for the user (typing saved first); changes land at once as one undo step; Stop keeps what was done; nothing is merged. |
+| The page code writes what the AI reads | Block numbers and element ids come from the code that applies the change: the open page's editor or the page worker. Every read and change carries a version fingerprint, and a stale change is refused. |
+| A page not on screen is changed in a background worker | The worker uses the editor's own page code and sizes canvas text with the bundled fonts; Go saves the file only if it still reads as it did. |
+| ⌘Z in the Files tree takes back the AI's renames and moves | Through the tree's own rename and move, links repaired back; kept in memory until Bava quits; the user's own are not on it. |
+| Your own agent connects on `127.0.0.1` with a code Bava shows | Only a program on this computer that holds the code can reach the Space, and only while Allow agents is on. |
+| Replies are formatted by markdown-it with raw HTML off, and DOMPurify as a second guard | Nothing in a reply loads a web picture or runs code. |
+
+## Privacy and logs
+
+| Decision | Why |
+|---|---|
+| Errors and logs stay on the user's machine | Per-session logs (10 sessions, 50 MB), plain dialogs, nothing uploaded. |
+| Logs never hold file paths, names or content | A file name can be content. |
+| Frontend errors are logged by kind and frames, never message | JavaScript messages quote input. |
+| Wails gets a warn-only logger with no attribute values | Wails logs bound calls' arguments at debug, which is document content. |
+| The first unexpected error opens a dialog; later ones only note the status bar | A repeating failure must not stack dialogs. |
+| A crashed panel is contained, and reloading it loses its undo | `<svelte:boundary>` contains it, and the fallback says the undo history goes. |
+| A panic inside InvokeSync exits | Wails would leave the caller waiting forever; the next launch reports the crash. |
+| One session marker per process, keyed by PID | Two running Bavas must not report each other as crashed. |
+| The log session closes in `PostShutdown` | On macOS `Run` never returns, so quits were reported as crashes; the call after `Run` stays for Windows. |
+
+## Build, release and distribution
+
+| Decision | Why |
+|---|---|
+| `@wailsio/runtime` is pinned exactly, matching the Go module's tag | A floating version drifted a beta ahead of the Go side. |
+| The module is `github.com/tharabyte/bava` and the app ID `com.tharabyte.bava` | Both are fixed from the first release. |
+| Bava ships as packages for macOS, Windows and Linux, with no updater and no update check | The package's own source updates it, so Bava makes no network call of its own. |
+| Help ▸ Report Issue is built but hidden (`REPORT_ISSUE_ENABLED`) until the public issue tracker is confirmed | It opens a new issue with a template in the browser and sends nothing itself, so it needs a tracker people can reach. |
+| Each CI build is kept as a download for 14 days | The real app on real files, to try before a release. |
+
+## Testing
+
+| Decision | Why |
+|---|---|
+| Golden SVGs are compared byte for byte with no normalising | Output was measured stable across processes, so scrubbing would only hide regressions. |
+| Canvas unit tests use a mocked 2D context, not a native canvas | They check scene patching, not pixels, and need no native build on CI. |
+| Saving and opening policy lives in `files/actions.svelte.ts`, not markup | It is the logic that broke, so it is tested directly. |
+| Pictures are sheets: each family of things once per theme, every state side by side | Hundreds of single pictures were slow to review and said little. |
+| Every picture in both themes, screens and dialogs included | A dark-theme fault can belong to one screen. |
+| The log permissions test skips on Windows | Windows reports fixed mode bits and uses ACLs, so the check means nothing there. |

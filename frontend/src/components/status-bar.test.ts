@@ -16,7 +16,7 @@ describe('StatusBar', () => {
     expect(items(target)).toEqual(['Acme', 'Marketing/Launch plan.md']);
   });
 
-  // A document shows its words and characters, as the mockup has it.
+  // A document shows its words and characters.
   it('counts a document\'s words and characters', () => {
     const target = setup({ space: 'Acme', words: 1184, characters: 7021 });
     expect(items(target)).toEqual(['Acme', '1,184 words', '7,021 characters']);

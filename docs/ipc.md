@@ -1,8 +1,9 @@
 # IPC
 
 The Go services the frontend calls, registered in `main.go`: `RenderService`,
-`FileService`, `SpaceService`, `ExportService`, `MenuService`,
-`LogService`, `AgentService`, `ModelService` and `ChatService`. Generated bindings land in
+`FileService`, `SpaceService`, `ExportService`, `IconService`,
+`MenuService`, `LogService`, `AgentService`, `ModelService` and
+`ChatService`. Generated bindings land in
 `frontend/bindings/github.com/tharabyte/bava/internal/app/`. Keep the surface
 small: every method must survive a Wails beta upgrade.
 
@@ -10,6 +11,10 @@ small: every method must survive a Wails beta upgrade.
 permission, malformed block, bad D2) comes back in the result's `error`. A
 returned Go `error` means the request itself was malformed. Cancelling a
 dialog returns an empty path, not an error.
+
+**Every path the user picks or drops is kept** for a store's sandbox
+(`internal/access`), so Bava can reach it again; `SpaceService.Reachable`
+says whether a path opens now.
 
 **Long tasks are stopped by name.** `Import`, `ExportZip` and `SpacePDF`
 take a `run`, a random name the frontend gives the task, so it stays unique
@@ -52,12 +57,15 @@ type Span = { from: number; to: number; line: number }; // where in the source
   empty. `from`/`to` are **UTF-16 code units** (`UTF16Pos`), never bytes;
   `line` is **1-indexed**.
 - **`nodeMap`** maps an SVG element id to the node's earliest reference in the
-  source (its declaration). No geometry; no screen reads it yet.
+  source (its declaration). No geometry. It is returned, but the window does
+  not use it.
 - **`layout`**: each shape's `id`, `type`, `parent`, position, size and
   label, a `sql_table`'s or `class`'s `rows` as Bava writes them ("id int
   pk", "+ save(): bool"), and its `icon` as written (a name or an address,
   never fetched: the canvas looks it up by name among its own icons); each
-  connection's `src`, `dst`, arrowheads, label and `route`. No colours,
+  connection's `id`, `src`, `dst`, arrowheads, label, `route`, and
+  `srcColumn` and `dstColumn`, the `sql_table` columns it joins by index
+  when it joins columns rather than whole tables. No colours,
   opacity, dashes, tooltips or links: inserted diagrams take Bava's style. `parent` comes from the dotted absolute id resolved against existing
   ids, so a dot in a label cannot invent a container. SVG and layout come from
   one compile and never disagree.
@@ -72,14 +80,14 @@ Reads and writes files; parsing is `internal/format`'s.
 
 | Method | Returns |
 |---|---|
-| `Open(path)` | `OpenResult`: prose (the file without its canvas block), diagram blocks by id, scene, stamp, error. A malformed canvas block still returns the prose. Allows the page's folder for `/bava-file/` |
+| `Open(path)` | `OpenResult`: prose (the file without its canvas block), diagram blocks by id (filled, but nothing in the frontend reads it), scene, stamp, error. A malformed canvas block still returns the prose. Allows the page's folder for `/bava-file/` |
 | `Save(path, source, scene)` | `SaveResult`: path, new stamp, error |
 | `ChangedOnDisk(path, stamp)` | bool |
 | `ChooseFileToOpen()` | `DialogResult`: a path, empty when cancelled |
 | `ChooseFileToSave(suggestedName)` | `DialogResult`: as above |
 | `Settings()` | `config.Settings`, defaults when unreadable. `arrowBinding` and `midpointSnap` default on (absent reads as on), `objectSnap` off |
 | `SaveSettings(settings)` | error string, empty on success |
-| `ChooseMedia(kind)` | `PathsResult`: images (`image`), videos (`video`), any files (`file`), or pages and zips to import (`import`) from the native dialog, several at once; none when cancelled. Every pick is kept for a store's sandbox |
+| `ChooseMedia(kind)` | `PathsResult`: images (`image`), videos (`video`), any files (`file`), or pages and zips to import (`import`) from the native dialog, several at once; none when cancelled |
 | `FileDetails(root, path)` | `FileDetailsResult`: whether a file in an opened folder exists, its size and date modified (for a file card). A file outside (`../…` or a full path) reads only once the user chose it; until then `outside` is true and nothing is read |
 | `OpenFile(root, path)` | error string, empty on success: opens the file in its own app; a program, script or folder is revealed in its folder instead, so a click never runs code. A file outside the opened folder, not chosen yet, is asked for once through the system's dialog at its place; cancelling opens nothing |
 | `ClipboardImage()` | the clipboard image as base64 PNG, empty when none (the webview pastes text only) |
@@ -103,7 +111,7 @@ Files dragged onto an element marked `data-file-drop-target` (the Document, the 
 `{ paths, x, y }`, the point in CSS pixels from the page's top left. The window
 sets `EnableFileDrop`.
 
-### Files the page shows
+## Asset server
 
 Images and videos load from the app's asset server, not a binding:
 `GET /bava-file/?root=<folder>&path=<relative>`, an `AssetOptions.Middleware`
@@ -144,16 +152,16 @@ A Space on disk (`docs/file-format.md`, "Spaces"), changed through one
 | `ImportPlan(root, sources, into)` | `ImportPlanResult`: `plan` (`into`; `origins`, each pick's `path` and the `root` its entries' `from` start in, `""` for a zip; `entries`, each `kind` (`page`, `folder`, `file`, `template`), `origin`, `from`, `entry` (its path in a zip), `to` (a path in the Space, a file's name for the attachments, a template's path under the templates folder) and `size`; `renames` (`from`, `to`) for what is numbered to keep both, names inside what comes in that differ only in case included; `skipped`, what stays behind because a Space cannot hold its name, by its path in its pick, a folder once (never what is hidden or a link); `pages`, `files`, `templates`, `bytes`). `sources`: pages, folders or zips the user picked, refused (`outside`) if not; anything else is `notImport`. A folder comes in whole, pages land in `into`, a zip keeps its folders; hidden files, links (a linked `.bava` or its folders too) and names a Space cannot hold as they are (one it would trim) stay behind, while a page or folder picked by such a name lands under the name the Space holds; a zip's file at its top goes to the attachments; a Space's or Bava zip's attachments and templates come, never its settings or Trash. Writes nothing |
 | `Import(root, run, sources, into)` | `ImportResult`: `result` (`plan` as carried out, `pages` written with their `path`, `origin` and `from`, `attached` mapping `"<origin>:<from>"` to the attachment each file became). Planned afresh, so a name taken since is numbered, never overwritten. Pages byte for byte; identical bytes reuse an attachment. Sends `progress` (`task: "import"`). `Cancel(run)` removes what it made, folders it made included, and the result's `code` is `cancelled` |
 | `Cancel(run)` | nothing: stops the `Import`, `ExportZip` or `SpacePDF` named `run`, now or as it starts; that call answers `cancelled` |
-| `Trash(root)` | `TrashList`: items (origin, kind, when, size) and total size |
+| `Trash(root)` | `TrashList`: items (`id`, `path`, `kind`, `deletedAt`, `size`) and total size |
 | `ChooseFolder(title, near)` | `DialogResult`: native folder picker (can make a folder), opening at `near` or the nearest folder above it still there; empty when cancelled |
-| `Reachable(paths)` | `[]bool`: whether Bava may reach each path now (inside a store's sandbox, only what the user allowed) |
+| `Reachable(paths)` | `[]bool`: whether Bava may reach each path now |
 | `Reveal(root, path)` | `Problem` (`error`, `code`), empty on success: the Space folder, or an item selected in it (an attachment as `.bava/attachments/<name>`; other hidden paths refused); `revealUnavailable` with no file manager |
 
 `Apply` operations (`op.kind`, with its fields):
 
 | Kind | Fields and effect |
 |---|---|
-| `createPage`, `createFolder`, `rename`, `duplicate`, `trash`, `restore`, `deleteForever`, `emptyTrash`, `renameSpace`, `setPageWidth` | as named |
+| `createPage`, `createFolder`, `rename`, `duplicate`, `trash`, `restore`, `deleteForever`, `emptyTrash`, `renameSpace`, `setPageWidth` | as named: `createPage` and `createFolder` take `folder` and `name`; `rename` takes `path` and `name`; `duplicate` and `trash` take `path`; `restore` and `deleteForever` take the Trash item's `id`; `renameSpace` takes `name`; `setPageWidth` takes `width`; `emptyTrash` takes nothing |
 | `move` | `folder`, `index` (-1 for the end) |
 | `relink` | `edits`: each page's `path`, `before`, `after`; a page is written only if it still reads as `before`; `missed` lists the rest |
 | `attach`, `attachData` | `source` (any file, by its whole path; a relative one is refused) copied into `.bava/attachments`, or `data` (base64) saved as `name` or `Pasted image <date> <time>.png` |
@@ -172,8 +180,9 @@ template name taken in its group is `exists`.
 - **Codes** (`internal/space/errors.go`, worded by the frontend as
   `space.error.*`): `exists`, `nameEmpty`, `nameSlash`, `nameDot`,
   `nameReserved`, `intoItself`, `notFolder`, `onlyPage`, `outside`,
-  `throughLink`, `notSpace`, `changed`, `notAttachment`, `notPage`, plus
-  `revealUnavailable` from `Reveal`. Other failures have an empty `code` and
+  `throughLink`, `notSpace`, `changed`, `notAttachment`, `notPage`,
+  `notImport`, plus `revealUnavailable` from `Reveal` and `cancelled` from a
+  stopped task (`internal/app/import.go`). Other failures have an empty `code` and
   `error` is shown as is.
 
 ## ExportService
@@ -223,9 +232,9 @@ nested more than 256 deep, is refused.
 |---|---|
 | `List()` | `IconsResult` (`icons`, `error`): each icon's `name`, cleaned `svg` and `darkSvg`, by name. A file that is not a whole SVG, and a dark copy with no icon, are left out. Text, not bytes: an icon is a small drawing. The whole library is sent each time it is read (opening Custom, after a change), so a library of icons carrying large embedded pictures costs that much each time; each file is at most 1 MB |
 | `Add()` | `AddResult` (`added`, `problems`, `error`): asks for SVG files and copies them in, cleaned; a name taken gets a number; a dark copy goes with its icon or to one already there without one. `problems` says, a line each, what could not be added (not an SVG, larger than 1 MB, a dark copy with nowhere to go). Cancelled: all empty |
-| `Rename(from, to)` | `Problem`: the icon and its dark copy renamed. Codes: `notFound`, `refused` (a name taken, empty, starting with a dot, ending in `.dark`, or holding a character a file name cannot) |
-| `Delete(name)` | `Problem`: the icon and its dark copy moved to the library's `.trash/`, under a free name. Code `notFound` |
-| `ShowFolder()` | `Problem`: the library's folder, made if new, in the file manager. Code `revealUnavailable` |
+| `Rename(from, to)` | `Problem`: the icon and its dark copy renamed. Codes: `notFound`, `unavailable` (no library folder), `refused` (a name taken, empty, starting with a dot, ending in `.dark`, or holding a character a file name cannot) |
+| `Delete(name)` | `Problem`: the icon and its dark copy moved to the library's `.trash/`, under a free name. Codes `notFound`, `unavailable`, `refused` |
+| `ShowFolder()` | `Problem`: the library's folder, made if new, in the file manager. Codes `unavailable` (the folder cannot be found or made), `revealUnavailable` |
 
 ## MenuService
 
@@ -260,12 +269,12 @@ without a handler or the reverse. Unknown ids are ignored.
 | `canPasteStyles` | with `hasSelection`, enables Paste Styles |
 | `hasLocked` | enables Unlock All |
 | `hasDocument` | enables Export |
-| `showsCanvas` | with `hasDocument`, enables Canvas ▸ Diagram ▸ D2 Diagram and Canvas ▸ Picture |
+| `showsCanvas` | with `hasDocument`, enables the Canvas insert items: Diagram ▸ D2 Diagram, SQL Table and UML Class, Picture and Icon |
 | `hasSpace` | enables New Folder, Trash, Space Settings and Import |
 | `objectSnap` | ticks Canvas ▸ Snap to Objects |
+| `recents` | rebuilds Open Recent; empty shows a disabled placeholder |
 
 Which items each state enables is the `when` of each item in `spec.json`; this table follows it.
-| `recents` | rebuilds Open Recent; empty shows a disabled placeholder |
 
 Checks and enablement are set on the items directly; the menu is rebuilt
 (`Menu.Update`, main thread) only when `recents` changes. Calling it before
@@ -291,11 +300,9 @@ stack or content. A panic inside Wails' `InvokeSync`, or in its window-event
 and event hooks, ends the process instead; the next launch reports the
 unexpected exit.
 
-Every path the user picks through a dialog, or drops, is kept for a store's sandbox (`internal/access`).
-
 ## AgentService
 
-The page's side of the agent plug: an MCP server on `127.0.0.1` (`internal/agent`), the second place Bava touches the network after the web card fetch, on loopback only, behind the connection code, while AI settings allow agents. Nothing reaches beyond this computer.
+The page's side of the agent plug: an MCP server on `127.0.0.1` (`internal/agent`), on loopback only, behind the connection code, while AI settings allow agents. Nothing reaches beyond this computer.
 
 | Method | Returns |
 |---|---|
@@ -328,7 +335,7 @@ The connection code is a credential: it crosses this binding only to be shown an
 
 ## ModelService
 
-The models AI settings set up: a model app on this computer, and online services with the user's keys. It calls an address the user left in AI settings, and only when asked: on Connect, on choosing a model, and on Check key. It never looks for an app by itself and never calls another address. With the chat, this is the third place Bava touches the network, on an address the user chose. An online model's key goes only to its own address, never follows a redirect, and is never read from the environment.
+The models AI settings set up: a model app on this computer, and online services with the user's keys. It calls an address the user left in AI settings, and only when asked: on Connect, on choosing a model, and on Check key. It never looks for an app by itself and never calls another address. With the chat, this is how Bava reaches a model, on an address the user chose. An online model's key goes only to its own address, never follows a redirect, and is never read from the environment.
 
 | Method | Returns |
 |---|---|
@@ -354,7 +361,7 @@ A chat with that model (`internal/chat`). The model gets the agent's menu, run a
 | `Retry(space, id, draft)` | the same, answering the chat's last message again |
 | `Continue(space, id)` | the same, carrying on a reply paused at its step limit for 20 more steps from the chat as it stands; no message is sent. A chat near three quarters of its room is summarised first, the whole job if need be, and the model is then told to carry on from the summary. When the last reply did not pause, an `error` event says so and nothing is sent |
 | `Stop(id)` | nothing: the reply ends; what it did stays. A reply paused at its step limit ends here: its pages are given back and `done` comes with `stopped` |
-| `Pick(kind)` | `{kind, name, path}` from the system picker for a `folder`, `file` or `picture`, readable until Bava quits; empty when cancelled |
+| `Pick(kind)` | `{kind, name, path}` from the system picker for a `folder`, `file` or `picture`, readable until Bava quits; empty when cancelled; a returned error when no picker is available |
 
 ### `chat:event` (Go to frontend)
 

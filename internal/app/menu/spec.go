@@ -226,7 +226,7 @@ var knownRoles = map[string]bool{
 
 // RoleAccelerators are the shortcuts Wails binds on a role itself, which never
 // appear in spec.json. Read from wails/v3/pkg/application/menuitem_roles.go at
-// beta.20. They take part in the uniqueness check: a spec item bound to ⌘H
+// the version go.mod pins; re-read it at every Wails bump. They take part in the uniqueness check: a spec item bound to ⌘H
 // would silently lose to Hide.
 //
 // Only roles the spec is allowed to use are listed. The Delete role is absent
@@ -247,7 +247,7 @@ var RoleAccelerators = map[string]string{
 	"BringAllToFront":  "",
 }
 
-// KnownRole reports whether role is one Wails v3 beta.20 defines.
+// KnownRole reports whether role is one the pinned Wails v3 defines.
 func KnownRole(role string) bool {
 	return knownRoles[role]
 }

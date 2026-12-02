@@ -67,11 +67,6 @@ reserves room with `--size-titlebar-inset-start` under
 without Shift or Option may be native (`nativeOn: ["darwin"]`), and the page's
 matcher must stand down.
 
-## Release builds discard Wails' logs
-The production `DefaultLogger` writes to `io.Discard`; Bava passes
-`Options.Logger`. Wails logs bound-call arguments at debug, so never give it a
-logger that records debug or attribute values.
-
 ## The default PanicHandler exits
 Bava's `app.PanicHandler` logs, emits `app:error` and carries on, except inside
 `InvokeSync*` (the caller would block forever, so it exits). Window-event and
@@ -97,7 +92,6 @@ to call `Page.printToPDF`. At every Wails bump, CI's `export-proof` walk is the
 check.
 
 ## A cancelled call never hears from Go
-
 A bound call's own `cancel()` rejects its promise at once (a `CancelError`)
 and drops whatever Go returns, while Go may still be undoing. A long task the
 user can stop takes a `run` name instead, and `SpaceService.Cancel(run)`

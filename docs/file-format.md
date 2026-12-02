@@ -11,7 +11,7 @@ A Bava file is **Markdown**, holding a document and a canvas:
 
 Events arrive over HTTP and are written to the queue.
 
-```d2 id=write-path
+```d2
 writer -> queue -> postgres
 ```
 
@@ -29,7 +29,7 @@ writer -> queue -> postgres
    written; a D2 diagram inserts ordinary shapes and keeps no D2.
 2. **The canvas block**: one fenced `bava-canvas` block of pretty-printed
    JSON, last in the file after one blank line, written only when the canvas
-   has elements.
+   has elements or keeps unknown top-level keys from a newer version.
 
 One file, not a sidecar, so renaming, copying or committing it never separates
 the canvas from its document. A page copied out of its Space can lose only its
@@ -117,7 +117,7 @@ block, e.g. `<!-- bava: color=red background=yellow -->`.
 |---|---|---|
 | `list=a`, `list=i` | numbered list | letters or roman numerals (elsewhere kept as written) |
 | `color=<swatch>`, `background=<swatch>` | paragraph, heading, list, quote | colours |
-| `color`, `icon=<emoji>` | `[!note]` callout | custom callout |
+| `color`, `background`, `icon=<emoji>` | `[!note]` callout | custom callout |
 | `wrap`, `caption` | code block | wrapping; a caption under it |
 | `width`, `ratio`, `align`, `caption`, `poster`, `loop`, `muted` | image, video | Images and videos |
 | `embed`, `page` | image | Canvas embeds |
@@ -383,7 +383,7 @@ Every element has `id`, `type`, `x`, `y`, `w`, `h`, `z`.
 | `text` | `text`, `measuredWidth`, `measuredHeight`; takes `color` |
 | `code` | `code`, `language`, `measuredWidth`, `measuredHeight` |
 | `frame` | optional `label`; takes `stroke`, `color` |
-| `group` | `children`: element ids |
+| `group` | `children`: element ids; optional `label` |
 | `image` | `file`: a picture in `.bava/attachments/`, by name, never a path |
 | `icon` | `icon`: a bundled or custom icon, by name, never its drawing; optional `label` |
 | `table`, `class` | `name`, `rows`: a SQL table, a UML class |
@@ -413,7 +413,7 @@ malformed literals draw as the default and are kept.
 
 | Key | Value | Absent | Elements |
 |---|---|---|---|
-| `strokeWidth` | 1, 2, 4 | 2 | shapes, `line`, `arrow`, `stroke`, `frame` |
+| `strokeWidth` | 1, 2, 4 | 2 | shapes, `line`, `arrow`, `stroke`, `frame`, `table`, `class` |
 | `strokeStyle` | `solid`, `dashed`, `dotted` | `solid` | as above |
 | `edges` | `sharp`, `round` | `sharp` | `rect`, `diamond`, `hexagon`, `parallelogram`, `line` |
 | `opacity` | 0 to 100 | 100 | all |
@@ -567,8 +567,8 @@ drawing; Bava pastes it back by its name, as the file stores it.
 ## Spaces
 
 A folder opened as the home of its pages: folders, `.md` pages (ordinary Bava
-files) and a hidden `.bava/` (`space.json`, `attachments/`, `templates/`,
-`trash/`), created on first open. A nested folder with its own `.bava/` is not
+files) and a hidden `.bava/`: `space.json`, created on first open, and
+`attachments/`, `templates/` and `trash/`, each created when first needed. A nested folder with its own `.bava/` is not
 a Space.
 
 ### `.bava/space.json`
@@ -622,8 +622,13 @@ Every file pages show or link to, one folder per Space.
 
 ## Not in a file
 
-- Cursor, zoom, pane widths, view mode, recent Spaces and files, a Space's
-  open folders and last page: per viewer, in `localStorage`.
+- Per viewer, in `localStorage`: `bava.view` (view mode, the Files and AI
+  panes, the Files and Media sections folded, the Media section's share),
+  `bava.theme`, `bava.pane-sizes` (pane widths), `bava.recents` (recent
+  Spaces and files), `bava.space.expanded:<root>` (a Space's open folders),
+  `bava.space.lastPage:<root>` (its last page), `bava.lastSpace` (the Space
+  open last) and `bava.folds:<page>` (which of a page's toggles are folded).
+  Cursor and zoom are not kept.
 - Chats: one file per chat, `<data dir>/bava/chats/<Space>/<id>.jsonl`, the
   data directory being Application Support on macOS, `%APPDATA%` on Windows
   and `$XDG_DATA_HOME` (else `~/.local/share`) on Linux. `<Space>` is the
@@ -649,12 +654,38 @@ Every file pages show or link to, one folder per Space.
 - Folders and files the user allowed Bava to reach, inside a store's
   sandbox: `access.json` beside the settings, each a path and, on macOS, a
   security-scoped bookmark. Deleting it only means choosing them again.
-- Online models in settings: `onlineModels` as `[{id, name, service,
-  address, model, room, roomSet}]`, never a key; `aiConsent` and
-  `aiConsentAt`; `activeModel`, `local` or an online model's id. Each key is
-  in the password safe as `online:<id>`.
 - Settings: `settings.json` in Bava's config folder, `bava/` in the
   platform config directory (inside the sandbox's own home in a store build).
+  A missing, unreadable or malformed file reads as the defaults; a value
+  that makes no sense reads as its default (`autosaveDelayMs` out of range
+  as the nearest end). Keys:
+
+  | Key | Value | Default |
+  |---|---|---|
+  | `debounceMs` | quiet period before a D2 render, ms | 250 |
+  | `layoutEngine` | `tala`, `dagre`, `elk` | `tala` |
+  | `autosave` | `off`, `afterDelay`, `onFocusChange` | `off` |
+  | `autosaveDelayMs` | 200 to 60,000 | 1000 |
+  | `verboseLogging` | bool | false |
+  | `arrowBinding` | bool | true |
+  | `midpointSnap` | bool | true |
+  | `objectSnap` | bool | false |
+  | `pageWidth` | `narrow`, `wide`, `full` | `wide` |
+  | `allowAgents` | bool | false |
+  | `agentPort` | 1024 to 65535 | 7341 |
+  | `allowAIEdits` | bool | false |
+  | `localApp` | `ollama`, `lmstudio`, `other` | empty (none set up) |
+  | `localAddress` | where that app listens | empty |
+  | `localModel` | the model chats use | empty |
+  | `localRoom` | tokens a chat may hold | 4096 |
+  | `localRoomSet` | bool: the user typed `localRoom` | false |
+  | `localSees` | `yes`, `no`, `unknown` | `unknown` |
+  | `onlineModels` | `[{id, name, service, address, model, room, roomSet}]`, never a key; each key is in the password safe as `online:<id>` | none |
+  | `aiConsent`, `aiConsentAt` | bool; RFC 3339 | false; empty |
+  | `activeModel` | `local` or an online model's id | `local` |
+- Logs: `~/Library/Logs/Bava` on macOS, `%LOCALAPPDATA%\Bava\logs` on
+  Windows, `$XDG_STATE_HOME/bava/logs` (else `~/.local/state/bava/logs`) on
+  Linux.
 - The custom icon library: `icons/` in the same folder, every Space's.
   Plain SVG files, `<name>.svg` and its dark copy `<name>.dark.svg`, added
   cleaned; `icons/.trash/` holds deleted ones. A page names a custom icon

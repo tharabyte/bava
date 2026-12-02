@@ -4,7 +4,7 @@ import { LANGUAGES, loadParser, resetLanguageCache } from './languages';
 import { toRuns } from './highlight';
 
 describe('the languages a code block offers', () => {
-  it('lists the set that was agreed', () => {
+  it('lists its languages in order', () => {
     expect(LANGUAGES.map((language) => language.name)).toEqual([
       'javascript',
       'typescript',

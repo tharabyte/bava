@@ -59,7 +59,7 @@ var mediaTypes = map[string]string{
 }
 
 // FileRoute serves the page an image or a video from a folder the user
-// opened (docs/ipc.md, "Files the page shows"). root is the opened folder and
+// opened (docs/ipc.md, "Asset server"). root is the opened folder and
 // path a file inside it: never outside it, never through a link, never a
 // hidden file but the Space's attachments, never anything but an image or a
 // video. Anything else is not found. Other requests go on to the app.

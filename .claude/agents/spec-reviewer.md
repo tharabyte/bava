@@ -46,6 +46,13 @@ against its rules. You never modify files. Absence of evidence is a finding.
 - Components presentational, focusable with `--color-focus-ring`, listed in `.ai/rules/design-system.md`.
 - The look: no one-sided coloured border, no accent colour, labels in `--font-label`, data in `--font-data`.
 
+## AI and logging
+- The AI changes only a page it has claimed; claims carry a holder (`agent` or `chat:<id>`) and the other holder may not change it.
+- Nothing goes to an online model before the user ticks the consent box.
+- Keys go only to the password safe (`online:<id>`): never settings, a log, an error or a chat file; error text passes through `model.Scrub`.
+- No page content in logs: no prose, D2, canvas text, prompts, replies, credentials, file paths or names.
+- A goroutine in `internal/app` starts through `app.Go`.
+
 ## Tests and docs
 - Behavior has a test written first; diagram changes have goldens (name each changed golden).
 - `check`, `lint`, `npm test` (exit code) output present; `npm run browser` output for anything drawn, changed references named.

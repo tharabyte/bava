@@ -16,7 +16,10 @@ Start Bava as if it had never run:
 
 - **macOS (App Store build):** delete `~/Library/Containers/com.tharabyte.bava`.
 - **Windows (Store build):** Settings ▸ Apps ▸ Bava ▸ Advanced options ▸ Reset.
-- **Linux (Flatpak):** delete `~/.var/app/com.tharabyte.bava`.
+- **Linux (Flatpak):** delete `~/.var/app/com.tharabyte.bava`. This also removes
+  the sealed file that holds Bava's keys.
+- **Saved keys:** on macOS delete the `com.tharabyte.bava` items in Keychain
+  Access; on Windows delete them in Credential Manager.
 
 ## Store sandboxes
 
@@ -36,11 +39,13 @@ Start Bava as if it had never run:
 - [ ] Quit and reopen: Bava returns to the last Space and page.
 - [ ] Rename a page in Finder or Explorer, come back: Bava follows the change.
 - [ ] Remove a Space from the start screen with "also delete data" on: its `.bava` folder is gone from disk.
+- [ ] File ▸ Open Recent in the native menu lists recent Spaces and files, and each opens.
 - [ ] Keyboard pass: the Space tree, switcher, start screen, Trash, Space settings and the section tabs.
 
 ## Page
 
 - [ ] Type, save, reopen: the page is as it was.
+- [ ] With a page open, change it in another editor and come back: Bava says the file changed on disk, and both Reload from disk and Keep mine do what they say.
 - [ ] Keyboard pass: the `/` menu, the bubble (Alt+F10 in, arrows along, Escape back), the block handle, the page's ⋯ and right-click menus, and the find bar (⌥⌘F lands in Replace).
 - [ ] Tags by keyboard: chips, their remove buttons, Add tag, the suggestions, Backspace in an empty field reaches the last chip.
 - [ ] Filtering a large Space by tags stays quick.
@@ -54,7 +59,7 @@ Start Bava as if it had never run:
 - [ ] Rotate with and without Shift: Shift snaps the angle.
 - [ ] Resize against other shapes with snapping on: it snaps; ⌘ moves freely. Alt+S ticks the menu item.
 - [ ] Hover the selection toolbar: each tooltip shows.
-- [ ] Double-click a line, and ⌘ double-click an arrow: both enter point editing; Shift-click, Alt, ⌘D and dragging a segment work there; ⌘Enter works from the menu key.
+- [ ] Double-click a line, and ⌘ double-click an arrow: both enter point editing; Shift-click, Alt, ⌘D and dragging a segment work there; Canvas ▸ Edit Points (⌘Enter) enters it from the menu too.
 - [ ] Arrow ends dropped on overlapping shapes, a locked shape and into a frame attach as expected; an attached arrow follows rotate, resize and nudge.
 - [ ] Text at a free arrow end, and "along" labels on vertical and leftward arrows, sit right.
 - [ ] A styled label looks the same while typing and after.
@@ -70,6 +75,7 @@ Start Bava as if it had never run:
 - [ ] Copy shapes and an arrow between them in one Bava window, paste in another: the same shapes, the arrow attached; on each system.
 - [ ] Paste text from a browser and from an email app onto the canvas: one text element, its lines kept, a long paragraph wrapped.
 - [ ] Copy shapes, then paste into a vector drawing app: the picture shows.
+- [ ] Canvas ▸ Copy as ▸ PNG and ▸ SVG, pasted into another app (an image editor, a document): the picture shows.
 - [ ] Drop a picture from the Finder, Explorer and a Linux file manager onto the canvas: it lands where dropped; a PDF dropped there stays out.
 - [ ] Paste a screenshot onto the canvas; drag a picture from Media onto it; Canvas ▸ Picture.
 - [ ] A canvas picture in a PDF export and in a frame embed; copy shapes with a picture into another Space and it comes along.
@@ -79,7 +85,7 @@ Start Bava as if it had never run:
 - [ ] A D2 diagram with `sql_table`, `class` and a column-to-column link arrives as tables, a class and an arrow on both rows.
 - [ ] A table and a class in a PDF export and a frame embed.
 - [ ] Canvas ▸ Icon and + ▸ Icon: General, Logos and Custom tabs, search, arrow keys and Enter place an icon; the grid scrolls on to more.
-- [ ] Icons stay sharp at 400% zoom, and in a PNG export at 4x.
+- [ ] Icons stay sharp at 400% zoom, and in a PNG export at 3x.
 - [ ] A logo set to Brand keeps its colour in dark theme; a line icon in ink turns light with the theme.
 - [ ] An icon's label: double-click to type, centred under it; a new size re-wraps it.
 - [ ] Icon ▸ Custom ▸ Add icons: the system's file dialog takes SVGs (in a store's sandbox too); an SVG with a script or a remote picture is added without them; Show folder opens the library; a file dropped there by hand shows next time Custom opens.
@@ -135,12 +141,14 @@ Start Bava as if it had never run:
 - [ ] The look on each system's webview, both themes; mono labels, sizes, dates and counts at real size.
 - [ ] Icons at 16px (Finder list, Windows taskbar, Linux launcher) and 1024px.
 - [ ] The mark in the title bar, the empty state and About.
+- [ ] Theme set to Follow system: change the system's theme while Bava runs, and Bava follows at once.
 
 ## Your own agent
 
 - [ ] With Allow agents on, an agent you run (such as a coding assistant's MCP client) connects with the address and code AI settings show, on each system and inside each store's package; with a new code, it is turned away until given the new one.
 - [ ] The agent reads, claims and changes a page that is open and one that is not; the open page goes read-only with the bar, the tree mark and the pane's list; Stop gives it back with the changes kept; ⌘Z on each page takes them back, the closed one after opening it.
 - [ ] Canvas text the agent adds to a closed page looks the same once the page is opened as the same text typed by hand.
+- [ ] With another program on the agent port, AI settings say the port is in use and offer to choose another; a new port works.
 - [ ] The Keychain, Credential Manager or the Flatpak portal keeps the code across a restart; on first use a Mac may ask once to allow Bava its own item.
 
 ## A model on this computer
@@ -160,6 +168,7 @@ Start Bava as if it had never run:
 ## Online models with your key
 
 - [ ] With a real key for each of OpenAI, Anthropic and Google, Check key lists the models; a chat answers, names its model and shows its tokens; on each system and inside each store's package.
+- [ ] One more service from the list (Other, pointed at any service that speaks the common format, or one of the rest) checks its key and answers a chat.
 - [ ] A wrong key, a spent quota and no connection each show their own words in the chat; the key appears in none of them, nor in Bava's log.
 - [ ] After adding a model, the key is in the Keychain (macOS), Credential Manager (Windows) or the sealed file (Flathub) and in no plain file; Remove and Withdraw take it out of each.
 - [ ] Withdraw asks first, then the models go from AI settings and the message box answers with the model on this computer.
@@ -168,3 +177,8 @@ Start Bava as if it had never run:
 
 - [ ] In a release build, a forced Go panic and a frontend exception both land in the log folder.
 - [ ] With several errors queued, Escape dismisses one and the next still shows.
+- [ ] Help ▸ Open Logs Folder opens the log folder in the system's file manager; Help ▸ Copy Diagnostics puts a report on the clipboard that holds no file names or page text.
+
+## Release build
+
+- [ ] The release build carries the generated list of third-party licences with their full texts, as `NOTICE` promises, and the fonts' licence beside them.

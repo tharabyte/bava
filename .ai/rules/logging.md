@@ -13,14 +13,15 @@ errors that quote input, log the kind of failure. `TestLogsNeverContainContent`
 must stay green; the `~` redaction is a backstop, not permission.
 
 ## Wails never gets the session logger
-It logs every bound call's arguments and result at debug level. It gets
-`Session.WailsLogger()`: warn and above, values replaced.
+Release builds' `DefaultLogger` writes to `io.Discard`, so Bava passes
+`Options.Logger`. Wails logs every bound call's arguments and result at debug,
+so it gets `Session.WailsLogger()`: warn and above, values replaced.
 
 ## Frontend errors carry kind and stack, never message
 Reports and the error dialog's details never include an error's message or a
 thrown value. Panic messages are written by code, so they are logged as is.
 
-## Every goroutine goes through `app.Go`
+## Goroutines in `internal/app` go through `app.Go`
 Wails does not recover Bava's own goroutines; an unrecovered panic ends the
 process unlogged. `app.Go` logs the stack, emits `app:error`, and carries on.
 

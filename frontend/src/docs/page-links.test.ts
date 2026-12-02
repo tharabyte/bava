@@ -145,7 +145,7 @@ describe('what links to a page, across the Space', () => {
   });
 });
 
-describe('links the review placed wrongly', () => {
+describe('links in quoted definitions and table cells', () => {
   const zeta = [{ from: 'b.md', to: 'Zeta.md' }];
   const rename = (src: string) => rewritePageLinks('r.md', src, zeta);
 
@@ -184,7 +184,7 @@ describe('a rewrite is checked by reading the page again', () => {
   });
 });
 
-describe("the fourth review's inputs", () => {
+describe('definitions and addresses written unusually', () => {
   const zeta = [{ from: 'b.md', to: 'Zeta.md' }];
   const rename = (src: string) => rewritePageLinks('r.md', src, zeta);
 

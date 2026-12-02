@@ -22,7 +22,7 @@ const button = (label: string) =>
   [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === label);
 
 describe('ErrorDialog', () => {
-  // As the mockup shows them: open, one label and value per line.
+  // The details show open, one label and value per line.
   it('shows the details as labels and values, and copies them', async () => {
     const onCopyDetails = vi.fn();
     setup({ onCopyDetails, details: 'Error id: a1b2c3d4\nError kind: TypeError' });

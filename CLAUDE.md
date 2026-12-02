@@ -73,9 +73,10 @@ Look versioned APIs up (Context7, gopls MCP, `docs/`); never recall them.
 ```
 docs/                 file format, IPC, shortcuts, testing, decisions
 .ai/rules/            glob-scoped rules (index.md maps them)
-.claude/plan/         roadmap;  .claude/work/  plans and specs
+designs/              design-system generators
 internal/             Go packages
-frontend/src/         canvas, docs, editor, components, styles, shell, files, ipc, i18n
+frontend/src/         canvas, docs, editor, components, styles, shell, files, ipc, i18n,
+                      ai, settings, brand, e2e, test
 frontend/tests/       browser tests;  tests/e2e/  CI end-to-end;  testdata/  goldens, references
 ```
 

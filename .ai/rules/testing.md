@@ -39,3 +39,7 @@ there and never answers.
 A `file` step checks what reached disk. Native accelerators are `menu` steps.
 `type` goes a character at a time, or typing shortcuts read it as a paste. The
 driver ships only under `-tags e2e` and `VITE_BAVA_E2E=1`.
+
+## A synthetic key event must be cancelable
+A test's `KeyboardEvent` needs `cancelable: true`, or `preventDefault` does
+nothing and a dialog closes.

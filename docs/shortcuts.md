@@ -85,14 +85,15 @@ check (`RoleAccelerators` in `internal/app/menu/spec.go`).
 |---|---|
 | `⌘W` / `Ctrl+W` | Close window |
 | `⌘M` / `Ctrl+M` | Minimise |
-| `⌃⌘F` | Enter full screen (unverified off macOS) |
+| `⌃⌘F` | Enter full screen |
 | `⌘H` / `⌥⌘H` | Hide Bava / hide others (macOS) |
 | `⌘Q` | Quit (macOS) |
 
 ## Reserved
 
-`⌘B`, `⌘I`, `⌘U`, `⌘E`, `⌘K`, `⌘/` and `⇧⌘X` belong to the Document; a test in
-`spec_test.go` fails if the menu takes one.
+`⌘B`, `⌘I`, `⌘U`, `⌘E`, `⌘K`, `⌘/` and `⇧⌘X` belong to the Document. A test
+in `spec_test.go` fails if a menu item's accelerator is one of them; a
+shortcut the page handles is not checked there.
 
 ## Canvas keys
 
@@ -112,6 +113,27 @@ the D2 diagram's editor.
 
 Insert panel (the rail's +): `↑↓←→` move, `Enter` inserts, `Esc` goes up or
 closes, `⌫` on an empty search goes up.
+
+In the insert panel's Icon category (also Canvas ▸ Icon):
+
+| Key | Action |
+|---|---|
+| `↑` `↓` | Move a row up or down the grid |
+| `←` `→` | Move one icon, while the search is empty (with words typed, they move the caret) |
+| `Enter` | Place the highlighted icon |
+| `⌫` on an empty search | Back to the panel's categories |
+| `Esc` | Clear the search; with none, back to the panel's categories |
+
+## In the command palette and search
+
+The command palette (`⇧⌘P`) and search (`⇧⌘F`) work the same way.
+
+| Key | Action |
+|---|---|
+| `↑` `↓` | Move between rows |
+| `Enter` | Run the command, or open the page at its match |
+| `Esc`, or a click outside | Close |
+| `Tab` | Stays in the field |
 
 ## In a canvas code block's editor
 
@@ -275,5 +297,3 @@ Canvas ▸ Tools.
 ## Caveats
 
 - The Delete hint shows `⌫` everywhere; on Windows and Linux it is Backspace.
-- Not yet checked at a running window: how tab-separated hints render in each
-  native menu, and every row on Windows and Linux.

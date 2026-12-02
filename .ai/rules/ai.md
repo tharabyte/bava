@@ -33,7 +33,7 @@ debounce and goldens.
 
 ## Consent is one general statement
 In AI settings, before the first online model, with an unticked box; no
-company named, nothing asked per message (`.claude/work/specs/ai-foundation.md`).
+company named, nothing asked per message.
 
 ## The model asks, Bava acts
 The model only names tools from Bava's fixed menu; Bava runs them. It changes
@@ -69,7 +69,8 @@ window's and the worker's.
 Bava measures text, builds page-link addresses, writes date chips, numbers
 footnotes, routes arrows and sizes shapes. Colours are swatches and sizes
 Bava's steps; a literal colour or off-step size from the model is refused.
-What each block and element allows: `ai-foundation.md` decisions 28 and 29.
+What each block and element allows: `ai/document-rules.ts` and
+`ai/canvas-rules.ts`.
 
 ## Nothing that loads from the web is added
 Web links, web cards, pictures and videos by address, and raw HTML can only be

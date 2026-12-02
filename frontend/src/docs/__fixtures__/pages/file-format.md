@@ -1,27 +1,19 @@
 # File format
 
-What Bava writes to disk, and the rules that keep it readable for longer than
-Bava exists.
-
-**Status:** specified 2026-09-17, ahead of the code that writes it. Both
-halves are built: the canvas block and the document (below). There is no
-`diagram` element: Diagram from Code converts D2 into ordinary shapes and
-arrows, and keeps no source.
+What Bava writes to disk: enough to read and edit a Bava file without Bava.
 
 ## The shape
 
-A Bava file is **Markdown**. One file holds a document and a canvas.
+A Bava file is **Markdown**, holding a document and a canvas:
 
 ````markdown
 # Ingest pipeline
 
 Events arrive over HTTP and are written to the queue.
 
-```d2 id=write-path
+```d2
 writer -> queue -> postgres
 ```
-
-More prose.
 
 ```bava-canvas
 {
@@ -33,202 +25,135 @@ More prose.
 ```
 ````
 
-Three parts, in this order:
+1. **Prose**: ordinary Markdown. A fenced `d2` block in it is prose, kept as
+   written; a D2 diagram inserts ordinary shapes and keeps no D2.
+2. **The canvas block**: one fenced `bava-canvas` block of pretty-printed
+   JSON, last in the file after one blank line, written only when the canvas
+   has elements or keeps unknown top-level keys from a newer version.
 
-1. **Prose**: ordinary Markdown. What every other editor sees first.
-2. **Diagram blocks**, if the user wrote any: fenced `d2`, part of the prose
-   and kept as written. No element refers to them.
-3. **The canvas block**: one fenced `bava-canvas` block, last in the file.
-
-### Why one file rather than a sidecar
-
-The alternative (`notes.md` plus `notes.canvas`, or the canvas kept in a
-hidden folder beside it) keeps the Markdown pristine, and loses the user's
-work silently. Rename the file in Finder, copy one file to a USB stick,
-`git add notes.md`: the canvas is gone and nothing says so. For an app whose
-premise is that these are the user's files, to be used with any tool, that is
-not an edge case.
-
-A trailing fenced block cannot be separated from its document by any of those
-actions, and every Markdown tool preserves a fenced block whose language it
-does not recognise.
-
-This holds with Spaces (below). A Space's `.bava/` folder keeps what belongs
-to the Space as a whole (page order, the Trash and attachments), never a page's text or canvas. The one thing that can be
-separated from a page copied on its own is its attachments: a trade-off
-accepted knowingly (`.claude/work/specs/08-documents.md`, decision 10),
-never silent (a missing attachment says so), and covered by exporting the
-page with its files.
-
-The cost is accepted knowingly: a JSON block at the end of a human document.
+One file, not a sidecar, so renaming, copying or committing it never separates
+the canvas from its document. A page copied out of its Space can lose only its
+attachments, and a missing attachment says so.
 
 ## The document
 
-**Status:** specified 2026-09-27 for Milestone 8.2, and for 8.3a's callouts,
-toggles, code blocks, equations, footnotes, contents and emoji, 8.3b's
-tables, and 8.3c's links between pages and date chips, each ahead of the
-code.
-
-The prose part of a page, everything before the canvas block, is edited as
-formatted text and written back as Markdown in one style. A page whose prose
-and settings are not changed is saved exactly as it was read. A page written by
-hand or by another tool is tidied into that style the first time its prose is
-edited and saved: what it shows in any Markdown viewer stays the same, and a
-second save changes nothing.
+The prose is edited as formatted text and written back in one style. A page
+whose prose and settings are unchanged is saved byte for byte. A page written
+elsewhere is tidied on its first edited save: it renders the same, and a
+second save changes nothing. Text after the canvas block is kept; the first
+save moves the block after it.
 
 ### Front matter
-A page may open with a front matter block: lines between two `---` marks,
-first thing in the file, holding YAML. Bava keeps its own settings under a
-`bava:` key:
+
+YAML between two `---` lines, first in the file:
 
 ```markdown
 ---
 bava:
   locked: true
   width: wide
+tags: [launch, q4, road-map]
 title: Kept as it is
 ---
-# Launch plan
 ```
 
-- `locked`: `true` makes the page read-only until someone unlocks it.
-  Absent means unlocked.
-- `width`: `narrow`, `wide` or `full`, this page's own width. Absent means
-  the Space's default, else the user's own app setting.
-- Every other line, and every other key under `bava:`, is **kept as it is**,
-  in its order; a changed setting is rewritten on its own line. When Bava has
-  nothing to write under `bava:` it leaves the key out, and a front matter
-  that held only Bava's settings is not written. One written empty stays.
-- The block ends at a line that is `---` alone. A page that opens with `---`
-  and then an empty line opens with a divider, not front matter.
-- Its line endings are written as `\n`.
+| Key | Value | Absent means |
+|---|---|---|
+| `bava.locked` | `true`: read-only until unlocked | unlocked |
+| `bava.width` | `narrow`, `wide`, `full` | the Space's `pageWidth`, else the app setting |
+| `tags` | tags, below | none |
 
-### Bava's Markdown style
-Each block is separated from the next by one blank line; extra blank lines
-are not kept.
+- Every other line and key, inside `bava:` or not, is kept in order; a changed
+  setting is rewritten on its own line. With nothing to write, `bava:` is
+  omitted, and a front matter that held only Bava's keys is not written (one
+  written empty by hand stays).
+- The block ends at a line of `---` alone. A file opening with `---` then an
+  empty line opens with a divider.
+- Line endings are `\n`, except when only the header is rewritten: then the
+  page's own (`\r\n` stays).
+- **Tags** are lowercase without spaces. On read they are lowercased, each run
+  of spaces becomes `-` (`Road Map` is `road-map`), empties and repeats
+  dropped. Read as a flow list (quoted or not), a block list (`  - a`) or a
+  single value. Written only when changed: a flow list on the key's line
+  (last when new), double-quoted where YAML needs it, replacing the old lines;
+  no tags removes the key. A Space-wide tag rename, merge or delete rewrites
+  only this key; locked pages are skipped and named.
+
+### Markdown style
+
+Blocks are separated by exactly one blank line.
 
 | Block or mark | Written as |
 |---|---|
-| Heading 1 to 6 | `#` to `######` and a space |
-| Bulleted list | `- ` |
-| Numbered list | `1. ` for each item, counting up; from ten items on, the numbers are right-aligned (` 9.`, `10.`) and continuation lines indented to match |
-| To-do | `- [ ] ` and `- [x] ` |
+| Heading 1 to 6 | `#` to `######` and a space (setext becomes `#`) |
+| Bulleted list | `- ` (`*`, `+` become `-`) |
+| Numbered list | `1. ` counting up (`1)` becomes `1.`); from ten items right-aligned (` 9.`, `10.`), continuations indented to match; a list starting elsewhere keeps its first number |
+| To-do | `- [ ] `, `- [x] ` |
 | Quote | `> ` on each line |
 | Divider | `---` |
-| Line break in a block | a trailing `\` |
-| A line wrapped by hand inside a paragraph | joined with a space |
-| Nested list item | indented under its parent by the parent marker's width |
-| Bold, italic | `**bold**`, `*italic*` |
-| Strikethrough | `~~strike~~` |
-| Inline code | `` `code` `` |
-| Link | `[text](url)`; a link written by reference (`[text][ref]`) is written inline, and its definition stays where it was |
+| Line break | a trailing `\` |
+| Hand-wrapped line | joined with a space |
+| Nested list item | indented by the parent marker's width |
+| Bold, italic | `**bold**`, `*italic*` (`_` becomes `*`) |
+| Strikethrough, inline code | `~~strike~~`, `` `code` `` |
+| Link | `[text](url)`; a reference link is written inline, its definition left in place; `<email>` becomes a link |
 | Underline | `<u>text</u>` |
-| Text colour | `<span data-color="blue">text</span>` |
-| Highlight | `<span data-highlight="yellow">text</span>` |
+| Text colour, highlight | `<span data-color="blue">`, `<span data-highlight="yellow">` |
+| Emoji | the character (`🚀`), never `:rocket:` |
 
-Colours are the canvas's swatch names, so they follow the theme; an unknown
-name is kept and shows uncoloured.
-
-Setext headings (a line underlined with `===` or `---`) are written as `#`
-headings, `*` and `+` bullets as `-`, `1)` numbers as `1.`, `_` emphasis as
-`*`, and an email in angle brackets as a link to it. Typed text that Markdown
-would read as something else is escaped with a backslash: `*`, `_`, `[`, `]`,
-`` ` ``, `~`, `\`, a `<` that would start a tag, a `&` that starts an entity, and `$`.
-An entity in the file (`&amp;`, `&copy;`, `&nbsp;`) is written as the
-character it stands for.
-
-Inline HTML Bava does not know (`<kbd>`, `<sup>`, a comment, a `<u>` never
-closed) is kept as it is, in its place in the text. An image inside a line of text
-is kept as written too; an image alone on its line is a media block (below).
-A numbered list that starts at another number keeps its first
-number.
+- Colours are swatch names (see Colours); unknown ones are kept, uncoloured.
+- Typed text is `\`-escaped where Markdown would read syntax: `*`, `_`, `[`,
+  `]`, `` ` ``, `~`, `\`, `$`, a `<` opening a tag, a `&` starting an entity.
+  Entities in the file (`&amp;`, `&nbsp;`) are written as their characters.
+- Unknown inline HTML (`<kbd>`, a comment, an unclosed `<u>`) and an image
+  inside a line of text are kept in place.
 
 ### Invisible marks
-Formatting a block that Markdown has no form for is written as an HTML comment
-on the line just before the block. Every Markdown viewer hides it, and the
-block itself stays ordinary Markdown.
 
-```markdown
-<!-- bava: list=a -->
-1. First, shown as a.
-2. Second, shown as b.
+Formatting Markdown cannot express is an HTML comment on the line before the
+block, e.g. `<!-- bava: color=red background=yellow -->`.
 
-<!-- bava: color=red background=yellow -->
-A paragraph in red on yellow.
-```
+| Key | On | Meaning |
+|---|---|---|
+| `list=a`, `list=i` | numbered list | letters or roman numerals (elsewhere kept as written) |
+| `color=<swatch>`, `background=<swatch>` | paragraph, heading, list, quote | colours |
+| `color`, `background`, `icon=<emoji>` | `[!note]` callout | custom callout |
+| `wrap`, `caption` | code block | wrapping; a caption under it |
+| `width`, `ratio`, `align`, `caption`, `poster`, `loop`, `muted` | image, video | Images and videos |
+| `embed`, `page` | image | Canvas embeds |
+| `card`, `card=extended`, `description`, `icon`, `image` | link | Cards |
+| `contents`, `/contents` | own line | Contents block |
 
-- `list=a` or `list=i`: a numbered list shown with letters or roman numerals.
-- `color=<swatch>` and `background=<swatch>`: a paragraph, heading, list or
-  quote in a text colour and on a background.
-- A mark with a key Bava does not know is kept, with that key, on the block;
-  known keys are written first. `list` on a block that is not a numbered list
-  is kept as written.
-- `toggle` on a heading was a toggle heading in earlier versions; Bava no
-  longer folds headings, so it is kept as written, as any unknown key.
-- `wrap` and `caption="…"`: a code block's settings (below).
-- `width`, `ratio`, `align` and `caption="…"`: an image's or a video's
-  settings; `poster`, `loop` and `muted`: a video file's (below).
-- `card` or `card=extended`, and a web card's `description="…"`,
-  `icon="<file>"` and `image="<file>"`: a link shown as a card (below).
-- `color=<swatch>` and `icon=<emoji>` on a note callout: a custom callout
-  (below).
-- A value with spaces is quoted (`caption="Start the server"`). Inside the
-  quotes, `&`, `"` and `--` are written `&amp;`, `&quot;` and `&#45;&#45;`, so
-  the value can never end the comment.
-- A mark with no block after it that can carry one (before a divider or a kept
-  block, or at the end) is kept as it is, where it was.
+- Unknown keys are kept on the block, after the known ones (`toggle` on a
+  heading included: headings never fold).
+- Values with spaces are quoted (`caption="Start the server"`); inside, `&`,
+  `"`, `--` are written `&amp;`, `&quot;`, `&#45;&#45;`.
+- A mark with nothing after it that can carry it (before a divider or kept
+  block, or at the end) is kept in place.
 
 ### Callouts
-A quote whose first line is a kind in brackets. Other Markdown editors draw
-all five; GitHub draws Note and Warning and shows the others as quotes.
 
-```markdown
-> [!warning]
-> Back up before migrating.
+A quote opening with a kind: `> [!warning]` then `> Back up first.`
 
-<!-- bava: color=purple icon=🚀 -->
-> [!note]
-> A custom callout: your colour and icon, shown only in Bava.
-```
-
-- The kinds: `info`, `note`, `success`, `warning`, `error`, in lower case.
-  Another kind (`[!tip]`, `[!NOTE]`) is kept as written and shown as the
-  nearest of the five, or as a note.
-- Text after the marker on its first line is a title (`> [!info] Heads up`),
-  and `-` or `+` straight after the brackets folds it in other Markdown
-  editors; both are kept as written.
-- A custom callout is `[!note]` with `color` and `icon` in the mark above it.
-- The callout's first block follows the marker's line directly when it is
-  plain text, and after a `>` line otherwise, so it is never read as more of
-  that line.
+- Kinds: `info`, `note`, `success`, `warning`, `error`, lowercase. Others
+  (`[!tip]`, `[!NOTE]`) are kept and shown as the nearest kind, or a note.
+  Some viewers draw only some kinds.
+- Text after the marker is a title; `-` or `+` after the brackets is kept.
+- A custom callout is `[!note]` with `color` and `icon` in its mark.
+- The first block follows the marker line directly when plain text, else
+  after a `>` line.
 
 ### Toggles
-A **toggle list** is HTML's fold box, which GitHub and most viewers draw:
 
-```markdown
-<details>
-<summary>What ships on Friday</summary>
+`<details>`, a `<summary>` line, a blank line, any blocks, `</details>`.
 
-The editor, the tree and the Trash.
-
-</details>
-```
-
-- The summary is one line of plain text, with `&`, `<` and `>` written as
-  `&amp;`, `&lt;` and `&gt;` (formatting inside `<summary>` shows as its raw
-  marks on GitHub); the content is any blocks. `<details open>` is kept, and
-  makes it start open. A `<details>` whose content does not start after a
-  blank line is kept as written.
-
-A toggle list is the only fold: a heading never folds. A heading carrying the
-`<!-- bava: toggle -->` mark of earlier versions keeps it, as written.
-
-Whether a toggle is folded is **never written**: Bava remembers it on this
-computer. One it has no memory of starts folded, unless the file says `open`.
+- The summary is plain text with `&`, `<`, `>` as entities. `<details open>`
+  is kept and starts open. Content not starting after a blank line is kept as
+  written.
+- Folded state is never written: Bava remembers it per computer; unknown
+  toggles start folded unless `open`. Headings never fold.
 
 ### Code blocks
-A fence with a language. The mark above holds a block's wrap switch and its
-caption, shown under the block in Bava only:
 
 ````markdown
 <!-- bava: wrap caption="Start the server" -->
@@ -237,89 +162,55 @@ func main() {}
 ```
 ````
 
-- The fence is written with backticks, three or as many more as the code
-  needs. A `~~~` fence is written with backticks.
-- The language is the first word after the fence; anything after it on that
-  line is kept as written. A block with no language is plain text.
-- The code is kept byte for byte, tabs and trailing spaces included.
-- A fence whose opening line holds a backtick is written with tildes (`~~~`),
-  which is the only fence that allows one.
-- A block indented four spaces is written as a fence, and an empty block as a
-  fence around one empty line.
-- In a tight list, an item's code block, list, quote, heading or equation
-  follows its text with no blank line. When an item holds any other block
-  after its first, the whole list is written loose.
+- Backtick fences, three or as many as the code needs; `~~~` becomes
+  backticks unless the opening line holds a backtick.
+- The language is the first word after the fence, the rest of the line kept;
+  none means plain text. The code is kept byte for byte.
+- Indented blocks become fences; an empty block is a fence round one empty
+  line.
+- In a tight list an item's code block, list, quote, heading or equation
+  follows its text directly; any other block after an item's first makes the
+  whole list loose.
 
 ### Equations
-TeX, drawn in Bava and by GitHub and other Markdown editors:
 
-```markdown
-The area is $\pi r^2$.
+Inline `$\pi r^2$`; blocks with `$$` on their own lines (a one-line `$$…$$`
+block is rewritten that way).
 
-$$
-\int_0^1 x^2\,dx = \tfrac{1}{3}
-$$
-```
-
-- `$$` blocks are written with `$$` on lines of their own; a one-line
-  `$$…$$` block is written that way too.
-- Inline `$…$` is kept exactly as written, TeX included. A `$` preceded by an
-  odd run of backslashes is part of the TeX, not its end. TeX edited in Bava
-  is kept on one line, trimmed, with any `$` in it escaped; a block's TeX
-  never holds a line of `$$` alone.
-- `$$…$$` inside a line (display maths in some other editors) is kept as
-  written.
+- Inline TeX is kept as written; a `$` after an odd run of backslashes is TeX.
+  TeX edited in Bava is one trimmed line with `$` escaped. A block never holds
+  a `$$` line. `$$…$$` inside a line is kept as written.
 
 ### Footnotes
-A reference `[^label]` in the text and its note `[^label]: …`, which GitHub
-and other Markdown editors draw as numbered notes.
 
-```markdown
-Bava keeps files plain.[^1]
+`text.[^1]` and `[^1]: The note.`
 
-[^1]: No database, no container.
-```
+- Labels are kept; a new footnote takes the next free number.
+- Notes go after the last block, in order of first reference, a blank line
+  apart; later paragraphs indented four spaces.
+- An unreferenced note is kept, last. One whose last reference was deleted in
+  Bava is dropped on save.
 
-- Labels are kept as written; a new footnote takes the next free number.
-- Notes are written after the page's last block, in the order they are first
-  referred to, one blank line apart. A note of several paragraphs indents its
-  later ones by four spaces.
-- A note nothing refers to is kept, after the others.
-- A note whose last reference is deleted in Bava is left out when the page is
-  saved. Until then it stays, so a sentence cut and pasted elsewhere keeps its
-  note.
-
-### The contents block
-The page's headings as a list of links, written out between two marks so
-every viewer shows a working list. Bava rewrites the list on every save.
+### Contents block
 
 ```markdown
 <!-- bava: contents -->
 
 - [Goals](#goals)
-- [Timeline](#timeline)
   - [Beta](#beta)
 
 <!-- bava: /contents -->
 ```
 
-- Anchors are GitHub's: lower case, spaces as `-`, punctuation other than `-`
-  and `_` dropped, and `-1`, `-2` after a heading's name when it repeats.
-- A blank line sets the list apart from each mark; without it, some readers
-  take the closing mark into the list's last item.
-- The list between the marks is Bava's to write: an edit made there by hand
-  is replaced on the next save. Anything but one list between the marks is
-  kept as written, marks included, and shows as text.
-
-### Emoji
-Written as the character itself (`🚀`), never as a `:rocket:` code.
+- Rewritten on every save; hand edits inside are replaced. Anything but one
+  list between the marks is kept as written, marks included.
+- Anchors: lowercase, spaces as `-`, punctuation other than `-`, `_` dropped,
+  `-1`, `-2` appended to repeats. A blank line separates the list from each
+  mark.
 
 ### Tables
-A table is written in one of two forms, chosen on each save by what the
-table uses.
 
-**A Markdown table**, while it has only a header row, cell text and column
-alignment. GitHub and most Markdown editors draw it:
+A Markdown table while it has only a header row, cell text and alignment:
 
 ```markdown
 | Name | Role   | Hours |
@@ -327,16 +218,12 @@ alignment. GitHub and most Markdown editors draw it:
 | Ana  | Design | 12    |
 ```
 
-- Alignment is the header line's colons: `:---` left, `:---:` centre,
-  `---:` right; `---` is none.
-- A `|` in a cell is written `\|`; a line break is `<br>`, a closing one
-  included. Spaces at a cell's edges are not written; readers trim them.
-- Cells are padded to line up in a plain editor; the padding carries no
-  meaning.
+- Alignment: `:---` left, `:---:` centre, `---:` right, `---` none. A `|` in
+  a cell is `\|`, a line break `<br>`. Padding is cosmetic; edge spaces are
+  not written.
 
-**An HTML table**, as soon as the table has a merged cell, a cell colour, a
-column width, a header column or no header row. GitHub and other Markdown
-editors draw it too:
+HTML once it has a merged cell, a cell colour, a column width, a header column
+or no header row:
 
 ```html
 <table>
@@ -346,542 +233,466 @@ editors draw it too:
 </table>
 ```
 
-- Only `table`, `colgroup`, `col` (`width` in pixels), `thead`, `tbody`,
-  `tr`, `th` and `td` are read, with `colspan`, `rowspan`, `align` (`left`,
-  `center`, `right`) and `data-background` (a swatch name) on cells.
-- A cell is a header cell (`th`) in the header row, the header column, or
-  both.
-- Inside a cell, formatting is HTML: `<strong>`, `<em>`, `<u>`, `<s>`,
-  `<code>`, `<a href title>`, `<span data-color>`, `<span data-highlight>`,
-  `<br>` and inline `$…$`. A footnote reference is `[^label]`; an image is
-  kept as written; other inline HTML (`<kbd>`) is kept as written. Entities
-  are decoded, and `&`, `<`, `>`, `$` and `[` in text are written as
-  entities so they read back as text.
-- Spans are at least 1, and the cells must fill the grid exactly: every row
-  as wide as the others, no cell overlapping another, no span running past
-  the last row. Anything else is kept as written.
+- Read: `table`, `colgroup`, `col` (`width` px), `thead`, `tbody`, `tr`,
+  `th` (header row and column), `td`; on cells `colspan`, `rowspan` (at least
+  1), `align` (`left`, `center`, `right`), `data-background` (swatch).
+- In cells: `<strong>`, `<em>`, `<u>`, `<s>`, `<code>`, `<a href title>`,
+  `<span data-color>`, `<span data-highlight>`, `<br>`, `$…$`, `[^label]`;
+  images and other inline HTML kept as written. Entities decoded; `&`, `<`,
+  `>`, `$`, `[` written as entities.
 
-A cell holds one line of formatted text, with line breaks, never a list or
-another block. A table Bava cannot hold exactly is kept as written:
-an HTML table with anything else in it, a Markdown table with a row longer
-than its header (other readers drop the extra cells), and any table whose
-cells hold blocks.
+A cell holds one line of formatted text. Kept as written: an HTML table with
+anything else or a grid that does not fill exactly, a Markdown table with a
+row longer than its header, any table whose cells hold blocks.
 
 ### Links between pages
-A link to another page is an ordinary Markdown link to its file, so every
-Markdown app follows it:
 
-```markdown
-See the [Launch plan](../Marketing/Launch%20plan.md) and its
-[Timeline](../Marketing/Launch%20plan.md#timeline).
-```
+An ordinary link, e.g. `[Timeline](../Marketing/Launch%20plan.md#timeline)`.
 
-- The path is relative to the linking page, with `/` between folders. A
-  space is written `%20`, and so is every other character a link's address
-  cannot hold as it is (`(`, `)`, `<`, `>`, `%`, `#`, `?`, `|`); GitHub and
-  other Markdown editors read it back the same.
-- A link to a heading adds the heading's anchor, the same anchors as the
-  contents block's (GitHub's). A link to a heading on the same page is the
-  anchor alone (`#timeline`).
-- The text starts as the page's file name without `.md`, and can be
-  reworded like any link's.
-- **When a page or folder is renamed or moved inside Bava**, every link to a
-  page it moved is rewritten in every page of the Space, and a moved page's
-  own links are rewritten from its new place. Only the link's address
-  changes, and its text where the text is still the old file name; a
-  reworded link keeps its words, and every other byte of the page stays as
-  it was. A link is exactly what the Document shows as one, read by the same
-  reader, so nothing else is ever rewritten: not code, comments, front
-  matter, equations, inline HTML, HTML blocks, text in an HTML table's
-  cells, or a table kept as written. A link in an HTML table is its
-  `<a href>`; a reference link's address is its definition's. A page
-  changed since it was read is left as it is and named.
-- A link to a page that does not exist is kept as written and shown as
-  missing. Nothing written to any file records who links to whom: Bava reads
-  the pages to find a page's "Linked from" list.
+- Path relative to the linking page, `/`-separated; space, `(`, `)`, `<`,
+  `>`, `%`, `#`, `?`, `|` percent-encoded. A heading adds its anchor (as in
+  the contents block); same page is the anchor alone. Text starts as the file
+  name without `.md`.
+- **Renaming or moving a page or folder in Bava** rewrites every link to it
+  and a moved page's own links: the address, and the text where it is still
+  the old file name. Only what the Document reads as a link changes (an HTML
+  table's `<a href>`, a reference link's definition), never code, comments,
+  front matter, equations, inline HTML, HTML blocks or kept tables. A page
+  changed since read is skipped and named.
+- A link to a missing page is kept, shown missing. Backlinks are not stored.
 
 ### Date chips
-A date is HTML's date tag around the date as a person reads it:
 
-```markdown
-The launch is on <time datetime="2026-10-02">2 Oct 2026</time>.
-```
+`<time datetime="2026-10-02">2 Oct 2026</time>`
 
-- `datetime` is the day, `YYYY-MM-DD`. Other apps show the readable text.
-- Bava writes the text as day, short month and year (`2 Oct 2026`), in
-  English. Text written by hand is kept as written until the date is changed
-  in Bava.
-- A tag whose `datetime` is not a valid day, or whose words are empty or hold
-  anything but plain text (a tag, an entity, or Markdown's marks such as `*`,
-  `_`, `` ` ``, `~`, `[`, `]`, `\` and `$`), is kept as written.
-- A date typed as plain text (`2026-10-02`) stays text.
+- `datetime` is `YYYY-MM-DD`; Bava writes the text as `2 Oct 2026` (English)
+  and keeps hand-written text until the date changes.
+- Kept as written: an invalid day, or text empty or holding a tag, entity, or
+  any of `*`, `_`, `` ` ``, `~`, `[`, `]`, `\`, `$`. Plain `2026-10-02` stays
+  text.
 
 ### Images and videos
-An image or a video file alone on its line is a media block: a Markdown
-image, its settings in the mark above.
+
+An image or video alone on its line, settings in the mark above:
 
 ```markdown
-<!-- bava: width=medium ratio=16:9 caption="The new editor" -->
-![The new editor](.bava/attachments/editor.png)
-
-<!-- bava: width=large poster="demo-poster.png" loop muted -->
+<!-- bava: width=large ratio=16:9 poster="demo-poster.png" loop muted caption="Demo" -->
 ![Demo](.bava/attachments/demo.mp4)
 ```
 
-- **Which it is:** by the address's file type. `.png`, `.jpg`, `.jpeg`,
-  `.gif`, `.webp` and `.svg` are images; `.mp4`, `.webm` and `.mov` are
-  videos. Any other type stays a kept image, as written.
-- **Where it is:** relative to the page, or on the web (`https://…`). An
-  image on the web is loaded when the page shows it, so opening the page
-  reaches that site; a video on the web loads its first frame then, and
-  plays nothing until play is pressed.
-  An address from the root of the disk (`/…`) or by another scheme stays a
-  kept image.
-- **The address** is relative to the page, with `%20` and the other
-  encodings of a link (above). Files Bava adds are in the Space's
-  `.bava/attachments/`. Moving or renaming a page, or renaming an attachment
-  in Bava, rewrites every address that reaches it, and nothing else.
-- **The alt text** starts as the file's name without its extension; Bava
-  keeps what is written there.
-- **The settings**, each left out when it is the default:
-  - `width`: `small`, `medium`, `large` or `full` (of the page's column).
-    Without it the image is drawn at its own size, up to the column.
-  - `ratio`: `16:9`, `4:3` or `1:1`. The image fills that shape, cropped
-    about its centre. Without it, its own shape.
-  - `align`: `left` or `right`. Without it, centred.
-  - `caption="…"`: shown under it, in Bava only.
-  - `poster="<file>"`, a video's still, by its name in the attachments
-    folder (never a path, so moving the page never changes it); `loop`;
-    `muted`.
-- Other apps show the image (and some Markdown editors play the video;
-  GitHub shows a video as a broken image); the settings show in Bava only. A video never
-  plays by itself.
+| Setting | Values | Absent means |
+|---|---|---|
+| `width` | `small`, `medium`, `large`, `full` (of the column) | own size, up to the column |
+| `ratio` | `16:9`, `4:3`, `1:1`, cropped about the centre | own shape |
+| `align` | `left`, `right` | centred |
+| `caption="…"` | text under it | none |
+| `poster="<file>"` | video still, a name in the attachments folder (never a path) | first frame |
+| `loop`, `muted` | flags, video files only | off |
 
-**An online video** is the same form, at the video's page on YouTube
-(`youtube.com/watch?v=…`, `youtu.be/…`, `youtube.com/shorts/…`), Vimeo
-(`vimeo.com/<number>`) or Loom (`loom.com/share/<id>`):
+- **Type** by extension: `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.svg`
+  images; `.mp4`, `.webm`, `.mov` videos; anything else kept as written.
+- **Address**: relative to the page (encoded as links) or `https://…`; a root
+  path (`/…`) or other scheme is kept as written. Web images load when shown;
+  web videos load a first frame and play on request. Bava adds files to
+  `.bava/attachments/` and rewrites addresses when a page moves or an
+  attachment is renamed in Bava.
+- Alt text starts as the file name without extension. Nothing autoplays.
+- **Online videos**: `youtube.com/watch?v=…`, `youtu.be/…`,
+  `youtube.com/shorts/…`, `vimeo.com/<number>`, `loom.com/share/<id>`. They
+  take `width`, `ratio` (default 16:9), `align`, `caption`; video-file
+  settings are kept, unused. A youtube thumbnail is fetched when shown (others
+  and offline: a placeholder). The player loads only on play: from
+  `youtube-nocookie.com`, vimeo with `dnt=1`, loom as served; on macOS youtube
+  opens in the browser. Other sites are kept as written.
+
+### Canvas embeds
+
+A canvas frame as a picture: `embed` over a `.png` in `.bava/attachments/`
+(over anything else, `embed` is an unknown key).
 
 ```markdown
-<!-- bava: width=large caption="The launch demo" -->
-![Launch demo](https://www.youtube.com/watch?v=abc123)
+<!-- bava: embed=f7 page="../Engineering/Architecture.md" width=large -->
+![Write path](../.bava/attachments/Architecture%20-%20Write%20path.png)
 ```
 
-- It takes `width`, `ratio`, `align` and `caption`; without a `ratio` it is
-  drawn 16:9. `poster`, `loop` and `muted` are a video file's only, and kept
-  as written on an online one.
-- When the page shows it, Bava loads the video's picture from the site
-  (YouTube's thumbnail; Vimeo and Loom publish none at a fixed address, so
-  theirs is a placeholder), and offline shows the placeholder. Nothing plays
-  until play is pressed; then Bava loads the site's player: YouTube's from
-  `youtube-nocookie.com`, Vimeo's asked to keep no record of the viewer
-  (`dnt=1`), and Loom's as Loom serves it (it has no such setting). Where
-  YouTube will not play inside Bava's window (macOS, whose page has no web
-  address), play opens the video in the browser.
-  Some Markdown editors embed the player; GitHub shows a broken image.
-- The page of any other site stays a kept image, as written.
+- `embed=<id>`: the frame's id. `page`: its page, addressed as a link, omitted
+  for this page, rewritten on moves. Pages outside a Space embed only their
+  own. Not counted as a link.
+- Settings `width`, `align`, `caption`; no `ratio`. Alt text starts as the
+  frame label.
+- The picture: PNG at 2x of the frame's area with everything over it, clipped,
+  on the canvas background, without the frame's border or label, in the theme
+  of the moment. Named once `<page name> - <frame label>.png` (`- Frame.png`
+  unlabelled), numbered if taken, never renamed; shared by all embeds of it.
+- Saving a page redraws (and writes if changed) pictures of its embedded
+  frames. The open page's frames draw live.
+- A deleted frame's embed keeps its last picture, marked deleted, and comes
+  back live with the frame. The picture stays while a page names it.
 
 ### Cards
-A link alone on its line, with `card` in the mark above, is a card: a file
-of the Space, or a page on the web, shown as a box that opens it.
+
+A link alone on its line with `card` in its mark:
 
 ```markdown
-<!-- bava: card -->
-[Q3 report.pdf](.bava/attachments/Q3%20report.pdf)
-
-<!-- bava: card=extended description="How we ship each week." icon="example.com icon.png" image="example.com picture.png" -->
+<!-- bava: card=extended description="How we ship." icon="example.com icon.png" image="example.com picture.png" -->
 [Release notes](https://example.com/notes)
 ```
 
-- **`card`** is the simple card: an icon, the link's text, and the file's
-  size or the site's domain. **`card=extended`** adds the file's type and
-  date modified, or the web page's description and picture.
-- **A plain link** is the same line with no mark: switching a card to a link
-  removes it, and back adds it.
-- **The link's text** is the file's name, or the web page's title when the
-  card was made. The address is a link's (above), and follows moves and
-  renames as one does.
-- **A web card's details** are saved in the mark when the card is made (or
-  refreshed), so opening the page fetches nothing: `description="…"`, and
-  `icon` and `image`, each a picture's name in the attachments folder (as a
-  poster's). A file's size, type and date are read from the file, never
-  written.
-- A `card` key on anything but a link alone on its line is kept as written.
-- Other apps show a working link; the card shows in Bava only.
+- `card`: icon, text, and file size or domain. `card=extended` adds file type
+  and date, or the page's description and picture. No mark: a plain link.
+- Text starts as the file name or page title; the address behaves as a link's.
+- Web details live in the mark (`icon`, `image` as attachment names), saved
+  when made or refreshed, so opening fetches nothing. File size, type and date
+  are read live, never written.
+- `card` on anything else is kept as written.
 
 ### Blocks kept as they are
-A block this version cannot edit is shown in the page, read-only, and written
-back **byte for byte**: tables Bava cannot hold exactly (above), HTML blocks
-other than `<details>` and Bava's own tables, link reference definitions, and
-any other construct not listed above. It keeps its place among the other blocks.
-Inside a list item or a quote, its lines are written under the container's
-indent or `>`, with the container's own indent written as spaces. Later milestones make these
-editable one by one; until then nothing about them changes.
 
-## Rules
+Anything else (unholdable tables, HTML blocks other than `<details>` and
+Bava's tables, link reference definitions) is read-only and written back
+**byte for byte** in place; inside a list item or quote, under the container's
+indent (as spaces) or `>`.
 
-### The canvas block is written only when there is a canvas
-A file with no canvas elements has no `bava-canvas` block. A document stays a
-document.
+## The canvas
 
-### It is always last
-After all prose and all diagram blocks. A reader scrolling a file in another
-editor should reach the end of the writing before they reach the data.
+- **Unknown is preserved.** An unknown `type` is kept verbatim, not drawn.
+  Unknown keys and values (a swatch, an arrowhead, a size) are kept; unknown
+  values draw as the default. An unknown `version` is read best-effort.
+- **Ids** are unique in the file and never change.
+- **Bindings are ids**, never coordinates. A binding whose target is gone is
+  kept, its end left in place and marked detached; the target returning
+  re-attaches it.
+- **Text stores its measured size** (`measuredWidth`, `measuredHeight`),
+  authoritative and recomputed only when the text changes: webviews measure
+  glyphs differently.
 
-### It is pretty-printed
-Minified JSON is one enormous line, and one enormous line makes every git diff
-useless. Readability of the *diff* is what matters here, not of the JSON.
+### Elements
 
-### Fenced `d2` blocks are prose
-A fenced `d2` block a person writes in the prose is kept exactly as written.
-No element refers to it: a diagram inserted with Diagram from Code is
-ordinary shapes and arrows, and its D2 source is not kept.
+Every element has `id`, `type`, `x`, `y`, `w`, `h`, `z`.
 
-### Unknown keys and unknown element types are preserved
-A file written by a newer Bava must survive being opened, edited and saved by
-an older one. So:
-
-- An element whose `type` is unrecognised is **kept verbatim** and written back
-  unchanged. It is not rendered and not editable, but it is not destroyed.
-- Unrecognised keys on a recognised element are **kept verbatim** and written
-  back.
-- `version` records the format generation. An unknown `version` is read on a
-  best-effort basis rather than refused; the preservation rules above are what
-  make that safe.
-
-This is the rule that cannot be added later. A version that drops what it does
-not understand has already destroyed files by the time anyone notices.
-
-### Text carries its measured size
-Canvas text elements store `measuredWidth` and `measuredHeight`. WebKitGTK and
-WebView2 disagree on glyph advances, so re-measuring on open would reflow a
-scene differently on another machine. The stored measurement is authoritative;
-it is recomputed only when the text itself changes.
-
-### Bindings reference ids, never coordinates
-An arrow attached to an element stores that element's `id` in `startBinding`
-or `endBinding`. Ids survive a move; coordinates do not. A binding
-whose target no longer exists is kept, marked detached, and never silently
-deleted: the user drew it.
-
-### Ids are stable within a file
-An element's `id` is unique within its file and does not change once written.
-Bindings and frame membership depend on it.
-
-## Elements
-
-Every element carries `id`, `type`, `x`, `y`, `w`, `h` and `z`. The types a
-canvas holds, and the keys each adds, are below. Specified in Milestone 6,
-before any code writes them.
-
-### Shapes
-Nine closed shapes, each filling its `x, y, w, h` box:
-
-| `type` | Shape |
+| `type` | Notes |
 |---|---|
-| `rect` | rectangle |
-| `ellipse` | ellipse |
-| `diamond` | diamond, vertices at the box's edge midpoints |
-| `cylinder` | cylinder, the database symbol |
-| `hexagon` | hexagon, flat top and bottom |
-| `parallelogram` | parallelogram, slanted to the right |
-| `document` | document, a rectangle with a wavy bottom edge |
-| `person` | person, head and shoulders |
-| `cloud` | cloud |
+| `rect`, `ellipse`, `cloud` | |
+| `diamond` | vertices at the edge midpoints |
+| `cylinder` | database symbol |
+| `hexagon` | flat top and bottom |
+| `parallelogram` | slanted right |
+| `document` | wavy bottom |
+| `person` | head and shoulders |
+| `line`, `arrow`, `stroke` | `points` |
+| `text` | `text`, `measuredWidth`, `measuredHeight`; takes `color` |
+| `code` | `code`, `language`, `measuredWidth`, `measuredHeight` |
+| `frame` | optional `label`; takes `stroke`, `color` |
+| `group` | `children`: element ids; optional `label` |
+| `image` | `file`: a picture in `.bava/attachments/`, by name, never a path |
+| `icon` | `icon`: a bundled or custom icon, by name, never its drawing; optional `label` |
+| `table`, `class` | `name`, `rows`: a SQL table, a UML class |
 
-`rect` and `ellipse` keep the names Milestone 5 wrote, so files from before
-Milestone 6 read unchanged. The shape set is the flowchart shapes D2 can produce; see
-`.claude/work/specs/diagrams-as-shapes.md`.
-
-Optional keys on every shape:
-
-| Key | Value | Absent means |
-|---|---|---|
-| `label` | plain text, drawn centred and wrapped inside the shape's box | no label |
-| `fill` | a colour (see Colours) | the theme's default fill |
-| `stroke` | a colour | the theme's default border |
-| `color` | a colour, for the label | the theme's default text colour |
+The nine shapes fill their box and take `label` (plain text, not
+measured), `fill`, `stroke` and `color` (label), each a colour, absent
+meaning the theme's default. A label sits in the box inside its shape, clear
+of curved and slanted edges (an ellipse's inscribed box, a diamond's middle
+half), less an inset; it wraps there, a word too wide broken across lines.
+When a label, its size or its shape's width changes, Bava makes the shape's
+`h` tall enough to hold it; nothing changes on open, and a label longer than
+its stored `h` draws on past the shape until it is next edited.
 
 ```json
-{ "id": "e4", "type": "cylinder", "x": 40, "y": 24, "w": 120, "h": 90, "z": 2, "label": "Postgres", "fill": "blue", "stroke": "blue", "color": "blue" }
+{ "id": "e4", "type": "cylinder", "x": 40, "y": 24, "w": 120, "h": 90, "z": 2, "label": "Postgres", "fill": "blue" }
 ```
 
-**A label is not separately measured.** It wraps inside its shape's box, so a
-glyph's difference between WebKitGTK and WebView2 reflows it within the box
-without moving anything else. Free text elements are different: see "Text
-carries its measured size".
-
 ### Colours
-A colour is **a swatch name or a literal `#rrggbb`**. A value starting with
-`#` is a literal colour; anything else is a swatch name.
 
-Swatches are the palette, and each has a light and a dark value, so a choice
-stays readable when the theme changes; the values live in the app, not the
-file: `gray`, `blue`, `green`, `yellow`, `orange`, `red`, `purple`, `pink`.
-
-**An unknown swatch name renders as the default and is written back
-unchanged**, like any unknown value: a newer Bava may add swatches.
-
-A **literal colour** is what the user picked. In the light theme it is drawn
-exactly as stored. In the dark theme it is inverted by 93% and its hue
-turned 180 degrees back, so a pale fill becomes a deep one of the same hue. The rule works from the value alone, so
-the file never records which theme it was picked in and a file written in one
-theme reads in the other. A malformed `#` value draws as the
-default and is written back unchanged.
+A value starting with `#` is a literal `#rrggbb`; anything else is a swatch:
+`gray`, `blue`, `green`, `yellow`, `orange`, `red`, `purple`, `pink` (light
+and dark values live in the app). Literals draw as stored in light theme; in
+dark, inverted by 93% and hue turned 180 degrees. Unknown swatches and
+malformed literals draw as the default and are kept.
 
 ### Style properties
-Optional on the element types listed, and absent means the default:
 
 | Key | Value | Absent | Elements |
 |---|---|---|---|
-| `strokeWidth` | 1, 2 or 4 | 2 | shapes, `line`, `arrow`, `stroke`, `frame` |
+| `strokeWidth` | 1, 2, 4 | 2 | shapes, `line`, `arrow`, `stroke`, `frame`, `table`, `class` |
 | `strokeStyle` | `solid`, `dashed`, `dotted` | `solid` | as above |
-| `edges` | `sharp`, `round` | `sharp` | `rect`, `diamond`, `hexagon`, `parallelogram` and `line`; the curved outlines have no corners to round |
-| `opacity` | 0 to 100 | 100 | every element |
-| `fontSize` | 16, 20, 28 or 36; on `code`, 11, 13, 16 or 20 | 20; on `code`, 13 | `text`, `code`, and a shape's, frame's or arrow's label |
-| `align` | `left`, `center`, `right` | `center` in a shape, `left` in free text and a frame's label | `text` and labels |
-| `verticalAlign` | `top`, `middle`, `bottom` | `middle`; `top` in a frame | labels |
-| `locked` | `true` | not locked | every element |
+| `edges` | `sharp`, `round` | `sharp` | `rect`, `diamond`, `hexagon`, `parallelogram`, `line` |
+| `opacity` | 0 to 100 | 100 | all |
+| `fontSize` | 16, 20, 28, 36; `code` 11, 13, 16, 20 | 20; `code` 13 | `text`, `code`, labels |
+| `align` | `left`, `center`, `right` | `center` in a shape, `left` in `text` and frame labels | `text`, labels |
+| `verticalAlign` | `top`, `middle`, `bottom` | `middle`; frame `top` | labels |
+| `locked` | `true` (editing only) | unlocked | all |
+| `angle` | 0 to 359, clockwise about the centre | 0 | all but elbow arrows |
+| `frame` | id of the owning `frame` | none | all |
+| `language` | highlighting language | plain | `code` |
+| `closed` | `true`: last point on the first | open | `line` |
 | `arrowType` | `straight`, `elbow`, `arc` | `straight` | `arrow` |
-| `startArrowhead` | an arrowhead name | `none` | `arrow` |
-| `endArrowhead` | an arrowhead name | `arrow` | `arrow` |
-| `angle` | degrees, 0 to 359, clockwise about the element's centre | 0 | every element except an elbow arrow |
-| `startBinding` | the `id` of the element this end is attached to | not attached | `arrow` |
-| `endBinding` | as above, for the other end | not attached | `arrow` |
-| `startAnchor` | `[fx, fy]`, each 0 to 1: the spot on the attached element's upright box the start aims through | the element's centre | `arrow`, with `startBinding` |
-| `endAnchor` | as above, for the other end | the element's centre | `arrow`, with `endBinding` |
-| `startMode` | `inside`: the start is pinned at its anchor, inside the element | on the element's edge | `arrow`, with `startBinding` |
-| `endMode` | as above, for the other end | on the element's edge | `arrow`, with `endBinding` |
-| `fixedSegments` | a list of `{ "index": n, "start": [x, y], "end": [x, y] }`: the middle segments of an elbow the user dragged, in the arrow's own coordinates | fully routed | `arrow` with `arrowType: "elbow"` |
-| `closed` | `true`: the line is a loop, its last point on its first, and stays one when either is moved or deleted | open | `line` |
-| `labelDirection` | `along`: the label lies along the arrow at its place, turned to stay readable | upright | `arrow` with a `label` |
-| `labelPosition` | 0 to 1: where the label sits, as a share of the drawn path's length | the middle point: the middle one of an odd number of points, else the middle of the middle segment (before 06.16, half the length) | `arrow` with a `label` |
-| `frame` | the `id` of the `frame` that owns this element | not in a frame | every element |
-| `language` | the language a code block is highlighted as | plain text | `code` |
+| `startArrowhead`, `endArrowhead` | arrowhead name | `none`, `arrow` | `arrow` |
+| `startBinding`, `endBinding` | id of the attached element | unattached | `arrow` |
+| `startAnchor`, `endAnchor` | `[fx, fy]`, 0 to 1 on the target's upright box | centre | bound end |
+| `startMode`, `endMode` | `inside`: pinned at the anchor | on the outline | bound end |
+| `startRow`, `endRow` | a row's name, on a bound `table` or `class` | the whole element | bound end |
+| `fixedSegments` | `[{ "index": n, "start": [x, y], "end": [x, y] }]`, dragged middle segments, arrow coordinates | routed | elbow |
+| `label` | text at mid-path | none | `arrow` |
+| `labelPosition` | 0 to 1 along the path | middle point (odd count), else middle of the middle segment | labelled `arrow` |
+| `labelDirection` | `along`: follows the path, kept readable | upright | labelled `arrow` |
 
-Arrowhead names: `none`, `arrow`, `bar`, `triangle`, `triangle-outline`,
-`circle`, `circle-outline`, `diamond`, `diamond-outline`, and the
-entity-relation (crow's foot) heads `one`, `many`, `oneOrMany`, `exactlyOne`,
-`zeroOrOne`, `zeroOrMany`.
-
-Numbers rather than names for `strokeWidth` and `fontSize`, so a custom value
-later needs no new vocabulary. Every value above follows the rule this format
-already has: **an unknown value draws as the default and is written back
-unchanged.**
-
-A locked element draws and exports normally; locking is about editing, not
-appearance.
+Arrowheads: `none`, `arrow`, `bar`, `triangle`, `triangle-outline`, `circle`,
+`circle-outline`, `diamond`, `diamond-outline`, and crow's foot `one`, `many`,
+`oneOrMany`, `exactlyOne`, `zeroOrOne`, `zeroOrMany`.
 
 ### Lines, arrows and strokes
-`line`, `arrow` and `stroke` carry `points`: a flat list `[x1, y1, x2, y2,
-...]` relative to the element's `x, y`. `line` and `arrow` have two points
-when drawn and one more for each bend the user adds; `stroke` has as many as
-the pen recorded. They take `stroke`. Only a closed `line` (`closed: true`)
-takes `fill`, drawn while it is closed; opening it removes the fill. On a
-closed line an absent `fill` means none, not the theme's shape fill.
 
-**A new line or arrow is written with its kind.** Bava draws new arrows
-curved (`arrowType: "arc"`) and new lines round (`edges: "round"`), the
-look a hand-drawn diagram wants, and writes the key into each new element: an absent key
-still means straight and sharp, so older files draw as they always have.
+- `points` is flat `[x1, y1, x2, y2, ...]` relative to `x, y`: two ends plus
+  one per bend; a stroke has every pen sample. All take `stroke`; only a
+  `closed` line takes `fill` (absent: none), removed when opened.
+- New arrows are written `arrowType: "arc"`, new lines `edges: "round"`.
+- Straight arrows and lines have sharp corners at the points; arcs curve
+  through them (straight with no bends). An elbow's `points` are its route:
+  right-angled, leaving each target from its end's side, avoiding both,
+  re-routed when either moves. To elbow replaces bends with the route; away
+  keeps the two ends and drops `fixedSegments`.
+- `fixedSegments` hold until released, only the end legs adapting; `start`
+  and `end` are rewritten from `points` on every change, and an entry for the
+  first, last or a missing segment is dropped. An elbow whose `points` are not
+  a route is routed on open.
+- A bound end sits where the line from its anchor towards its neighbour (next
+  bend, else the other end) leaves the target's outline, a fixed gap clear;
+  anchors turn with the target. An `inside` end sits at its anchor. An elbow
+  end is never inside: it stays on its anchor's side. An anchor without a
+  binding is kept, meaningless. `points` are always written, the fallback when
+  a binding cannot resolve.
 
-**The kind decides how bends are drawn.** A straight arrow or a line runs
-through its points with sharp corners. An arc curves smoothly through them;
-with no bends it is straight (it bowed once before 06.15, so
-an older two-point arc now draws straight). An elbow's `points` are its
-route: right-angled, leaving each attached shape from the side its end is on
-and going around both shapes, recomputed whenever either moves. Switching an
-arrow to elbow replaces its bends with the route; switching away keeps only
-its two ends. A middle segment the user dragged is kept where it was put
-(`fixedSegments`): moving a shape or an end adapts only the legs to the ends,
-and releasing the segment hands it back to the router. Each entry's `start`
-and `end` are rewritten from `points` on every change; an entry whose index
-is the first or last segment, or out of range, is dropped. Switching kind
-drops `fixedSegments`. An elbow written before this rule is routed when the
-file is opened: one with only its two ends gains its route, and one that kept bends
-from being switched (06.10 and 06.11 kept them) has those replaced by its
-route, which the next save writes.
+### Tables and classes
 
-### Attachment and containment
-An `arrow` may carry `startBinding` and `endBinding`: the `id` of the element
-that end is attached to, and `startAnchor` and `endAnchor`: where on that
-element the end aims through, as fractions of its upright box (`[0.5, 0.5]` is
-the centre, `[0, 0.5]` the middle of its left side), turned with it when it
-rotates. A bound end is drawn where the line from its anchor towards its
-neighbour (the next bend, or else the other end) leaves the target's outline,
-a fixed gap clear of it, so moving either end or the target re-aims the arrow.
-No anchor means the centre. An end whose mode is `inside` does not stop at
-the outline: it sits at its anchor itself, inside the element, and moves with
-it; the other end aims at it. An elbow end is never inside. An elbow does not aim: its end stays on the side
-its anchor is on, where the anchor meets the outline, a gap clear, and its
-route goes around. A bent attached arrow written before bends existed (one
-inserted from D2, for instance) re-aims each end at its nearest bend, not
-across the arrow, the first time it is drawn by a Bava that has them. An
-anchor without its binding means nothing and is kept as written. The stored
-`points` are still written: they are what the arrow falls back to when a
-binding cannot be resolved.
+```json
+{ "id": "e7", "type": "table", "name": "users", "rows": "id int pk\nemail text unique", "x": 40, "y": 24, "w": 240, "h": 98, "z": 4 }
+```
 
-Any element may carry `frame`: the `id` of the `frame` element that owns it.
-Membership lives on the child, so an element can only ever be in one frame and
-there is one place to look. Moving a frame moves everything that records it;
-deleting a frame keeps its contents and clears their `frame`, because deleting
-a container must not delete work the user did not select.
+- `rows` is kept exactly as typed, one row a line; Bava reads it each time
+  it draws. A blank line is skipped.
+- A `table` row is `name type… keys`: the first word the column (or a quoted
+  name, spaces and all: `"first name" text`), trailing words among `pk`,
+  `fk`, `unique`, `unq`, `primary_key`, `foreign_key` (any case) its keys,
+  drawn PK, FK, UNQ; the words between are its type. A D2 diagram's other
+  constraints arrive there, part of the type, rather than lost.
+- A `class` row starts with `+`, `-`, `#` or `~` (public, private, protected,
+  package) or none. With `(` it is a method, split at the first `:` after
+  its `)` into name and return; otherwise a field, split at its first `:`
+  into name and type. Fields are drawn above methods, each in typed order.
+  From a D2 diagram, a method's `void` return is left out, as D2 draws a
+  method with no return.
+- `h` follows the rows and is rewritten when they change; `w` is the user's.
+  They take `fill`, `stroke`, `color` (the words), `strokeWidth`,
+  `strokeStyle`, `opacity`, `angle`, `locked`, `frame`.
+- An arrow bound to one may name a row (`startRow`, `endRow`): a table
+  column's name, a class member's name without its marker. The end sits on
+  the side facing the other end at that row's middle. A row no longer there
+  leaves the end on the element as a whole and is kept; it re-attaches if
+  the row returns. Of two rows with one name, the first is the one.
 
-**A binding whose target is gone is kept, never deleted.** The key stays, with
-the id it had, the endpoint stays where it last was, and Bava marks that end
-detached. Reopening a file whose target has since returned re-aims it. This is
-the rule of `canvas-architecture.md`: never silently remove something the user
-drew.
+### Pictures
 
-An `arrow` may also carry a `label`, drawn at the middle of the path it takes,
-or at `labelPosition` along it.
+```json
+{ "id": "p1", "type": "image", "file": "har gow.png", "x": 40, "y": 24, "w": 200, "h": 150, "z": 3 }
+```
 
-### Code blocks
-A `code` element carries `code` (the text as typed, with its own line breaks),
-`language` (the name of the language it is highlighted as, absent for plain
-text) and the `measuredWidth`/`measuredHeight` every text-bearing element
-stores.
+- `file` is the attachment's name, as a video's `poster` is: moving the page
+  never breaks it. Renaming the attachment in Bava rewrites it in every
+  page's canvas.
+- The picture fills its box; resizing keeps its proportions unless Shift is
+  held. It takes `opacity`, `angle`, `locked` and `frame`; no fill, border or
+  label.
+- A file that cannot be loaded draws as a dashed box naming it, and is kept.
 
-**Its width and height are the user's, but never smaller than its code.** The
-block is as wide as the user makes it (a new one starts 20 columns wide), and
-each line that does not fit wraps onto the next, at its last space or, for a
-word too long, at the edge. Its height is what the user makes it, but never
-less than the wrapped code needs: an edit that needs more grows it, so nothing
-it holds is ever hidden. A block written before this rule was
-sized to fit its longest line, so it draws unchanged. All of this is measured
-at the block's `fontSize` (13 when absent): the 20 columns, the wrapping, and
-`measuredWidth`/`measuredHeight`; a new size re-wraps the code to the width
-and grows the height when the code needs it.
+### Icons
 
-**A block with a known `language` names it on its top edge,** near the left,
-the border hidden behind the name. Plain text, or a language this build does
-not know, shows no name.
+```json
+{ "id": "k3", "type": "icon", "x": 120, "y": 80, "w": 64, "h": 64, "z": 7,
+  "icon": "logo/postgresql", "color": "brand",
+  "label": "Orders DB", "measuredWidth": 74, "measuredHeight": 18 }
+```
 
-**An unknown `language` is kept and drawn as plain text.** A file written by a
-later Bava, or by hand, names a language this build may not bundle: losing the
-name would silently change what the file says. The same applies to a language
-that was removed.
+- `icon` is `<set>/<name>`. The sets: `line` and `solid` (general icons,
+  outline and filled), `logo` (product logos), `custom` (the user's own
+  library, in Bava's config folder, not in the Space). A name keeps
+  resolving across Bava releases.
+- `w` and `h` are the icon's square; resizing keeps it square. Arrows attach
+  to it.
+- `label` is optional plain text drawn centred under the square, wrapped at
+  the wider of `w` and 160; its measured size is stored in
+  `measuredWidth` and `measuredHeight`, as a text's is, and all three are
+  absent when there is no label. It takes `fontSize`.
+- `color` (icon and label): a colour as above, or `brand` for a logo, its
+  owner's colour, drawn as is in both themes. Absent: the theme's ink. A
+  custom icon keeps its own colours and ignores it; if the library has a
+  dark copy (`<name>.dark.svg`), a dark canvas draws that.
+- It takes `opacity`, `angle`, `locked` and `frame`; no fill or border.
+- A name no set holds, or a custom icon this machine's library lacks, draws
+  as a dashed box naming it, and is kept.
 
-### Text, frames and groups
-- `text` carries `text`, `measuredWidth` and `measuredHeight`, and may take
-  `color`.
-- `frame` may carry a `label`, and takes `stroke` and `color`.
-- `group` carries `children`, a list of element ids.
+### Frames and code
+
+- `frame` lives on the child: one frame at most. Moving a frame moves its
+  members; deleting it keeps them and clears their `frame`.
+- A `code` block's width is the user's (new: 20 columns); lines wrap at the
+  last space, or the edge for a long word. Height is the user's but never less
+  than the wrapped code. All measured at `fontSize` (13 absent); a new size
+  re-wraps. A known `language` is named on the top edge; an unknown one is
+  kept, drawn plain and unnamed.
+
+### On the clipboard
+
+Copy and Cut on the canvas put an SVG on the system clipboard: the copied
+elements drawn as Copy as SVG draws them, with the elements themselves, as
+the file stores them (contents of a copied group or frame included), right
+after the opening `<svg>` tag:
+
+```xml
+<metadata id="bava-canvas">{"version":1,"elements":[...]}</metadata>
+```
+
+The JSON is escaped for XML. Paste reads it back as elements with fresh ids,
+arrows and frames pointing at the copies. Any other text pasted on the canvas
+becomes one `text` element, wrapped at 400 scene units when wider. A text
+element whose `w` is less than its longest line is drawn wrapped at `w`, and
+stays so as it is edited.
+
+A picture element in the copy is drawn from its file's bytes, as a data
+address on an `<image data-file="<name>">`. Pasted into a Space without that
+file, the bytes are attached under its name (or a free one) first.
+
+An icon element in the copy is drawn as its own paths, so other apps get a
+drawing; Bava pastes it back by its name, as the file stores it.
 
 ## Spaces
 
-**Status:** built (`internal/space`).
-
-A **Space** is a folder the user opens as the home of their pages. It holds
-folders and pages (`.md` files) and one hidden folder, `.bava/`, which Bava
-creates the first time the folder is opened as a Space. Pages are ordinary
-Bava files: nothing in a page changes when it is in a Space.
-
-```
-My Space/
-  Marketing/
-    Launch plan.md
-  Roadmap.md
-  .bava/
-    space.json
-    attachments/
-    trash/
-```
+A folder opened as the home of its pages: folders, `.md` pages (ordinary Bava
+files) and a hidden `.bava/`: `space.json`, created on first open, and
+`attachments/`, `templates/` and `trash/`, each created when first needed. A nested folder with its own `.bava/` is not
+a Space.
 
 ### `.bava/space.json`
 
-What is part of the work and belongs to the Space as a whole. It travels with
-the folder, so a teammate who opens the same folder sees the same order.
-
 ```json
-{
-  "version": 1,
-  "order": {
-    "": ["Marketing", "Roadmap.md"],
-    "Marketing": ["Launch plan.md"]
-  },
-  "pageWidth": "wide"
-}
+{ "version": 1, "order": { "": ["Marketing", "Roadmap.md"], "Marketing": ["Launch plan.md"] }, "pageWidth": "wide" }
 ```
 
-- `version`: 1. A newer number is read as far as it is understood.
-- `order`: for each folder, keyed by its path relative to the Space (`""` is
-  the top, `/` separates folders), the names of its pages and folders in the
-  order the user arranged them. A name not listed is shown after the listed
-  ones, by name; a listed name that no longer exists is left out, and dropped
-  from the file on the next write. Absent means every folder is by name.
-- `pageWidth`: `narrow`, `wide` or `full`, the Space's default for its pages.
-  Absent means the user's own app setting.
-- **Unknown keys are kept** through every write, as elsewhere.
-- Written whole and atomically, like a page.
+| Key | Value | Absent means |
+|---|---|---|
+| `version` | 1; newer read as far as understood | |
+| `order` | per folder path (`""` top, `/`-separated): entries in the user's order; unlisted follow by name; missing dropped on next write | all by name |
+| `pageWidth` | `narrow`, `wide`, `full` | the app setting |
 
-Per-viewer conveniences (which folders are open, the last page opened) are
-not in it: they live in `localStorage`, as below.
+Unknown keys kept. Written whole and atomically.
 
 ### `.bava/trash/`
 
-A page, a folder or an attachment moved to the Trash goes, whole and
-unchanged, into
-`.bava/trash/<id>/`, beside an `item.json`:
+A trashed page, folder or attachment moves unchanged to `.bava/trash/<id>/`
+(opaque, unique) with an `item.json`:
+`{ "path": "Marketing/Launch plan.md", "kind": "page", "deletedAt": "2026-09-27T10:12:00Z" }`
 
-```json
-{ "path": "Marketing/Launch plan.md", "kind": "page", "deletedAt": "2026-09-27T10:12:00Z" }
-```
-
-- `path`: where it came from, relative to the Space; `kind`: `page`,
-  `folder` or `attachment` (its `path` is `.bava/attachments/<name>`);
+- `kind`: `page`, `folder`, `attachment` (`path` `.bava/attachments/<name>`);
   `deletedAt`: RFC 3339.
-- `<id>` is opaque and unique within the Trash.
-- The order kept for a trashed folder's contents is not kept with it: a
-  restored folder comes back at the end of its parent, its contents by name.
-- Items stay until the user deletes them from the Trash or empties it;
-  nothing is removed by age. Restoring moves the item back to `path`,
-  recreating missing folders; if the name is taken it comes back numbered
-  (`Launch plan 2.md`).
-- An attachment is restored to the attachments folder, numbered if its
-  name was taken meanwhile; the page order never names it.
-- A folder holding a `.bava/` of its own is not a Space inside a Space: Bava
-  treats only the folder opened as the Space.
+- Nothing expires. Items go when deleted, the Trash is emptied, or the Space is
+  removed with "Also delete Bava's data in this folder" (deletes `.bava/`).
+- Restore returns to `path`, recreating folders, numbered if taken
+  (`Launch plan 2.md`); a folder lands at its parent's end, contents by name.
 
 ### `.bava/attachments/`
 
-The files pages show or link to: images, videos and any other file added
-by paste, drop, the `/` menu or Media, each copied here, in one folder for
-the whole Space.
+Every file pages show or link to, one folder per Space.
 
-- A file keeps its name. A different file with a name already there is
-  saved numbered (`logo 2.png`); a file with the same bytes as one already
-  there is not copied again, and the page uses that one.
-- A pasted image with no name is saved as `Pasted image YYYY-MM-DD
-  HH.MM.SS.png`.
-- Nothing records which page uses which file: a file no page names is
-  unused, worked out by reading the pages. A page that names the file
-  anywhere uses it (a mistake only ever keeps a file), and while any page
-  cannot be read, no file is unused. Removing media from a page never
-  deletes its file; Media moves unused files to the Trash when asked.
-- A file of this folder's date modified is when Bava attached it: Media
-  sorts by it as the date added.
-- A file renamed or removed outside Bava leaves its media missing; Bava
-  offers to relink it to a file of the same name here, and changes nothing
-  until asked.
+- Names kept; a different file with a taken name is numbered (`logo 2.png`);
+  identical bytes reuse the existing file. A nameless paste is
+  `Pasted image YYYY-MM-DD HH.MM.SS.png`.
+- Use is not recorded: a file no page names is unused; while any page is
+  unreadable, none is. Removing media never deletes the file.
+- Date modified is the date attached.
+- Renamed or removed outside Bava: the media shows missing and Bava offers to
+  relink by name.
 
-## What is not in a file
+### `.bava/templates/`
 
-- No cursor position, zoom level, pane widths, or view mode. Those are
-  per-viewer conveniences and live in `localStorage`, as do recent Spaces and
-  files, a Space's open folders and its last page.
-- No chat transcripts. Those are Bava's own state, in the platform data
-  directory as append-only JSONL; see `.ai/rules/ai.md`.
-- No credentials, ever. Those are in the OS secret store.
+- A template is a page file, named by its file without `.md`. A group is a
+  folder directly inside; deeper folders and non-`.md` files are ignored; an
+  emptied group is removed.
+- Addresses are relative to the template, rewritten when a page is made from
+  it or it is saved from a page. A page from a template is a plain copy.
+  Deleting a template is permanent.
 
-## `.d2` files
+## Not in a file
 
-**Not built.** Bava does not open a standalone `.d2` file as a diagram, and a
-Space's file list leaves `.d2` files out. Bava writes nothing into one, so
-another tool's `.d2` file is left unchanged.
+- Per viewer, in `localStorage`: `bava.view` (view mode, the Files and AI
+  panes, the Files and Media sections folded, the Media section's share),
+  `bava.theme`, `bava.pane-sizes` (pane widths), `bava.recents` (recent
+  Spaces and files), `bava.space.expanded:<root>` (a Space's open folders),
+  `bava.space.lastPage:<root>` (its last page), `bava.lastSpace` (the Space
+  open last) and `bava.folds:<page>` (which of a page's toggles are folded).
+  Cursor and zoom are not kept.
+- Chats: one file per chat, `<data dir>/bava/chats/<Space>/<id>.jsonl`, the
+  data directory being Application Support on macOS, `%APPDATA%` on Windows
+  and `$XDG_DATA_HOME` (else `~/.local/share`) on Linux. `<Space>` is the
+  Space's path with every byte but letters, digits, `.`, `_` and `-` written
+  `%XX`, a long one cut and ended `~` and a hash. `<id>` is when the chat
+  began and four random bytes. One JSON object a line, only ever added to:
+  `{"v":1,"kind":...,"at":...}` with `kind` `user` (`text`, `page`, `attach`
+  as `[{kind, name, path?, text?}]`), `step` (`step`), `note` (`note`,
+  `args`), `reply` (`text`, `done`, `messages`: the reply's tool calls and
+  answers for the next turn) or `compact` (`text`, the summary of every line
+  before line `upto`). A reply's `done` names the `model` that wrote it
+  and, when it failed, the `code` of the failure. A line cut short by a crash is skipped; a newer
+  Bava's keys stay because no line is written twice. A Space moved outside
+  Bava leaves its chats where they are.
+- Credentials: the OS secret store, under the service `com.tharabyte.bava`:
+  the Keychain on macOS; Credential Manager on Windows, a value over 2,560
+  bytes kept in parts (`<name>`, `<name>#1`, ...), the first noting how
+  many. Inside Flatpak, `keys.sealed` beside the settings: JSON
+  `{"version":1,"nonce":...,"sealed":...}`, the names and values sealed
+  with AES-GCM under a key drawn (HKDF-SHA256) from the Secret portal's
+  secret for Bava, a fresh nonce on every write, readable by its owner only.
+  Linux outside Flatpak keeps no credentials.
+- Folders and files the user allowed Bava to reach, inside a store's
+  sandbox: `access.json` beside the settings, each a path and, on macOS, a
+  security-scoped bookmark. Deleting it only means choosing them again.
+- Settings: `settings.json` in Bava's config folder, `bava/` in the
+  platform config directory (inside the sandbox's own home in a store build).
+  A missing, unreadable or malformed file reads as the defaults; a value
+  that makes no sense reads as its default (`autosaveDelayMs` out of range
+  as the nearest end). Keys:
 
-## Round-trip tests are mandatory
+  | Key | Value | Default |
+  |---|---|---|
+  | `debounceMs` | quiet period before a D2 render, ms | 250 |
+  | `layoutEngine` | `tala`, `dagre`, `elk` | `tala` |
+  | `autosave` | `off`, `afterDelay`, `onFocusChange` | `off` |
+  | `autosaveDelayMs` | 200 to 60,000 | 1000 |
+  | `verboseLogging` | bool | false |
+  | `arrowBinding` | bool | true |
+  | `midpointSnap` | bool | true |
+  | `objectSnap` | bool | false |
+  | `pageWidth` | `narrow`, `wide`, `full` | `wide` |
+  | `allowAgents` | bool | false |
+  | `agentPort` | 1024 to 65535 | 7341 |
+  | `allowAIEdits` | bool | false |
+  | `localApp` | `ollama`, `lmstudio`, `other` | empty (none set up) |
+  | `localAddress` | where that app listens | empty |
+  | `localModel` | the model chats use | empty |
+  | `localRoom` | tokens a chat may hold | 4096 |
+  | `localRoomSet` | bool: the user typed `localRoom` | false |
+  | `localSees` | `yes`, `no`, `unknown` | `unknown` |
+  | `onlineModels` | `[{id, name, service, address, model, room, roomSet}]`, never a key; each key is in the password safe as `online:<id>` | none |
+  | `aiConsent`, `aiConsentAt` | bool; RFC 3339 | false; empty |
+  | `activeModel` | `local` or an online model's id | `local` |
+- Logs: `~/Library/Logs/Bava` on macOS, `%LOCALAPPDATA%\Bava\logs` on
+  Windows, `$XDG_STATE_HOME/bava/logs` (else `~/.local/state/bava/logs`) on
+  Linux.
+- The custom icon library: `icons/` in the same folder, every Space's.
+  Plain SVG files, `<name>.svg` and its dark copy `<name>.dark.svg`, added
+  cleaned; `icons/.trash/` holds deleted ones. A page names a custom icon
+  (`custom/<name>`) and never carries it.
 
-Every change to this document ships with a test that writes, reads and
-compares, not a unit test of the writer and another of the reader, because
-that is exactly where asymmetries hide. The unknown-key and unknown-element
-cases are part of that test, not an afterthought.
+`.d2` files are not opened as diagrams, are left out of a Space's list, and
+are never written.
+
+Every format change ships with a round-trip test (write, read, compare)
+covering unknown keys and elements.

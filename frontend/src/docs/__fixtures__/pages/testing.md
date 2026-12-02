@@ -2,157 +2,148 @@
 
 How Bava is checked, where each check runs, and how to run it.
 
-## Where things live
+## The four layers
 
-```
-tests/                         how the tests run
-  docker/visual.Dockerfile     the screen-check container (layer 2)
-  scripts/visual.sh            runs layer 2 in that container
-  e2e/scenarios/*.json         the smoke walks (layer 3)
-frontend/tests/visual/         layer 2's code: the stand-in Go side, the walks
-internal/e2e/                  layer 3's driver, Go side (built only with -tags e2e)
-frontend/src/e2e/              layer 3's driver, page side (the same)
-testdata/golden/               D2's expected SVGs
-testdata/visual/               layer 2's approved screenshots
-```
+| Layer | Where | Command |
+|---|---|---|
+| Unit (Go, Vitest) | host and CI | `go test ./internal/... .` and `(cd frontend && npm run check && npm run lint && npm test)` |
+| Integration (`frontend/tests/integration/<area>.spec.ts`) | Docker, host and CI | `cd frontend && npm run browser -- --project=integration` |
+| Visual regression (`frontend/tests/visual/<area>.spec.ts`) | Docker, host and CI | `cd frontend && npm run browser -- --project=visual` |
+| End-to-end (`tests/e2e/<scenario>.json`) | CI only: Linux, macOS, Windows | none locally |
 
-## The three layers
+Unit tests run without real layout or styles, so they are blind to drawing.
 
-| Layer | What it checks | On your Mac | On GitHub CI |
-|---|---|---|---|
-| 1. Logic tests | Behaviour: what the code does, with nothing drawn | Yes, directly | Yes |
-| 2. Screen checks | What every screen looks like, in both themes | Yes, in a container | Yes, the same container |
-| 3. Smoke runs | The real app doing a real job end to end | No | Yes: Linux, macOS, Windows |
+Integration areas: `agent`, `canvas`, `components`, `dialogs`, `document`,
+`export`, `import`, `palette`, `search`, `settings`, `shell`, `space`, `start`.
 
-### 1. Logic tests
+Visual areas: `agent`, `canvas`, `chat`, `components`, `dialogs`, `document`,
+`settings`, `shell`, `space`, `start`. The `agent` and `chat` specs keep
+their pictures under `ai/`.
 
-```sh
-go test ./internal/... .
-(cd frontend && npm run check && npm run lint && npm test)
-```
+## Browser tests
 
-Fast, and blind to drawing: they run without real layout or styles.
+- Start Docker first. `npm run browser` runs both
+  projects in `tests/docker/browser.Dockerfile` via `tests/scripts/browser.sh`.
+- WebKit, with the Go side replaced by a stand-in (`frontend/tests/harness/`)
+  over a pretend Space. The repo is mounted read-only, there is no network,
+  results land in `frontend/tests/.results/`.
+- Helpers come only from `frontend/tests/helpers.ts`; fixtures (scenes, pages,
+  the sample Space) from `frontend/tests/fixtures/`.
 
-### 2. Screen checks
+## Pictures
 
-The interface runs in a real WebKit browser (the engine macOS gives Bava),
-with the Go side replaced by a stand-in over a pretend Space. Scripted walks
-open each screen and dialog, and each screenshot is compared pixel by pixel
-with its approved reference in `testdata/visual/`. They also check that
-nothing covers the window at launch.
+- References: `testdata/visual/<area>/<screen>--<state>--<theme>.png`, the
+  area and name set by `shot()` in `frontend/tests/helpers.ts`, the folder by
+  `snapshotPathTemplate` in `frontend/tests/playwright.config.ts`. Both
+  themes, compared pixel by pixel (only edge-smoothing noise tolerated).
+- `npm run browser:update` accepts a change. Look at every new image first.
+- One sheet per family of things, every state side by side
+  (`harness/gallery/sheets.ts`). Assert state as data before the picture.
+- Pictures show a finished state, set by fixtures or one direct action.
+  Hover, focus and press are forced with `data-force` (`harness/force-states.ts`).
+- Crop with `shotPane`, `shotDialog`, `shotFloating`, `shotBlock` and
+  `shotRegion`; only `start` and `shell`
+  picture the whole window. Text selection is hidden (`harness/screenshot.css`).
+- A full run lists references no test compared, to be deleted.
 
-Needs OrbStack (or another Docker) running. The container sees the repo
-read-only, writes its results to `frontend/tests/visual/.results/`, and makes
-no network calls while it tests.
+## Goldens
 
-```sh
-cd frontend
-npm run visual           # check; differences land in tests/visual/.results/
-npm run visual:update    # accept an intended change (look at every image first)
-```
+D2 rendering is pinned by golden SVGs in `testdata/golden/`: each `.d2`
+source beside its expected `.svg`, light and dark.
+`internal/render/golden_test.go` compares them byte for byte, with no
+normalising. To accept a change, run
+`go test ./internal/render -run Golden -update` and read the diff by eye.
 
-A reference is named `testdata/visual/<area>/<screen>--<state>--<theme>.png`,
-for example `testdata/visual/dialogs/trash--with-items--dark.png`.
+CI runs the goldens as their own step (`golden files`) on Linux, macOS and
+Windows, so the same D2 must give the same bytes on every system;
+`.gitattributes` keeps `*.svg` at LF line endings for that. A `password safe`
+step runs `go test ./internal/secrets -run TestSystemSafe` with
+`BAVA_SYSTEM_SAFE=1` against the real Keychain and Credential Manager, which
+the ordinary run skips; Linux has a safe only inside Flatpak, which the
+store walk covers.
 
-### 3. Smoke runs
+## End-to-end
 
-A test build of Bava (`-tags e2e`) follows three scenarios in turn, each a
-fresh launch, taking screenshots on the way:
+A build with `-tags e2e` (the driver in `internal/e2e/` and `frontend/src/e2e/`)
+runs each scenario on a fresh launch, answering native pickers from the
+scenario's `folders`, `files` and `saves`. The `walks` job runs them on each
+system; its screenshots are kept as `walks-<os>`, and a failing step takes
+one and stops the chain. A failed result also says what had focus, whether
+a new page or folder was waiting to be named, in which steps the window
+lost and regained focus, and the app's last 40 log lines, so a run that kept nothing else still shows what led up to it. A default build must not contain the driver: the
+`release check` job checks the frontend bundle, `release_test.go` (in
+`test`) the Go side. The same job also fails if the bundle holds `data-force`,
+the browser tests' forced states.
 
-- `create`: make a Space in a scratch folder and two pages, write in the
-  Document (a page link, an equation, a code block, an image, a file, an
-  online video, a table), draw a shape on the canvas, and save.
-- `reopen`: open that Space again, check Media, rename a page, and show the
-  canvas.
-- `canvas`: draw shapes and an attached arrow, move, undo and redo, insert a
-  diagram with Diagram from Code, save, and read the saved file back for the
-  shapes, the bindings and the diagram's labels.
+| Scenario | Does |
+|---|---|
+| `create` | New Space, two pages, a Document with link, maths, code, image, file, online video, table, tag; saved as a template; a shape drawn; saved and read back |
+| `reopen` | Reopens it, checks Media, renames a page, searches, exports a zip and PDFs and reads them back |
+| `canvas` | Shapes and an attached arrow, move, undo, redo, D2 diagram, an embed from `/`; reads back shapes, bindings, labels, embed |
+| `export-proof` | System printing to PDF: A4 portrait, Letter landscape, A3 no margins, and a page over 2 MB |
+| `import` | Imports the zip `reopen` wrote into a new folder of that Space: pages, their picture address rewritten, a link kept, a template numbered to keep both |
+| `agent` | Turns on Allow agents and Allow the AI to edit pages, connects as the user's own agent with the shown address and code, lists, reads and searches; claims a closed page, adds a text through the page worker, releases it, and checks the stored size is what the window measures; the AI pane shows the steps; makes a folder and moves the page into it, then ⌘Z in Files moves it back, each checked on disk |
+| `online` | Adds an online model (Other, at the stand-in, with a made-up key), ticking the consent; checks the key, picks the model in the message box, asks a question, sees the reply name its model; then finds the key in no file of Bava's settings or chats |
+| `chat` | Connects AI settings to a stand-in model app on this computer (never a real model), asks a question in the AI pane, sees the model list the pages as a step and answer, then finds the chat in Chats and reopens it from its file |
 
-It answers the native pickers from the scenario. It runs on GitHub's Linux,
-macOS and Windows machines after a push; the screenshots are attached to the
-run.
+| Step | Takes |
+|---|---|
+| `click`, `menu`, `gone` | `target` (a selector; a menu command id for `menu`) |
+| `wait` | `target`, optional `text`, `timeoutMs` |
+| `type`, `key`, `paste` | `text`; `key` takes `modifiers` (`shift`, `alt`, `mod`) |
+| `drag` | `target`, `from`, `to` as `[x, y]`, `modifiers` |
+| `pause` | `timeoutMs` |
+| `shot` | `name` |
+| `file` | `target` (path in the scratch folder), `text` it must hold |
+| `zip` | `target`, `text`: `holds=` and `lacks=`, items apart by `;` |
+| `pdffile` | `target`, `text`: `min=` sheets, `first=` / `last=` size in mm |
+| `pdf` | `target`, `name` as `paper/orientation/margins[/heavy]`, `text` as `pages=2 size=210x297` |
+| `agent` | `target` (a tool), `name` (its arguments as JSON; `${VERSION}` is the last version read), `text` its answer must hold; every agent step of a walk shares one connection, so a claim lasts until released |
+| `model` | `target` (the address field), optional `text` (a path after the address): starts the stand-in model app the walk talks to and types its address in |
+| `nokey` | `text` (a key): no file in Bava's settings or chats folders holds it |
+| `measure` | `target` (a page in the scratch folder), `name` (a text element's id): its stored size equals what the window measures |
 
-Release builds never contain the driver: it exists only with the `e2e` tag,
-and a test fails if a default build has it.
+Inside the Mac App Store's sandbox, the `store walks (macos)` job packs
+the end-to-end build as an `.app`, signs it ad hoc with
+`build/darwin/entitlements.sandbox.plist` and runs the same walks with
+`BAVA_E2E_SANDBOX=1`: the build lays each walk out in its own container
+(its scenarios and fixtures are built in) and leaves its result there.
+Screenshots the sandbox refuses are skipped, not failures.
 
-## The standard
+The `store walks (windows)` job packs
+the end-to-end build as an MSIX (`build/windows/msix/app_manifest.xml`),
+signs it with a certificate it makes, installs it and starts it through
+Windows. A package starts without the shell's environment, so each walk is
+named in `~/.bava-e2e` and lays itself out in the home.
 
-Every test follows these. A change that adds or touches tests leaves them
-following these.
+The `store walks (linux)` job packs the end-to-end
+build with a test-only manifest (`tests/flatpak/bava-ci.yml`, ID
+`com.tharabyte.bava.Devel`, never submitted), installs it and runs the walks
+with `flatpak run`; each lays itself out in the app's own folder,
+`~/.var/app/com.tharabyte.bava.Devel`.
 
-### Everywhere
+What each store walk leaves (results, screenshots, logs) is kept as
+`store-walks-<os>`; the browser tests' results, on a failure, as `browser`.
+Every job's setup but `browser`'s (which runs in its container) is
+`.github/actions/setup`: Linux packages, Go, Node, `npm ci`, the `wails3`
+CLI at the version `go.mod` pins, each job asking for what it needs.
 
-- **One behaviour per test, named as a sentence about it.** Before writing
-  it, name the change to the code that would make it fail; if there is none,
-  it tests nothing.
-- **No fixed sleeps.** Wait for a sign that something happened, or use fake
-  time. A wait that proves something did not happen first waits for what the
-  action would have produced.
-- **No shared state between tests.** Each test sets up what it needs and the
-  shared teardown removes it.
-- **Retries only for a named cause.** A retry loop carries a comment saying
-  what it waits out, and gives up within five seconds.
+## Rules for every test
 
-### Go tests
+- **One behaviour per test**, named as a sentence. Know which code change would fail it.
+- **No fixed sleeps.** Wait for a signal or use fake time. Only exception: `personPace` in browser tests, where no signal exists.
+- **No shared state.** The shared teardown (`frontend/src/test-setup.ts`, `t.Cleanup`) cleans up.
+- **Retries only for a named cause**, commented, giving up within five seconds.
+- **Go:** `x_test.go` in package `x_test`, `Test<Subject><Behaviour>`, helpers from `internal/testutil`. Every result type the frontend reads pins its JSON keys.
+- **Frontend:** `x.test.ts` beside the module (`x-component.test.ts` when a component shares a module's name), Node unless `// @vitest-environment jsdom`. Mount with `src/test/render.ts`, the page editor with `src/docs/test-editor.ts`. Look belongs to visual tests.
 
-- `x_test.go` beside the code, in package `x_test`; package `x` only to reach
-  something unexported, with a comment saying what.
-- `Test<Subject><Behaviour>`, e.g. `TestRenameNeverReplacesAnotherFile`.
-- A table with `t.Run(name)` when one behaviour is checked over several
-  inputs; otherwise one function per behaviour.
-- Shared helpers come from `internal/testutil`: repo paths, writing a tree of
-  files, JSON keys, goldens. `t.TempDir` for files, `t.Cleanup` to restore
-  anything changed, `t.Helper` in every helper.
-- Every result type the frontend reads has a test pinning its JSON keys, in
-  the package that defines it.
-- A skip states its reason (the platform or filesystem that cannot do it).
+## Trying a build, and what needs a person
 
-### Frontend unit tests
+Each CI run keeps `bava-macos-<commit>`, `bava-windows-<commit>` and
+`bava-linux-<commit>` under Artifacts for 14 days. They are unsigned: on macOS
+use System Settings, Privacy & Security, Open Anyway (or
+`xattr -dr com.apple.quarantine bava.app`).
 
-- `x.test.ts` beside the module; `x.svelte.test.ts` only when the test itself
-  uses runes. Node by default; `// @vitest-environment jsdom` only when the
-  test needs a page.
-- `describe` names the unit (a component or a function); each `it` is a
-  behaviour.
-- Components mount through `render()` from `src/test/render.ts`, the page
-  editor through `src/docs/test-editor.ts`. The shared teardown in
-  `src/test-setup.ts` unmounts everything, lets pending work finish, empties
-  the page and restores real timers, so no test does its own.
-- Mocks restore themselves after each test (`restoreMocks`).
-- Fixtures sit in `__fixtures__/` beside the module. A test that reads a
-  committed file as a contract (the menu spec, `docs/shortcuts.md`) finds it
-  from its own location, never the working folder.
-- What something looks like (classes, copy, markup) belongs to screen checks,
-  not here.
-
-### Screen checks
-
-- One area, two files: `specs/<area>.spec.ts` takes the pictures, in both
-  themes; `specs/<area>-actions.spec.ts` checks behaviour on the page or the
-  saved file, in light only.
-- Every helper comes from `specs/helpers.ts`; a spec defines none of its own.
-- Before each picture, assert what makes it right (the counts, the focus,
-  which row is checked or highlighted, images loaded) and move the pointer
-  off what is pictured. Highlight and checked state is always read from the
-  page, never trusted to the picture (headless WebKit can paint it late).
-- Crop to what is pictured: `shotPane`, `shotDialog`, `shotFloating`. Only
-  `start` and `shell` picture the whole window.
-- References are `<area>/<screen>--<state>--<theme>.png`: the screen a
-  singular noun that does not repeat the area, the state a short word.
-- A full run lists any reference no test compared, to be deleted.
-- The coverage table below changes in the same change as a walk.
-
-### Smoke runs
-
-- A scenario does one job and ends by reading back, with `file` steps, what
-  it saved. The scenarios run in order on one scratch folder: `create`, then
-  `reopen`, then `canvas`.
-- A failing step takes a screenshot before the run reports.
-- Native menus and accelerators are not reached by a scenario (`menu` steps
-  send the command); they stay a check by hand.
-
-## What still needs you
-
-Before a release, a short pass on your own Mac for feel: the menu bar, the
-native pickers, ⌘ shortcuts, scrolling and trackpad gestures. Everything
-else is covered above.
+Checked only at a running window: native menus and accelerators (scenarios
+send commands instead), native pickers, ⌘ shortcuts, scrolling, trackpad
+gestures, and the feel of a new tool or dialog.

@@ -197,6 +197,9 @@ func TestAZipThatFailsMidWayLeavesNoTemporaryFile(t *testing.T) {
 
 func TestAZipsPlaceMustBeAFullPath(t *testing.T) {
 	s := zipSpace(t)
+	// A relative place resolves against the working directory: a zip wrongly
+	// written there lands in a temporary folder, not the package.
+	t.Chdir(t.TempDir())
 	for _, out := range []string{"", "relative.zip"} {
 		err := s.WriteZip(context.Background(), space.ZipScope{Kind: space.ZipSpace}, out, nil)
 		if err == nil || space.Code(err) == "" {

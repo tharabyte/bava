@@ -72,7 +72,7 @@
     { "do": "drag", "target": "[data-side='canvas'] .konvajs-content", "from": [200, 160], "to": [360, 260] },
     { "do": "menu", "target": "file.save" },
     { "do": "wait", "target": "header", "text": "saved" },
-    { "do": "wait", "target": "footer", "text": "Nodes 1" },
+    { "do": "wait", "target": ".canvas-region[data-elements='1']" },
     { "do": "shot", "name": "saved" },
 
     { "do": "file", "target": "Smoke/First page.md", "text": "tags: [smoke-run]" },

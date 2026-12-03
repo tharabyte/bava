@@ -36,7 +36,7 @@
     { "do": "click", "target": "[data-path='First page.md']" },
     { "do": "wait", "target": ".bava-doc a[href='Goal.md']", "text": "Goal" },
     { "do": "menu", "target": "view.canvas" },
-    { "do": "wait", "target": "footer", "text": "Nodes 1" },
+    { "do": "wait", "target": ".canvas-region[data-elements='1']" },
     { "do": "shot", "name": "reopened" },
     { "do": "menu", "target": "view.document" },
     { "do": "menu", "target": "file.search" },

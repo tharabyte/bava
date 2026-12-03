@@ -78,7 +78,7 @@ for (const theme of THEMES) {
     test('an empty canvas, with the tool rail and the zoom buttons', async ({ page }) => {
       await openCanvas(page, theme, CANVAS_PAGE, []);
       await restPointer(page);
-      await expect(page.locator('footer')).toContainText('Nodes 0');
+      await expect(page.locator('.canvas-region')).toHaveAttribute('data-elements', '0');
       await expect(selectTool(page)).toHaveAttribute('aria-pressed', 'true');
       await expect(page.locator("[data-side='canvas'] .readout")).toHaveText('100%');
       await shotPane(canvasPane(page), shot(AREA, 'empty', 'rest', theme));
@@ -121,8 +121,8 @@ for (const theme of THEMES) {
       await menu(page, 'view.canvas');
       await menu(page, 'edit.selectAll');
       await restPointer(page);
-      // Nodes counts what is on the canvas: three shapes and an arrow.
-      await expect(page.locator('footer')).toContainText('Nodes 4');
+      // The scene is in: three shapes and an arrow.
+      await expect(page.locator('.canvas-region')).toHaveAttribute('data-elements', '4');
       await expect(selectionToolbar(page)).toBeVisible();
       await shotPane(canvasPane(page), shot(AREA, 'selected', 'all', theme));
     });

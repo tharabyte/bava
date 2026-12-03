@@ -1208,14 +1208,17 @@ export class CanvasStage {
     return this.#stage ? this.#stage.size() : { width: 0, height: 0 };
   }
 
-  /** Re-read every colour, for a theme change. Nodes are kept, not recreated. */
+  /**
+   * Re-read every colour, for a theme change. Bodies and labels are kept;
+   * the parts drawn beside them (heads, rows, icons) are drawn again.
+   */
   restyle(): void {
     const read = cached(this.#read);
     for (const element of this.#last.elements) {
       const entry = this.#entries.get(element.id);
       if (entry) {
         this.#style(entry, element, read);
-        this.#drawLanguage(entry, element, read);
+        this.#drawParts(entry, element, read);
       }
     }
     this.#layer?.batchDraw();
@@ -1503,6 +1506,11 @@ export class CanvasStage {
     this.#style(entry, element, read);
     // A label created mid-edit starts hidden, as the one it replaces was.
     this.#showText(entry, element.id);
+    this.#drawParts(entry, element, read);
+  }
+
+  /** What an element draws beyond its body and label, each in the theme's colours. */
+  #drawParts(entry: Entry, element: SceneElement, read: ReadVariable): void {
     this.#drawHeads(entry, element, read);
     this.#drawDetached(entry, element, read);
     this.#drawCode(entry, element, read);

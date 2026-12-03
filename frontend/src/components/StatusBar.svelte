@@ -1,20 +1,17 @@
 <script lang="ts">
   /**
-   * The Space, the page's path, then what is being worked on: the canvas's
-   * engine and node count, or the document's words and characters; and a
+   * The Space, the page's path, then the document's words and characters
+   * while it is being worked on; and a
    * message when something needs noticing without interrupting, such as
    * autosave pausing on a conflict.
    *
-   * Everything arrives as props: a component holds no IPC and no D2 knowledge,
-   * so the shell reads the render result and hands the numbers down.
+   * Everything arrives as props: a component holds no IPC, so the shell
+   * counts and hands the numbers down.
    */
   import { t } from '../i18n/t';
 
   type Props = {
-    /** Engine and node count describe a document: omitted when none is open. */
-    engine?: string;
-    nodes?: number;
-    /** A document's counts: given instead of engine and nodes while it is being worked on. */
+    /** A document's counts: given while it is being worked on. */
     words?: number;
     characters?: number;
     message?: string;
@@ -24,7 +21,7 @@
     path?: string;
   };
 
-  let { engine, nodes, words, characters, message, space, path }: Props = $props();
+  let { words, characters, message, space, path }: Props = $props();
 
   const count = (n: number, one: 'status.word' | 'status.character', many: 'status.words' | 'status.characters') =>
     n === 1 ? t(one) : t(many).replace('{n}', n.toLocaleString('en-US'));
@@ -38,12 +35,6 @@
     <span class="item path">{path}</span>
   {/if}
   <span class="context">
-    {#if engine !== undefined}
-      <span class="item">{t('status.engine')} <b>{engine}</b></span>
-    {/if}
-    {#if nodes !== undefined}
-      <span class="item">{t('status.nodes')} <b>{nodes}</b></span>
-    {/if}
     {#if words !== undefined}
       <span class="item">{count(words, 'status.word', 'status.words')}</span>
     {/if}
@@ -89,11 +80,6 @@
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
-  }
-
-  .item b {
-    font-weight: var(--weight-medium);
-    color: var(--color-text-secondary);
   }
 
   .message {

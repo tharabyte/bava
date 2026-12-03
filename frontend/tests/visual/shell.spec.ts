@@ -58,8 +58,8 @@ for (const theme of THEMES) {
       await menu(page, 'view.canvas');
       await restPointer(page);
       await imagesLoaded(sidePane(page));
-      // Nodes counts what is on the canvas: three shapes and an arrow.
-      await expect(page.locator('footer')).toContainText('Nodes 4');
+      // The scene is in: three shapes and an arrow.
+      await expect(page.locator('.canvas-region')).toHaveAttribute('data-elements', '4');
       await expect(page).toHaveScreenshot(shot('shell', 'main', 'canvas', theme));
     });
 

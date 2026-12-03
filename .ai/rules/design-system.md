@@ -172,7 +172,7 @@ Toast, ToggleGroup. Build when a screen needs.
 | `Splash` | Launch cover |
 | `Splitter` | Side pane split (Splitter) |
 | `StartScreen` | Nothing open: mark, New, Open, recent |
-| `StatusBar` | Space, path, context counts, message |
+| `StatusBar` | Space, path, a document's word and character counts, message |
 | `StyleBar` | Fill, border, text swatches (Popover, RadioGroup) |
 | `TagChip` | One tag, `#name` in mono |
 | `TagFilter` | Files tag filter |

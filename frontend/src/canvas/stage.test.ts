@@ -1794,3 +1794,45 @@ describe('custom icons on the stage', () => {
     expect(images(stage)[0].image()).toBe(shown);
   });
 });
+
+// A theme switch recolours in place: every kind of element ends up as a
+// fresh draw in the new theme would draw it.
+describe('a theme switch', () => {
+  beforeAll(async () => {
+    await loadSet('line');
+  });
+
+  const theme = (tag: string) => (name: string) =>
+    name.startsWith('--color-') || name.startsWith('--swatch-') ? `${name.slice(2)}@${tag}` : '';
+  const scene: SceneData = {
+    elements: [
+      { id: 'r', type: 'rect', x: 0, y: 0, w: 100, h: 60, z: 1, label: 'Box' },
+      { id: 'a', type: 'arrow', x: 0, y: 100, w: 100, h: 0, z: 2, points: [0, 0, 100, 0], startArrowhead: 'circle', endArrowhead: 'triangle', endBinding: 'gone' },
+      { id: 't', type: 'table', name: 'users', rows: 'id int pk\nemail text', x: 200, y: 0, w: 200, h: 98, z: 3 },
+      { id: 'i', type: 'icon', icon: 'line/database', x: 0, y: 200, w: 48, h: 48, z: 4 },
+      { id: 'c', type: 'code', code: 'x := 1', language: 'go', x: 200, y: 200, w: 160, h: 40, z: 5, measuredWidth: 60, measuredHeight: 18 },
+      { id: 'p', type: 'image', file: 'missing.png', x: 400, y: 200, w: 80, h: 60, z: 6 },
+    ] as SceneElement[],
+  };
+  const colours = (stage: CanvasStage) =>
+    scene.elements.map((element) =>
+      stage
+        .nodeFor(element.id)!
+        .find<Konva.Shape>('Shape')
+        .map((shape) => `${shape.getClassName()} ${shape.fill() ?? ''} ${shape.stroke() ?? ''}`),
+    );
+
+  it('redraws every element in the new colours', () => {
+    let read = theme('light');
+    const switched = newStage({ read: (name) => read(name) });
+    switched.mount(host());
+    switched.render(scene);
+    read = theme('dark');
+    switched.restyle();
+
+    const fresh = mounted(theme('dark'));
+    fresh.render(scene);
+
+    expect(colours(switched)).toEqual(colours(fresh));
+  });
+});

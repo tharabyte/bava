@@ -130,17 +130,17 @@ describe('App shell integration', () => {
     expect(mark?.getAttribute('aria-label')).toBe('bava');
   });
 
-  // The status bar names the engine the document is laid out with, which is
-  // the configured one, not a literal.
-  // The status bar describes the canvas while it is worked on.
-  it('names the configured engine in the status bar on the canvas', async () => {
+  // On the canvas the status bar counts nothing: no engine, no words.
+  it('shows no counts in the status bar on the canvas', async () => {
     const { FileService } = await import('../bindings/github.com/tharabyte/bava/internal/app');
     vi.mocked(FileService.Settings).mockResolvedValueOnce({ debounceMs: 250, layoutEngine: 'elk', autosave: 'off', autosaveDelayMs: 1000 } as never);
     const { target } = render(App);
     menuCommand('file.new');
+    menuCommand('view.document');
+    await vi.waitFor(() => expect(target.querySelector('footer')?.textContent).toContain('0 words'));
     menuCommand('view.canvas');
-    await vi.waitFor(() => expect(target.querySelector('footer')?.textContent).toContain('elk'));
-    expect(target.querySelector('footer')?.textContent).not.toContain('words');
+    await vi.waitFor(() => expect(target.querySelector('footer')?.textContent).not.toContain('words'));
+    expect(target.querySelector('footer')?.textContent).not.toContain('elk');
   });
 
   // And the document's words while the document is.
@@ -150,7 +150,6 @@ describe('App shell integration', () => {
     menuCommand('file.new');
     menuCommand('view.document');
     await vi.waitFor(() => expect(target.querySelector('footer')?.textContent).toContain('0 words'));
-    expect(target.querySelector('footer')?.textContent).not.toContain('Engine');
   });
 });
 

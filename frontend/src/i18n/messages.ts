@@ -510,8 +510,6 @@ export const messages = {
   'status.words': '{n} words',
   'status.character': '1 character',
   'status.characters': '{n} characters',
-  'status.engine': 'Engine',
-  'status.nodes': 'Nodes',
 
   'tool.select': 'Select',
   'tool.rect': 'Rectangle',

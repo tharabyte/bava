@@ -34,9 +34,6 @@
     title: string;
     /** Shown beside the filename: saved, or unsaved changes. */
     dirty?: boolean;
-    /** The canvas's engine and node count, while the canvas is being worked on. */
-    engine?: string;
-    nodes?: number;
     /** The document's counts, while it is being worked on. */
     words?: number;
     characters?: number;
@@ -74,8 +71,6 @@
     hints = [],
     title,
     dirty = false,
-    engine,
-    nodes,
     words,
     characters,
     status,
@@ -194,7 +189,7 @@
     {/if}
   </div>
 
-  <StatusBar {engine} {nodes} {words} {characters} {space} {path} message={status} />
+  <StatusBar {words} {characters} {space} {path} message={status} />
 </div>
 
 <SettingsDialog

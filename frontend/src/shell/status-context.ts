@@ -1,7 +1,7 @@
 /**
- * What the status bar describes: the canvas (its engine and nodes) or the
- * document (its words and characters). With one side showing, that side;
- * with both, the side last worked in.
+ * What the status bar describes: the document (its words and characters)
+ * or the canvas (no counts). With one side showing, that side; with both,
+ * the side last worked in.
  */
 import type { ViewMode } from './view.svelte';
 

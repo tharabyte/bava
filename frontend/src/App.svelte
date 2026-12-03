@@ -3670,9 +3670,6 @@
   let docPane: DocumentPane | undefined = $state();
   let canvasHost: HTMLDivElement;
 
-  // What is on the canvas: every element, as the status bar counts it.
-  const nodeCount = $derived(published.elements.length);
-
   // The status bar describes the side being worked on: the one last pressed
   // or focused, when both show.
   let lastWorkedIn = $state.raw<StatusSide>('document');
@@ -4611,8 +4608,6 @@
   hints={noFileHints}
   title={pageTitle(doc.path) ?? t('file.untitled')}
   dirty={doc.dirty}
-  engine={doc.isOpen && statusSide === 'canvas' ? settingsState.layoutEngine : undefined}
-  nodes={doc.isOpen && statusSide === 'canvas' ? nodeCount : undefined}
   words={doc.isOpen && statusSide === 'document' ? documentCounts.words : undefined}
   characters={doc.isOpen && statusSide === 'document' ? documentCounts.characters : undefined}
   status={notice ??
@@ -4764,7 +4759,7 @@
   {/snippet}
 
   {#snippet canvas()}
-    <div class="canvas-region" data-file-drop-target data-pictures={picturesLoading > 0 ? 'loading' : 'ready'} data-icons={iconsLoading > 0 ? 'loading' : 'ready'}>
+    <div class="canvas-region" data-file-drop-target data-elements={published.elements.length} data-pictures={picturesLoading > 0 ? 'loading' : 'ready'} data-icons={iconsLoading > 0 ? 'loading' : 'ready'}>
       <div class="fill" bind:this={canvasHost}></div>
       {#if openHeld && !view.showsDocument}<div class="canvas-claim"><ClaimBar onStop={() => openRel && stopClaim(openRel)} /></div>{/if}
       {#if canvasFinding}

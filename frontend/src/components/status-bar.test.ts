@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { render } from '../test/render';
 import StatusBar from './StatusBar.svelte';
 
-function setup(props: { space?: string; path?: string; engine?: string; nodes?: number; words?: number; characters?: number; message?: string }) {
+function setup(props: { space?: string; path?: string; words?: number; characters?: number; message?: string }) {
   const { target } = render(StatusBar, props);
   return target;
 }

@@ -8,8 +8,8 @@ once into ordinary shapes and arrows; documents share the same file.
 
 1. **No service of ours.** No backend, accounts, sync, telemetry, analytics or
    crash reporting. Network only where the user configured or triggered it (an
-   LLM endpoint they chose, with their credentials). No update check: the App
-   Store, Microsoft Store and Flathub update bava. A feature needing our
+   LLM endpoint they chose, with their credentials). No update check: the Microsoft
+   Store and Flathub update bava; the Mac download is updated by hand. A feature needing our
    server: stop and raise it.
 2. **Files are the source of truth.** Work is plain text on disk, readable and
    diffable anywhere; no database or hidden state. bava's own state lives in

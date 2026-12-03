@@ -8,6 +8,8 @@ that could have gone another way, and says why it went this way.
 | Decision | Why |
 |---|---|
 | bava is licensed Apache-2.0 | It keeps MIT dependencies and store distribution open, and adds a patent grant and a trademark clause. |
+| bava ships through the Microsoft Store and Flathub, and on macOS as a download from GitHub Releases | All three cost nothing to publish. The stores update bava; the Mac download has no updater or update check, so a new release is fetched by hand. |
+| Work reaches `main` through a branch and a pull request, merged once CI passes; a release is a version tag on `main` | `main` stays green, and every change has its CI run before it lands. |
 | Canvas code adapted from MIT-licensed sources keeps its attribution in `NOTICE` | That is the usual way to reuse such code; rewriting it would risk the canvas's most delicate parts for no gain. |
 | Third-party licences are listed in a generated file for release builds, not kept by hand in `NOTICE` | Every bundled package keeps its own licence, and a hand-kept list would drift. The generator is not built yet; `NOTICE` says the list will ship. |
 | Code comments explain the code in their own words | Anything a comment pointed to elsewhere would go out of date. |

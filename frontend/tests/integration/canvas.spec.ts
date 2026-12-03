@@ -908,7 +908,7 @@ test.describe('defaults, text and dialogs', () => {
     await expect(openDialog(page).locator('.syntax-keyword').first()).toHaveText('shape');
   });
 
-  test('D2 diagram starts at the engine used last, and the status bar names it', async ({ page }) => {
+  test('D2 diagram starts at the engine used last', async ({ page }) => {
     await startCanvas(page);
     await menu(page, 'insert.d2Diagram');
     const dialog = openDialog(page);
@@ -923,7 +923,6 @@ test.describe('defaults, text and dialogs', () => {
     await menu(page, 'insert.d2Diagram');
     await expect(dialog.getByRole('radio', { name: 'Dagre' })).toBeChecked();
     await dialog.getByRole('button', { name: 'Cancel' }).click();
-    await expect(page.locator('footer')).toContainText('dagre');
   });
 
   // The webview's own menu (with Reload) shows unless the right-click's

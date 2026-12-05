@@ -34,8 +34,23 @@
   outline: none;
 }
 
+// An item that cannot be chosen now: shown, faded, never highlighted.
+.bava-menu-item[data-disabled] {
+  opacity: var(--opacity-disabled);
+}
+
 .bava-menu-label {
   flex: 1;
+}
+
+// Words under an item, such as why it cannot be chosen now.
+.bava-menu-note {
+  max-width: var(--size-menu-note);
+  margin: 0;
+  padding: 0 var(--space-2) var(--space-2);
+  font-size: var(--text-meta);
+  line-height: var(--leading-normal);
+  color: var(--color-text-muted);
 }
 
 // A word set beside an item's label, in mono: a model's name, a count.

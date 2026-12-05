@@ -83,6 +83,27 @@ func (s *ModelService) CheckKey(service, address, key string) CheckResult {
 	return CheckResult{Models: checked.Models, Rooms: checked.Rooms}
 }
 
+// CheckSavedKey is CheckKey for a model already added, with the key the
+// password safe keeps for it, so editing the model never shows the key to
+// the window. No such model, or no key kept, answers ProblemNoKey.
+func (s *ModelService) CheckSavedKey(id string) CheckResult {
+	settings := s.settings()
+	if !settings.AIConsent {
+		return CheckResult{Problem: ProblemNoConsent}
+	}
+	for _, m := range settings.OnlineModels {
+		if m.ID != id {
+			continue
+		}
+		key, err := s.keys.Get(id)
+		if err != nil || key == "" {
+			return CheckResult{Problem: ProblemNoKey}
+		}
+		return s.CheckKey(m.Service, m.Address, key)
+	}
+	return CheckResult{Problem: ProblemNoKey}
+}
+
 // OnlineAdded is the new model's id, whether its key outlasts this run, or
 // why it was not added.
 type OnlineAdded struct {

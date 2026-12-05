@@ -185,3 +185,45 @@ func TestFailedDeleteIsReported(t *testing.T) {
 		t.Fatalf("withdraw: %q", problem)
 	}
 }
+
+func TestCheckSavedKeyUsesTheKeyInTheSafe(t *testing.T) {
+	var heard string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		heard = r.Header.Get("Authorization")
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"data":[{"id":"gemini-flash"},{"id":"gemini-pro"}]}`))
+	}))
+	defer srv.Close()
+	s, settings := onlineService(t, secrets.NewMemory(), true)
+	added := s.AddOnline(config.OnlineModel{Name: "Gemini", Service: "google", Address: srv.URL, Model: "gemini-pro"}, "saved-key-7")
+	settings.OnlineModels = append(settings.OnlineModels, config.OnlineModel{ID: added.ID, Name: "Gemini", Service: "google", Address: srv.URL, Model: "gemini-pro"})
+	got := s.CheckSavedKey(added.ID)
+	if got.Problem != "" || len(got.Models) != 2 || got.Models[0] != "gemini-flash" {
+		t.Fatalf("check %+v", got)
+	}
+	if heard != "Bearer saved-key-7" {
+		t.Fatalf("the service heard %q", heard)
+	}
+}
+
+func TestCheckSavedKeyWithoutAKey(t *testing.T) {
+	s, settings := onlineService(t, secrets.NewMemory(), true)
+	settings.OnlineModels = append(settings.OnlineModels, config.OnlineModel{ID: "gone", Name: "Gemini", Service: "google", Address: "http://127.0.0.1:1", Model: "m"})
+	if got := s.CheckSavedKey("gone"); got.Problem != ProblemNoKey {
+		t.Fatalf("no key in the safe: %+v", got)
+	}
+	if got := s.CheckSavedKey("not-a-model"); got.Problem != ProblemNoKey {
+		t.Fatalf("no such model: %+v", got)
+	}
+}
+
+func TestCheckSavedKeyNeedsConsent(t *testing.T) {
+	safe := secrets.NewMemory()
+	s, settings := onlineService(t, safe, true)
+	added := s.AddOnline(config.OnlineModel{Name: "Gemini", Service: "google", Address: "http://127.0.0.1:1", Model: "m"}, "k")
+	settings.OnlineModels = append(settings.OnlineModels, config.OnlineModel{ID: added.ID, Name: "Gemini", Service: "google", Address: "http://127.0.0.1:1", Model: "m"})
+	settings.AIConsent = false
+	if got := s.CheckSavedKey(added.ID); got.Problem != ProblemNoConsent {
+		t.Fatalf("checked without consent: %+v", got)
+	}
+}

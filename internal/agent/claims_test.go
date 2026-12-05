@@ -276,3 +276,16 @@ func TestHolderTravelsInTheContext(t *testing.T) {
 		t.Fatal("the holder was lost")
 	}
 }
+
+func TestHeldByListsOnlyThatHoldersPages(t *testing.T) {
+	c := NewClaims(nil)
+	_ = c.TakeFor("chat:a", "Notes.md")
+	_ = c.TakeFor("chat:a", "Designs/Ingest.md")
+	_ = c.TakeFor(Agent, "Roadmap.md")
+	if got := c.HeldBy("chat:a"); !slices.Equal(got, []string{"Designs/Ingest.md", "Notes.md"}) {
+		t.Fatalf("held by the chat: %v", got)
+	}
+	if got := c.HeldBy("chat:b"); len(got) != 0 {
+		t.Fatalf("held by another chat: %v", got)
+	}
+}

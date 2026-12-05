@@ -61,7 +61,8 @@ export type ChatItem =
   | { kind: 'reply'; text: string; streaming: boolean }
   | { kind: 'steps'; steps: Step[]; lines: StepLine[] }
   | { kind: 'note'; note: string; args: string[] }
-  | { kind: 'error'; text: string; retry: boolean }
+  /** `model`: the model the failed reply went to, when Go said. */
+  | { kind: 'error'; text: string; retry: boolean; model?: string }
   | { kind: 'tokens'; sent: number; received: number; model: string }
   | { kind: 'continue' }
   | { kind: 'summary'; summary: Summary };
@@ -121,7 +122,7 @@ export function createChat() {
     tokens = { sent: tokens.sent + done.sent, received: tokens.received + done.received, model: done.model || tokens.model };
     if (done.failed) {
       paused = false;
-      push({ kind: 'error', text: failureText(done.code ?? '', done.failed), retry: true });
+      push({ kind: 'error', text: failureText(done.code ?? '', done.failed), retry: true, model: done.model });
       return;
     }
     if (done.stopped) push({ kind: 'note', note: 'stopped', args: [] });

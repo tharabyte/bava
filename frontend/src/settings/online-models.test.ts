@@ -45,6 +45,7 @@ function io(over: Partial<OnlineIO> = {}): OnlineIO {
     add: vi.fn(async () => ({ id: 'm1', kept: true, problem: '' })),
     remove: vi.fn(async () => ''),
     withdraw: vi.fn(async () => ''),
+    checkSavedKey: vi.fn(async () => ({ models: ['claude-y', 'claude-x'], rooms: { 'claude-y': 200000 }, problem: '', cause: '' })),
     ...over,
   };
 }
@@ -193,3 +194,65 @@ describe('online models in AI settings', () => {
     expect(s.consent).toBe(false);
   });
 });
+
+describe('editing an online model', () => {
+  const work: OnlineModel = { id: 'm1', name: 'Work account', service: 'anthropic', address: 'https://api.anthropic.com', model: 'claude-x', room: 64000, roomSet: true };
+
+  it('Edit fills the name and model, the service fixed', async () => {
+    const m = createOnlineModels(io(), store({ online: [work], consent: true, active: 'm1' }));
+    await m.startEditing('m1');
+    expect(m.editing).toBe('m1');
+    expect(m.adding).toBe(false);
+    expect([m.form.service, m.form.address, m.form.name, m.form.model]).toEqual(['anthropic', 'https://api.anthropic.com', 'Work account', 'claude-x']);
+  });
+
+  it('Edit lists models with the saved key, never asking for it', async () => {
+    const fake = io();
+    const m = createOnlineModels(fake, store({ online: [work], consent: true }));
+    await m.startEditing('m1');
+    expect(fake.checkSavedKey).toHaveBeenCalledWith('m1');
+    expect(fake.checkKey).not.toHaveBeenCalled();
+    expect(m.form.key).toBe('');
+    expect(m.form.models).toEqual(['claude-y', 'claude-x']);
+    // The model it has stays chosen.
+    expect(m.form.model).toBe('claude-x');
+  });
+
+  it('a model whose key is gone says so', async () => {
+    const m = createOnlineModels(io({ checkSavedKey: vi.fn(async () => ({ models: [], rooms: {}, problem: 'noKey', cause: '' })) }), store({ online: [work], consent: true }));
+    await m.startEditing('m1');
+    expect(m.form.problem).toBe('noKey');
+    expect(m.canSave).toBe(false);
+  });
+
+  it('Save keeps the id and the model answering, and adds nothing', async () => {
+    const fake = io();
+    const s = store({ online: [work], consent: true, active: 'm1' });
+    const m = createOnlineModels(fake, s);
+    await m.startEditing('m1');
+    m.form.name = 'Team';
+    m.form.model = 'claude-y';
+    await m.save();
+    expect(s.online).toEqual([{ id: 'm1', name: 'Team', service: 'anthropic', address: 'https://api.anthropic.com', model: 'claude-y', room: 200000, roomSet: false }]);
+    expect(s.active).toBe('m1');
+    expect(fake.add).not.toHaveBeenCalled();
+    expect(m.editing).toBe('');
+  });
+
+  it('a name only keeps the room the user set', async () => {
+    const s = store({ online: [work], consent: true });
+    const m = createOnlineModels(io(), s);
+    await m.startEditing('m1');
+    m.form.name = 'Team';
+    await m.save();
+    expect(s.online[0]).toMatchObject({ name: 'Team', model: 'claude-x', room: 64000, roomSet: true });
+  });
+
+  it('Save needs a name and a model', async () => {
+    const m = createOnlineModels(io(), store({ online: [work], consent: true }));
+    await m.startEditing('m1');
+    m.form.name = '  ';
+    expect(m.canSave).toBe(false);
+  });
+});
+

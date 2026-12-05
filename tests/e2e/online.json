@@ -15,7 +15,7 @@
     { "do": "click", "target": "[data-online-key]" },
     { "do": "type", "text": "walk-key-not-a-real-key-7733" },
     { "do": "click", "target": "[data-online-check]" },
-    { "do": "wait", "target": "[data-online-form]", "text": "walk-model", "timeoutMs": 20000 },
+    { "do": "wait", "target": "[data-online-model] .bava-combobox[data-value='walk-model']", "timeoutMs": 20000 },
     { "do": "click", "target": "[data-online-name]" },
     { "do": "type", "text": "Walk service" },
     { "do": "click", "target": "[data-consent-box]" },

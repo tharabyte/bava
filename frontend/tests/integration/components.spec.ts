@@ -217,6 +217,25 @@ test("the canvas's pickers close on a click elsewhere", async ({ page }) => {
 // What components do in a real browser, with its focus, keys and pointer: the
 // component sheets picture how each state looks, and these how it is reached.
 test.describe('components in the browser', () => {
+  test('a searchable list closes on a click elsewhere, keeping its choice, and picks by keyboard', async ({ page }) => {
+    await openGallery(page, 'Combobox', 'light');
+    const field = cell(page, 'rest').locator('.bava-combobox-input');
+    await field.click();
+    await page.keyboard.type('lite');
+    const list = page.locator('.bava-combobox-content');
+    await expect(list.locator('.bava-select-item')).toHaveCount(1);
+    // The gallery has no status bar: an empty corner of the page.
+    await personPace(page);
+    await page.mouse.click(4, 4);
+    await expect(list).toHaveCount(0);
+    await expect(field).toHaveValue('gemini-3.8-flash');
+    await field.click();
+    await page.keyboard.type('3.6');
+    await page.keyboard.press('Enter');
+    await expect(field).toHaveValue('gemini-3.6-flash');
+    await expect(cell(page, 'rest').locator('.bava-combobox')).toHaveAttribute('data-value', 'gemini-3.6-flash');
+  });
+
   test('segments move their choice with the arrow keys, and ring a focus from the keyboard only', async ({ page }) => {
     await openGallery(page, 'Segments', 'light');
     const group = cell(page, 'rest').locator('.bava-segments');

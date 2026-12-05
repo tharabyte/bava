@@ -65,6 +65,9 @@ type Info struct {
 	Name string    `json:"name"`
 	Page string    `json:"page"`
 	At   time.Time `json:"at"`
+	// Busy: the chat is replying, or still holds pages, so it cannot be
+	// deleted yet. The store never sets it; the chat service does.
+	Busy bool `json:"busy"`
 }
 
 // Store keeps chats under Dir, a folder per Space.
@@ -103,6 +106,11 @@ const maxFolderName = 160
 // letters, digits, '.', '_' and '-' written %XX. A path too long for a
 // file name keeps its start and gains a hash of the whole.
 func (s Store) folder(space string) string {
+	return filepath.Join(s.Dir, folderName(space))
+}
+
+// folderName is a Space's folder name inside Dir, as folder describes.
+func folderName(space string) string {
 	var b strings.Builder
 	for _, c := range []byte(space) {
 		switch {
@@ -117,7 +125,7 @@ func (s Store) folder(space string) string {
 		sum := sha256.Sum256([]byte(space))
 		name = name[:maxFolderName-17] + "~" + hex.EncodeToString(sum[:8])
 	}
-	return filepath.Join(s.Dir, name)
+	return name
 }
 
 // validID: what New makes, so a chat id never names another file.
@@ -195,6 +203,23 @@ func (s Store) Read(space, id string) ([]Record, error) {
 		}
 	}
 	return out, sc.Err()
+}
+
+// Delete removes a chat's file. A chat with no file yet is not an error;
+// an id that is not a chat's is.
+func (s Store) Delete(space, id string) error {
+	if !validID(id) {
+		return fmt.Errorf("not a chat: %q", id)
+	}
+	// A Space names a folder of its own inside Dir, never Dir or above it.
+	if name := folderName(space); s.Dir == "" || name == "" || name == "." || name == ".." {
+		return fmt.Errorf("no chats folder for %q", space)
+	}
+	err := os.Remove(s.path(space, id))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	return err
 }
 
 // nameLength is how much of the first message names a chat.

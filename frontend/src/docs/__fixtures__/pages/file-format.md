@@ -642,7 +642,8 @@ Every file pages show or link to, one folder per Space.
   before line `upto`). A reply's `done` names the `model` that wrote it
   and, when it failed, the `code` of the failure. A line cut short by a crash is skipped; a newer
   bava's keys stay because no line is written twice. A Space moved outside
-  bava leaves its chats where they are.
+  bava leaves its chats where they are. Deleting a chat removes its file;
+  a chat replying or holding pages is not deleted until it stops.
 - Credentials: the OS secret store, under the service `com.tharabyte.bava`:
   the Keychain on macOS; Credential Manager on Windows, a value over 2,560
   bytes kept in parts (`<name>`, `<name>#1`, ...), the first noting how

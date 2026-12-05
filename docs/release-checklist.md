@@ -172,6 +172,10 @@ Start bava as if it had never run:
 - [ ] A wrong key, a spent quota and no connection each show their own words in the chat; the key appears in none of them, nor in bava's log.
 - [ ] After adding a model, the key is in the Keychain (macOS), Credential Manager (Windows) or the sealed file (Flathub) and in no plain file; Remove and Withdraw take it out of each.
 - [ ] Withdraw asks first, then the models go from AI settings and the message box answers with the model on this computer.
+- [ ] In the Model field, typing filters the list and Enter picks the first match, on each system's webview; a click elsewhere or Escape puts the chosen model back.
+- [ ] Edit on an online model lists its models without asking for the key, saves a new name and model, and the chat goes on answering with it.
+- [ ] Copy on a chat error puts the message, the model and the service on the clipboard; pasted, it holds no key.
+- [ ] A chat is deleted from its row and from the AI menu after the confirmation, and is gone after a restart; while it replies, Delete is unavailable and says why.
 
 ## Logs and errors
 

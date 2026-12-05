@@ -165,6 +165,8 @@ export function createFakes(first: FakeSpace = seedSpace()) {
   const keys = new Map<string, string>();
   /** Chats as Go's ChatService keeps them, by Space then id. */
   const chats = new Map<string, { id: string; name: string; page: string; at: string; records: unknown[]; needsPicking: string[] }>();
+  // Chats replying or holding pages, which Go will not delete.
+  const busyChats = new Set<string>();
   let chatIds = 0;
   /** The agent plug, as Go's AgentService keeps it. */
   const agent = { on: false, port: 0, editing: false, code: 'K7Q2-9XFM-T4WD-3HNP', connected: 0, portInUse: false };
@@ -596,6 +598,11 @@ export function createFakes(first: FakeSpace = seedSpace()) {
     addChat(chat: { id: string; name: string; page: string; at: string; records: unknown[]; needsPicking?: string[] }) {
       chats.set(chat.id, { needsPicking: [], ...chat });
     },
+    /** A chat replying or holding pages: Go marks it busy and will not delete it. */
+    busyChat(id: string, busy = true) {
+      if (busy) busyChats.add(id);
+      else busyChats.delete(id);
+    },
     /** What the system picker answers next; empty, the user cancels. */
     nextPick: '',
     /** The model app at the address: its models, or nothing answering. */
@@ -988,7 +995,7 @@ export function createFakes(first: FakeSpace = seedSpace()) {
     },
     ChatService: {
       async Chats(_space: string) {
-        return [...chats.values()].map(({ id, name, page, at }) => ({ id, name, page, at })).sort((a, b) => b.at.localeCompare(a.at));
+        return [...chats.values()].map(({ id, name, page, at }) => ({ id, name, page, at, busy: busyChats.has(id) })).sort((a, b) => b.at.localeCompare(a.at));
       },
       async New() {
         chatIds += 1;
@@ -1012,6 +1019,11 @@ export function createFakes(first: FakeSpace = seedSpace()) {
       },
       async Stop(id: string) {
         sendAgent('chat:event', { chat: id, kind: 'done', done: { sent: 0, received: 0, prompt: 0, stopped: true, stepLimit: false } });
+      },
+      async Delete(_space: string, id: string) {
+        if (busyChats.has(id)) return 'busy';
+        chats.delete(id);
+        return '';
       },
       async Pick(kind: string) {
         const path = harness.nextPick;
@@ -1044,6 +1056,12 @@ export function createFakes(first: FakeSpace = seedSpace()) {
         // A key some services answer with a long list of models.
         if (key === 'many') return { models: Array.from({ length: 60 }, (_, i) => `model-${String(i + 1).padStart(2, '0')}`), rooms: {}, problem: '', cause: '' };
         return { models: ['claude-sonnet-4-5', 'claude-haiku-4-5'], rooms: {}, problem: '', cause: '' };
+      },
+      // As Go: the key the safe keeps for an added model, never the window's.
+      async CheckSavedKey(id: string) {
+        const key = keys.get(id);
+        if (!key) return { models: [], rooms: {}, problem: 'noKey', cause: '' };
+        return this.CheckKey('', '', key);
       },
       async AddOnline(_model: unknown, key: string) {
         if (!settings.aiConsent) return { id: '', kept: false, problem: 'noConsent' };

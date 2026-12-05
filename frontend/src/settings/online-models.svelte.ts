@@ -20,6 +20,8 @@ export type OnlineIO = {
   /** Why the safe kept the key, or ''. */
   remove(id: string): Promise<string>;
   withdraw(): Promise<string>;
+  /** The models an added model's key can use, with the key the safe keeps: the window never sees it. */
+  checkSavedKey(id: string): Promise<CheckResult>;
 };
 
 /** The settings as these models need them. */
@@ -137,6 +139,29 @@ function createForm(services: () => Service[], consented: () => boolean, io: Onl
       rooms = answer.rooms ?? {};
       model = models[0] ?? '';
     },
+    /** Fills the form from a model already added, to edit its name and model. */
+    edit(entry: OnlineModel) {
+      forget();
+      service = entry.service;
+      address = entry.address;
+      key = '';
+      name = entry.name;
+      model = entry.model;
+      agreed = false;
+      rooms = {};
+    },
+    /** Lists the models with the saved key; the model chosen stays. */
+    async checkSaved(id: string) {
+      const ask = ++asked;
+      checking = true;
+      const answer = await io.checkSavedKey(id);
+      if (ask !== asked) return;
+      checking = false;
+      problem = answer.problem;
+      cause = answer.cause;
+      models = answer.models ?? [];
+      rooms = answer.rooms ?? {};
+    },
     reset() {
       service = '';
       address = '';
@@ -153,6 +178,8 @@ function createForm(services: () => Service[], consented: () => boolean, io: Onl
 export function createOnlineModels(io: OnlineIO, store: OnlineStore) {
   let services = $state.raw<Service[]>([]);
   let adding = $state(false);
+  // The id of the model being edited, or ''.
+  let editing = $state('');
   let problem = $state('');
   let kept = $state(true);
   const form = createForm(() => services, () => store.consent, io);
@@ -165,6 +192,14 @@ export function createOnlineModels(io: OnlineIO, store: OnlineStore) {
     get adding() {
       return adding;
     },
+    /** The id of the model being edited, or ''. */
+    get editing() {
+      return editing;
+    },
+    /** Editing can save: a name, a model, and the key's models listed. */
+    get canSave(): boolean {
+      return editing !== '' && form.name.trim() !== '' && form.model !== '' && !form.problem && form.models.length > 0;
+    },
     /** Why the last add failed, as a code the window words. */
     get problem() {
       return problem;
@@ -173,15 +208,45 @@ export function createOnlineModels(io: OnlineIO, store: OnlineStore) {
     get kept() {
       return kept;
     },
+    /** The services' names, for words such as an error's "model · service". */
+    async loadServices() {
+      if (services.length === 0) services = (await io.services()) ?? [];
+    },
     async startAdding() {
       if (services.length === 0) services = (await io.services()) ?? [];
       form.reset();
       problem = '';
+      editing = '';
       adding = true;
+    },
+    /** Opens the form on an added model: its name and model change, its service and key do not. */
+    async startEditing(id: string) {
+      const entry = store.online.find((m) => m.id === id);
+      if (!entry) return;
+      if (services.length === 0) services = (await io.services()) ?? [];
+      problem = '';
+      adding = false;
+      editing = id;
+      form.edit(entry);
+      await form.checkSaved(id);
     },
     cancel() {
       form.reset();
       adding = false;
+      editing = '';
+    },
+    /** Saves the model being edited under the same id, so it goes on answering. */
+    async save() {
+      if (!this.canSave) return;
+      const id = editing;
+      const next = store.online.map((m) => {
+        if (m.id !== id) return m;
+        const sameModel = m.model === form.model;
+        return { ...m, name: form.name.trim(), model: form.model, room: sameModel ? m.room : form.room, roomSet: sameModel ? m.roomSet : false };
+      });
+      await store.save({ onlineModels: next });
+      form.reset();
+      editing = '';
     },
     async add() {
       if (!form.canAdd) return;

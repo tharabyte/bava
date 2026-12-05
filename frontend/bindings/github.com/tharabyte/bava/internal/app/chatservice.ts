@@ -20,7 +20,8 @@ import * as chat$0 from "../chat/models.js";
 import * as $models from "./models.js";
 
 /**
- * Chats is the Space's chats, the most recently used first.
+ * Chats is the Space's chats, the most recently used first, each marked
+ * busy while it replies or holds pages.
  */
 export function Chats(space: string): $CancellablePromise<chat$0.Info[] | null> {
     return $Call.ByID(1664069323, space);
@@ -32,6 +33,15 @@ export function Chats(space: string): $CancellablePromise<chat$0.Info[] | null> 
  */
 export function Continue(space: string, id: string): $CancellablePromise<string> {
     return $Call.ByID(3687599757, space, id);
+}
+
+/**
+ * Delete removes a chat for good. A chat that is replying, or still holds
+ * pages (a reply paused at its step limit), answers ProblemBusy: Stop it
+ * first, which gives the pages back.
+ */
+export function Delete(space: string, id: string): $CancellablePromise<string> {
+    return $Call.ByID(2746692743, space, id);
 }
 
 /**

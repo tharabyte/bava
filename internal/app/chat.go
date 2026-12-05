@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"os"
 	"path/filepath"
 	"sync"
 	"time"
@@ -25,7 +26,9 @@ const (
 	ProblemNotSetUp      = "notSetUp"
 	ProblemNoSpace       = "noSpace"
 	ProblemNoChatsFolder = "noChatsFolder"
-	ProblemBusy          = "busy"
+	// ProblemNotDeleted: the chat's file could not be removed; the log says why.
+	ProblemNotDeleted = "notDeleted"
+	ProblemBusy       = "busy"
 	// ProblemNoKey: the active online model's key is not in the safe.
 	ProblemNoKey = "noKey"
 	// ProblemPickAgain is followed by the name of what must be picked again.
@@ -64,6 +67,8 @@ type ChatService struct {
 
 	mu      sync.Mutex
 	running map[string]context.CancelFunc
+	// deleting holds a chat while its file is removed, so no reply starts on it.
+	deleting map[string]bool
 }
 
 // NewChatService constructs the service registered with the application.
@@ -81,16 +86,63 @@ func NewChatService(opts ChatServiceOptions) *ChatService {
 		opts.Settings = func() config.Settings { s, _ := config.Load(); return s }
 	}
 	return &ChatService{
-		opts:    opts,
-		replier: &chat.Replier{Look: opts.Look, Edit: opts.Edit, Claims: opts.Claims, Emit: opts.Emit},
-		running: map[string]context.CancelFunc{},
+		opts:     opts,
+		replier:  &chat.Replier{Look: opts.Look, Edit: opts.Edit, Claims: opts.Claims, Emit: opts.Emit},
+		running:  map[string]context.CancelFunc{},
+		deleting: map[string]bool{},
 	}
 }
 
-// Chats is the Space's chats, the most recently used first.
+// Chats is the Space's chats, the most recently used first, each marked
+// busy while it replies or holds pages.
 func (s *ChatService) Chats(space string) []chat.Info {
 	list, _ := s.opts.Store.List(space)
+	for i := range list {
+		list[i].Busy = s.busy(list[i].ID)
+	}
 	return list
+}
+
+// Delete removes a chat for good. A chat that is replying, or still holds
+// pages (a reply paused at its step limit), answers ProblemBusy: Stop it
+// first, which gives the pages back.
+func (s *ChatService) Delete(space, id string) string {
+	if space == "" {
+		return ProblemNoSpace
+	}
+	if s.opts.Store.Dir == "" {
+		return ProblemNoChatsFolder
+	}
+	// Checked and held under one lock: a reply cannot start in between.
+	s.mu.Lock()
+	if s.busyLocked(id) {
+		s.mu.Unlock()
+		return ProblemBusy
+	}
+	s.deleting[id] = true
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		delete(s.deleting, id)
+		s.mu.Unlock()
+	}()
+	if err := s.opts.Store.Delete(space, id); err != nil {
+		// The kind of failure, never the path: a folder's name can be content.
+		s.opts.Logger.Warn("chat not deleted", "notExist", errors.Is(err, os.ErrNotExist), "permission", errors.Is(err, os.ErrPermission))
+		return ProblemNotDeleted
+	}
+	return ""
+}
+
+// busy says whether a chat is replying, being deleted, or holds pages.
+func (s *ChatService) busy(id string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.busyLocked(id)
+}
+
+func (s *ChatService) busyLocked(id string) bool {
+	return s.running[id] != nil || s.deleting[id] || (s.opts.Claims != nil && len(s.opts.Claims.HeldBy("chat:"+id)) > 0)
 }
 
 // New is a fresh chat's id; nothing is written until its first message.
@@ -188,7 +240,7 @@ func (s *ChatService) start(space, id string, run answer, draft chat.Draft) stri
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	s.mu.Lock()
-	if s.running[id] != nil {
+	if s.running[id] != nil || s.deleting[id] {
 		s.mu.Unlock()
 		cancel()
 		return ProblemBusy

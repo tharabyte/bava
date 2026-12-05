@@ -23,6 +23,8 @@ export type ChatIO = {
   stop(id: string): Promise<void>;
   /** The system picker; null when cancelled. */
   pick(kind: string): Promise<Attachment | null>;
+  /** Deletes a chat for good; why not, or ''. */
+  delete(space: string, id: string): Promise<string>;
 };
 
 export type PaneView = 'chat' | 'list' | 'agent';
@@ -35,6 +37,7 @@ export function wordProblem(problem: string): string {
     noSpace: 'chat.problem.noSpace',
     noChatsFolder: 'chat.problem.noChatsFolder',
     busy: 'chat.problem.busy',
+    notDeleted: 'chat.delete.failed',
     noConsent: 'ai.error.noConsent',
     noKey: 'ai.error.noKey',
   } as const;
@@ -73,6 +76,11 @@ export function createChatPane(io: ChatIO, deps: { space(): string | null; openP
     },
     get list() {
       return list;
+    },
+    /** The list as shown: the open chat busy while it answers or waits paused, as its menu says. */
+    get listed(): ChatInfo[] {
+      const open = chat.answering || chat.paused;
+      return open ? list.map((c) => (c.id === chat.id ? { ...c, busy: true } : c)) : list;
     },
     async send() {
       const space = deps.space();
@@ -132,6 +140,22 @@ export function createChatPane(io: ChatIO, deps: { space(): string | null; openP
       if (!picked?.path) return;
       if (picked.path === attachment.path) chat.picked(picked.path);
       else composer.attach(picked);
+    },
+    /**
+     * Deletes a chat for good, once the window has asked. Answers why not, in
+     * words, or ''. Deleting the open chat starts a new one.
+     */
+    async deleteChat(id: string): Promise<string> {
+      const space = deps.space();
+      if (!space) return '';
+      const problem = await io.delete(space, id);
+      if (problem) return problem === 'busy' ? t('chat.delete.busy') : wordProblem(problem);
+      list = list.filter((c) => c.id !== id);
+      if (chat.id === id) {
+        chat.start(await io.newId());
+        view = 'chat';
+      }
+      return '';
     },
     /** Another Space opened: its chats, starting with a new one, named when first sent. */
     async spaceChanged() {

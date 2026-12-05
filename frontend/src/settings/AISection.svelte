@@ -14,6 +14,7 @@
   import { t } from '../i18n/t';
   import type { AgentStatus } from '../ai/agent-status.svelte';
   import Select from '../components/Select.svelte';
+  import Combobox from '../components/Combobox.svelte';
   import { LOCAL_APPS, type LocalApp, type LocalSettings, type LocalState, type RoomFrom } from './local-model.svelte';
   import type { OnlineModel, OnlineModels } from './online-models.svelte';
   import { messages, type MessageKey } from '../i18n/messages';
@@ -221,7 +222,7 @@
   {#if localProblem}<p class="hint problem" role="alert">{localProblem}</p>{/if}
 
   <h3 class="heading spaced"><span>{t('settings.ai.online')}</span></h3>
-  {#if onlineModels.length === 0 && !online.adding}
+  {#if onlineModels.length === 0 && !online.adding && !online.editing}
     <p class="hint">{t('settings.ai.online.none')}</p>
   {/if}
   {#if onlineModels.length > 0}
@@ -230,12 +231,15 @@
         <li class="online-row">
           <span class="name">{m.name}</span>
           <span class="what">{serviceName(m.service)} · {m.model}</span>
+          {#if !online.editing}
+          <button type="button" class="bava-button ghost" data-online-edit aria-label={t('settings.ai.online.edit.label').replace('{name}', m.name)} onclick={() => void online.startEditing(m.id)}>{t('settings.ai.online.edit')}</button>
           <button type="button" class="bava-button ghost" aria-label={t('settings.ai.online.remove.label').replace('{name}', m.name)} onclick={() => void online.remove(m.id)}>{t('settings.ai.online.remove')}</button>
+          {/if}
         </li>
       {/each}
     </ul>
   {/if}
-  {#if !online.adding}
+  {#if !online.adding && !online.editing}
     <div class="row">
       <button type="button" class="bava-button" data-online-add onclick={() => void online.startAdding()}><ToolIcon id="insert" size="sm" />{t('settings.ai.online.add')}</button>
       <span class="grow"></span>
@@ -248,17 +252,22 @@
     {#if online.problem}<p class="hint problem" role="alert" data-online-problem={online.problem}>{problemText(online.problem)}</p>{/if}
   {:else}
     {@const form = online.form}
-    <div class="form" data-online-form>
-      <div class="form-title">{t('settings.ai.online.form')}</div>
+    {@const editing = online.editing !== ''}
+    <div class="form" data-online-form data-editing={editing ? '' : undefined}>
+      <div class="form-title">{editing ? t('settings.ai.online.edit.title').replace('{name}', onlineModels.find((m) => m.id === online.editing)?.name ?? '') : t('settings.ai.online.form')}</div>
       <div class="grid">
         <div class="ofield">
           <span>{t('settings.ai.online.service')}</span>
+          {#if editing}
+            <span class="oinput fixed" data-online-service>{serviceName(form.service)}</span>
+          {:else}
           <Select
             label={t('settings.ai.online.service')}
             value={form.service}
             options={form.service ? online.services.map((s) => ({ value: s.id, label: s.name })) : [{ value: '', label: t('settings.ai.online.service.choose') }, ...online.services.map((s) => ({ value: s.id, label: s.name }))]}
             onValueChange={(id) => id && form.pickService(id)}
           />
+          {/if}
         </div>
         <div class="ofield">
           <span>{t('settings.ai.online.name')}</span>
@@ -267,8 +276,13 @@
         {#if form.service}
           <div class="ofield wide">
             <span>{t('settings.ai.online.address')}</span>
-            <input class="oinput mono" type="text" spellcheck="false" data-online-address aria-label={t('settings.ai.online.address')} value={form.address} onchange={(e) => (form.address = (e.currentTarget as HTMLInputElement).value)} />
+            {#if editing}
+              <span class="oinput mono fixed">{form.address}</span>
+            {:else}
+              <input class="oinput mono" type="text" spellcheck="false" data-online-address aria-label={t('settings.ai.online.address')} value={form.address} onchange={(e) => (form.address = (e.currentTarget as HTMLInputElement).value)} />
+            {/if}
           </div>
+          {#if !editing}
           <div class="ofield wide">
             <span>{t('settings.ai.online.key')}</span>
             <span class="with">
@@ -276,22 +290,25 @@
               <button type="button" class="bava-button" data-online-check disabled={!form.key || !form.address || form.checking} onclick={() => void form.check()}>{form.checking ? t('settings.ai.online.checking') : t('settings.ai.online.check')}</button>
             </span>
           </div>
-          <div class="ofield wide">
+          {/if}
+          <div class="ofield wide" data-online-model>
             <span>{t('settings.ai.online.model')}</span>
             {#if form.models.length > 0}
-              <Select label={t('settings.ai.online.model')} value={form.model} options={form.models.map((m) => ({ value: m, label: m }))} onValueChange={(m) => (form.model = m)} />
+              <Combobox label={t('settings.ai.online.model')} value={form.model} options={form.models.map((m) => ({ value: m, label: m }))} onValueChange={(m) => (form.model = m)} />
             {:else}
-              <span class="oinput placeholder">{t('settings.ai.online.model.after')}</span>
+              <span class="oinput placeholder">{editing && form.checking ? t('settings.ai.online.checking') : t('settings.ai.online.model.after')}</span>
             {/if}
           </div>
         {/if}
       </div>
-      {#if form.service}
+      {#if editing}
+        <p class="hint">{t('settings.ai.online.hint.edit')}</p>
+      {:else if form.service}
         <p class="hint">{form.service === 'other' ? t('settings.ai.online.hint.other') : t('settings.ai.online.hint').replace('{service}', serviceName(form.service))}</p>
       {/if}
       {#if form.problem}<p class="hint problem" role="alert" data-online-problem={form.problem}>{problemText(form.problem)}</p>{/if}
       {#if online.problem}<p class="hint problem" role="alert">{problemText(online.problem)}</p>{/if}
-      {#if form.needsConsent}
+      {#if form.needsConsent && !editing}
         <div class="consent" data-consent>
           <strong>{t('settings.ai.consent.title')}</strong>
           <p>{t('settings.ai.consent.p1')}</p>
@@ -302,7 +319,11 @@
       {/if}
       <div class="row end">
         <button type="button" class="bava-button ghost" onclick={() => online.cancel()}>{t('settings.ai.online.cancel')}</button>
-        <button type="button" class="bava-button primary" data-online-confirm disabled={!form.canAdd} onclick={() => void online.add()}>{t('settings.ai.online.confirm')}</button>
+        {#if editing}
+          <button type="button" class="bava-button primary" data-online-save disabled={!online.canSave} onclick={() => void online.save()}>{t('settings.ai.online.save')}</button>
+        {:else}
+          <button type="button" class="bava-button primary" data-online-confirm disabled={!form.canAdd} onclick={() => void online.add()}>{t('settings.ai.online.confirm')}</button>
+        {/if}
       </div>
     </div>
   {/if}
@@ -549,6 +570,12 @@
   .oinput.mono {
     font-family: var(--font-data);
     font-size: var(--text-mono-status);
+  }
+
+  /* What editing keeps as it is: shown, not a field. */
+  .oinput.fixed {
+    background: var(--color-surface-sunken);
+    color: var(--color-text-muted);
   }
 
   .oinput.placeholder {

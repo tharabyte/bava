@@ -41,6 +41,15 @@ export function CheckKey(service: string, address: string, key: string): $Cancel
 }
 
 /**
+ * CheckSavedKey is CheckKey for a model already added, with the key the
+ * password safe keeps for it, so editing the model never shows the key to
+ * the window. No such model, or no key kept, answers ProblemNoKey.
+ */
+export function CheckSavedKey(id: string): $CancellablePromise<$models.CheckResult> {
+    return $Call.ByID(1641414373, id);
+}
+
+/**
  * Connect asks the app at address which models it offers.
  */
 export function Connect(kind: string, address: string): $CancellablePromise<$models.ConnectResult> {

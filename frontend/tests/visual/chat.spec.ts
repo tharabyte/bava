@@ -8,6 +8,8 @@ type ChatHarness = {
         chatSends: { space: string; id: string; draft: { text: string; open: string; attach: unknown[] } }[];
         chatEvent(event: unknown): void;
         addChat(chat: { id: string; name: string; page: string; at: string; records: unknown[]; needsPicking?: string[] }): void;
+        busyChat(id: string, busy?: boolean): void;
+        clipboard: string;
         nextPick: string;
         modelApp: { models: string[]; room: number; roomTold: boolean; sees: string; down: boolean };
       };
@@ -45,7 +47,7 @@ async function addOnline(page: Page, keepOpen = false) {
   await expect(form.locator('[data-online-address]')).toHaveValue('https://api.anthropic.com');
   await form.locator('[data-online-key]').fill('sk-ant-test-key');
   await form.locator('[data-online-check]').click();
-  await expect(form).toContainText('claude-sonnet-4-5');
+  await expect(form.locator('.bava-combobox-input')).toHaveValue('claude-sonnet-4-5');
   await form.locator('[data-online-name]').fill('Work account');
   return { dialog, form, finish: async () => {
     await form.locator('[data-consent-box]').check();
@@ -53,6 +55,18 @@ async function addOnline(page: Page, keepOpen = false) {
     await expect(dialog.locator('[data-online-models]')).toContainText('Work account');
     if (!keepOpen) await page.keyboard.press('Escape');
   } };
+}
+
+
+/** Two chats in the Space: one still replying, one done. */
+async function seedTwoChats(page: Page) {
+  await page.evaluate(() => {
+    const at = Date.now();
+    const h = (window as unknown as ChatHarness).__bava.fakes.harness;
+    h.addChat({ id: 'busy', name: 'Draw how an order flows', page: 'Roadmap.md', at: new Date(at - 30 * 60 * 1000).toISOString(), records: [] });
+    h.addChat({ id: 'done', name: 'Make the Payments intro shorter', page: 'Roadmap.md', at: new Date(at - 2 * 60 * 60 * 1000).toISOString(), records: [] });
+    h.busyChat('busy');
+  });
 }
 
 const chatEvent = (page: Page, event: unknown) =>
@@ -274,13 +288,123 @@ for (const theme of THEMES) {
       await expect(pane(page).locator('[data-chat-list]')).toContainText('What does the refund handler do?');
       await restPointer(page);
       await shotPane(pane(page), shot('ai', 'chat', 'list', theme));
-      await pane(page).locator('[data-chat-list]').getByRole('button', { name: /refund handler/ }).click();
+      await pane(page).locator('[data-chat-list]').getByRole('button', { name: /^What does the refund handler/ }).click();
       await expect(pane(page).getByRole('button', { name: 'Pick again' })).toBeVisible();
       await restPointer(page);
       await shotPane(pane(page), shot('ai', 'chat', 'pick-again', theme));
       await page.evaluate(() => ((window as unknown as ChatHarness).__bava.fakes.harness.nextPick = '/Users/you/Code/orders-service'));
       await pane(page).getByRole('button', { name: 'Pick again' }).click();
       await expect(pane(page).getByRole('button', { name: 'Pick again' })).toHaveCount(0);
+    });
+
+    test('the chat list: a row offers Delete; a busy one says why it cannot', async ({ page }) => {
+      await openApp(page, theme);
+      await openSpace(page);
+      await connectModel(page);
+      await seedTwoChats(page);
+      await menu(page, 'view.ai');
+      await pane(page).getByRole('button', { name: 'Chats' }).click();
+      const list = pane(page).locator('[data-chat-list]');
+      const busy = list.getByRole('button', { name: 'Delete Draw how an order flows' });
+      await expect(busy).toHaveAttribute('aria-disabled', 'true');
+      await expect(busy).toHaveAttribute('title', 'Stop the reply first. Its pages are given back when it stops.');
+      await list.getByRole('button', { name: /^Make the Payments intro shorter/ }).hover();
+      await expect(list.getByRole('button', { name: 'Delete Make the Payments intro shorter' })).toBeVisible();
+      await shotPane(pane(page), shot('ai', 'chat', 'list-delete', theme));
+    });
+
+    test('deleting a chat asks first, then it is gone', async ({ page }) => {
+      await openApp(page, theme);
+      await openSpace(page);
+      await connectModel(page);
+      await seedTwoChats(page);
+      await menu(page, 'view.ai');
+      await pane(page).getByRole('button', { name: 'Chats' }).click();
+      const list = pane(page).locator('[data-chat-list]');
+      await list.getByRole('button', { name: /^Make the Payments intro shorter/ }).hover();
+      await list.getByRole('button', { name: 'Delete Make the Payments intro shorter' }).click();
+      const dialog = openDialog(page);
+      await expect(dialog).toContainText('Delete this chat?');
+      await expect(dialog).toContainText('“Make the Payments intro shorter” and all its messages are deleted from this computer.');
+      await restPointer(page);
+      await shotDialog(page, shot('ai', 'chat', 'delete-confirm', theme));
+      await dialog.getByRole('button', { name: 'Cancel' }).click();
+      await expect(list).toContainText('Make the Payments intro shorter');
+      await list.getByRole('button', { name: /^Make the Payments intro shorter/ }).hover();
+      await list.getByRole('button', { name: 'Delete Make the Payments intro shorter' }).click();
+      await openDialog(page).getByRole('button', { name: 'Delete', exact: true }).click();
+      await expect(list).not.toContainText('Make the Payments intro shorter');
+      await expect(list).toContainText('Draw how an order flows');
+    });
+
+    test('a replying chat cannot be deleted from its menu', async ({ page }) => {
+      await openApp(page, theme);
+      await openSpace(page);
+      await connectModel(page);
+      await menu(page, 'view.ai');
+      const box = pane(page).getByRole('textbox');
+      await box.fill('How do payment retries work?');
+      await box.press('Enter');
+      await expect.poll(async () => (await sends(page)).length).toBe(1);
+      const id = (await sends(page))[0].id;
+      await chatEvent(page, { chat: id, kind: 'text', text: 'When a payment fails, the Orders API waits' });
+      await pane(page).getByRole('button', { name: 'AI menu' }).click();
+      const list = page.locator('.bava-menu').filter({ visible: true });
+      const item = list.locator('.bava-menu-item').filter({ hasText: 'Delete chat' });
+      await expect(item).toHaveAttribute('data-disabled', '');
+      await expect(item).toHaveAttribute('aria-describedby', /menu-note-delete/);
+      await expect(list.locator('.bava-menu-note')).toHaveText('Stop the reply first. Its pages are given back when it stops.');
+      await restPointer(page);
+      await shotFloating(page, pane(page), list, shot('ai', 'chat', 'delete-busy', theme));
+    });
+
+    test('settings: editing an online model, its model searched', async ({ page }) => {
+      await openApp(page, theme);
+      const { dialog, finish } = await addOnline(page, true);
+      await finish();
+      await dialog.getByRole('button', { name: 'Edit Work account' }).click();
+      const form = dialog.locator('[data-online-form]');
+      await expect(form).toHaveAttribute('data-editing', '');
+      await expect(form.locator('[data-online-service]')).toHaveText('Anthropic');
+      await expect(form.locator('[data-online-key]')).toHaveCount(0);
+      // Nothing else on the list changes while one is edited.
+      await expect(dialog.locator('[data-online-models] button')).toHaveCount(0);
+      const field = form.locator('.bava-combobox-input');
+      await expect(field).toHaveValue('claude-sonnet-4-5');
+      await field.click();
+      await page.keyboard.type('haiku');
+      const list = page.locator('.bava-combobox-content');
+      await expect(list.locator('.bava-select-item')).toHaveCount(1);
+      // The match is highlighted as typed, so Enter picks it.
+      await expect(list.locator('.bava-select-item[data-highlighted]')).toHaveCount(1);
+      await restPointer(page);
+      await shotDialog(page, shot('settings', 'ai', 'online-edit', theme));
+      await list.locator(".bava-select-item[data-value='claude-haiku-4-5']").click();
+      await expect(form.locator('.bava-combobox-input')).toHaveValue('claude-haiku-4-5');
+      await form.locator('[data-online-name]').fill('Team');
+      await expect(form.locator('[data-online-name]')).toHaveValue('Team');
+      await form.locator('[data-online-save]').click();
+      await expect(dialog.locator('[data-online-models]')).toContainText('Team');
+      await expect(dialog.locator('[data-online-models]')).toContainText('claude-haiku-4-5');
+      expect(await savedSettings(page)).toMatchObject({ onlineModels: [{ id: 'm1', name: 'Team', model: 'claude-haiku-4-5' }] });
+    });
+
+    test('Copy on an error hands over the message, the model and the service', async ({ page }) => {
+      await openApp(page, theme);
+      await openSpace(page);
+      await connectModel(page);
+      await menu(page, 'view.ai');
+      const box = pane(page).getByRole('textbox');
+      await box.fill('Hello');
+      await box.press('Enter');
+      await expect.poll(async () => (await sends(page)).length).toBe(1);
+      const id = (await sends(page))[0].id;
+      await chatEvent(page, { chat: id, kind: 'done', done: { sent: 0, received: 0, prompt: 0, stopped: false, stepLimit: false, failed: 'connection refused', model: 'qwen3:8b' } });
+      const card = pane(page).locator('[data-chat-error]');
+      await expect(card.locator('[data-answered-by]')).toHaveText('qwen3:8b · this computer');
+      await card.getByRole('button', { name: 'Copy' }).click();
+      const copied = await page.evaluate(() => (window as unknown as ChatHarness).__bava.fakes.harness.clipboard);
+      expect(copied.split('\n')).toEqual(['Can’t reach the model.', expect.stringContaining('connection refused'), 'qwen3:8b · this computer']);
     });
   });
 }

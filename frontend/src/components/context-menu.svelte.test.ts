@@ -101,4 +101,29 @@ describe('ContextMenu closing', () => {
     expect(document.activeElement).toBe(before);
     before.remove();
   });
+
+  // An item that cannot be chosen now says why in a note under it.
+  it('an item can be unavailable, with a note saying why', async () => {
+    const onSelect = vi.fn();
+    render(ContextMenu, {
+      items: [
+        { kind: 'item', id: 'settings', label: 'AI settings', keys: '' },
+        { kind: 'separator' },
+        { kind: 'item', id: 'delete', label: 'Delete chat', keys: '', disabled: true, note: 'Stop the reply first.' },
+      ],
+      open: true,
+      anchor: { x: 40, y: 60 },
+      onSelect,
+      onOpenChange: vi.fn(),
+    });
+    await vi.waitFor(() => expect(content()).not.toBeNull());
+    const item = [...content().querySelectorAll<HTMLElement>('[data-part="item"]')].find((el) => el.textContent?.includes('Delete chat'))!;
+    expect(item.hasAttribute('data-disabled')).toBe(true);
+    flushSync(() => item.click());
+    expect(onSelect).not.toHaveBeenCalled();
+    const note = content().querySelector('.bava-menu-note')!;
+    expect(note.textContent?.trim()).toBe('Stop the reply first.');
+    expect(item.getAttribute('aria-describedby')).toBe(note.id);
+  });
 });
+

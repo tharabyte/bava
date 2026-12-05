@@ -119,6 +119,20 @@ func (c *Claims) ReleaseFor(holder, page string) bool {
 	return had
 }
 
+// HeldBy answers the pages holder holds now, sorted.
+func (c *Claims) HeldBy(holder string) []string {
+	c.mu.Lock()
+	var pages []string
+	for page, h := range c.held {
+		if h == holder {
+			pages = append(pages, page)
+		}
+	}
+	c.mu.Unlock()
+	slices.Sort(pages)
+	return pages
+}
+
 // ReleaseHolder ends every claim holder has, as when a reply ends, and
 // answers the pages it gave back, sorted.
 func (c *Claims) ReleaseHolder(holder string) []string {

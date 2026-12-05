@@ -37,9 +37,15 @@
     onOpenSettings: () => void;
     onOpenLink: (url: string) => void;
     onClose: () => void;
+    /** Delete a chat: the window asks first. */
+    onDelete?: (id: string) => void;
+    /** "model · service" for an error's card: the model it names, else the one answering. */
+    answeredBy?: (model?: string) => string;
+    /** Copy on an error's card. */
+    onCopy?: (text: string) => void;
   };
 
-  let { pane, mode, model, attachItems, modelItems = [], onModel = () => {}, agent, onAttach, onOpenSettings, onOpenLink, onClose }: Props = $props();
+  let { pane, mode, model, attachItems, modelItems = [], onModel = () => {}, agent, onAttach, onOpenSettings, onOpenLink, onClose, onDelete = () => {}, answeredBy = () => '', onCopy = () => {} }: Props = $props();
 
   let scroller: HTMLElement | undefined = $state();
   let composer: ChatComposer | undefined = $state();
@@ -60,6 +66,20 @@
     ...(mode !== 'agent' ? [{ kind: 'item' as const, id: 'agent', label: t('chat.menu.agent'), keys: '' }] : []),
     { kind: 'separator' as const },
     { kind: 'item' as const, id: 'settings', label: t('chat.menu.settings'), keys: '' },
+    // A chat with messages can be deleted, once it is not replying or holding pages.
+    ...(mode === 'chat' && pane.chat.id && pane.chat.items.length > 0
+      ? [
+          { kind: 'separator' as const },
+          {
+            kind: 'item' as const,
+            id: 'delete',
+            label: t('chat.delete'),
+            keys: '',
+            disabled: pane.chat.answering || pane.chat.paused,
+            ...(pane.chat.answering || pane.chat.paused ? { note: t('chat.delete.busy') } : {}),
+          },
+        ]
+      : []),
   ]);
 
   // A reply arriving keeps the newest words in view.
@@ -77,6 +97,7 @@
   function chose(id: string) {
     menuOpen = false;
     if (id === 'settings') onOpenSettings();
+    else if (id === 'delete') onDelete(pane.chat.id);
     else pane.view = id === 'agent' ? 'agent' : 'chat';
   }
 
@@ -113,7 +134,7 @@
   {:else if mode === 'setup'}
     <div class="scroll"><AISetup {onOpenSettings} /></div>
   {:else if mode === 'list'}
-    <div class="body list"><ChatList chats={pane.list} current={pane.chat.id} onOpen={(id) => void pane.openChat(id)} /></div>
+    <div class="body list"><ChatList chats={pane.listed} current={pane.chat.id} onOpen={(id) => void pane.openChat(id)} {onDelete} /></div>
   {:else}
     <div class="scroll" bind:this={scroller} data-chat-scroll>
       {#if pane.chat.items.length === 0}
@@ -131,7 +152,7 @@
         {:else if item.kind === 'note'}
           <ChatNote note={item.note} args={item.args} />
         {:else if item.kind === 'error'}
-          <ChatError text={item.text} retry={item.retry} onRetry={() => void pane.retry()} {onOpenSettings} />
+          <ChatError text={item.text} retry={item.retry} answeredBy={answeredBy(item.model)} onRetry={() => void pane.retry()} {onOpenSettings} {onCopy} />
         {:else if item.kind === 'continue'}
           <ChatContinue onContinue={() => void pane.continue()} />
         {:else if item.kind === 'summary'}

@@ -17,7 +17,8 @@ import type { ToolbarControl } from './toolbar';
 import type { PropertyKey, PropertyValue, StyleKey } from './style';
 
 export type MenuNode =
-  | { kind: 'item'; id: string; label: string; keys: string; hint?: string; checked?: boolean }
+  /** `note`: words under the item, such as why it cannot be chosen now; they describe it. */
+  | { kind: 'item'; id: string; label: string; keys: string; hint?: string; checked?: boolean; disabled?: boolean; note?: string }
   | { kind: 'heading'; id: string; label: string }
   | { kind: 'submenu'; id: string; label: string; items: MenuNode[] }
   | { kind: 'separator' };

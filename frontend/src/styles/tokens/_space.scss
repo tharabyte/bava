@@ -233,6 +233,8 @@
   --size-icon-grid-height: 300px;
   // A menu is never narrower than this, so short labels still leave room for keys.
   --size-menu-min: 200px;
+  // A note under a menu item wraps at this width, so the menu stays narrow.
+  --size-menu-note: 240px;
   // A dropdown's list scrolls past this height, or sooner where the window is shorter.
   --size-select-list-max: 360px;
   // The label editor never shrinks below a usable box.

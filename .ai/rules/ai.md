@@ -105,4 +105,6 @@ releases only its own; Stop ends whichever holds the page.
 ## Transcripts are bava's state, not work product
 `<data dir>/bava/chats/<escaped Space path>/<chat id>.jsonl`, chats per
 Space, append-only (a crash costs a line; unknown keys survive). Detached
-history (after a moved Space) is never deleted.
+history (after a moved Space) is never deleted. The user deletes a chat
+(its file goes, after a confirmation); a chat replying or holding pages is
+refused until stopped.

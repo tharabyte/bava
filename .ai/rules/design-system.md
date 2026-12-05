@@ -92,7 +92,7 @@ Never a raw `z-index`; one portal root, at `--z-portal`.
 
 ## Inventory
 Ark primitives not yet wrapped: Accordion, Avatar, Checkbox, Clipboard,
-Collapsible, ColorPicker, Combobox, Editable, Field, Fieldset, FileUpload,
+Collapsible, ColorPicker, Editable, Field, Fieldset, FileUpload,
 Toast, ToggleGroup. Build when a screen needs.
 
 | Component | What it is (Ark primitive) |
@@ -103,18 +103,19 @@ Toast, ToggleGroup. Build when a screen needs.
 | `ChatComposer` | The AI pane's message box: chips, words, Attach, the model, Send or Stop (lives in `ai/`) |
 | `ChatMessage` | A chat message: yours with its chips, or a reply drawn from Markdown (lives in `ai/`) |
 | `ChatNote` | A quiet line between rules: stopped, step limit, summarised, picture left out (lives in `ai/`) |
-| `ChatError` | A reply that could not be had, with Retry (lives in `ai/`) |
+| `ChatError` | A reply that could not be had: the model and service, Copy, AI settings, Retry (lives in `ai/`) |
 | `ChatContinue` | Continue under "Stopped at 20 steps", with what waiting means (lives in `ai/`) |
-| `ChatList` | The Space's chats by today, this week, older (lives in `ai/`) |
+| `ChatList` | The Space's chats by today, this week, older; Delete on a row, unavailable while busy (lives in `ai/`) |
 | `ClaimBar` | Across a page the AI holds: says so, Stop (lives in `ai/`) |
-| `AISection` | Settings ▸ AI: editing, your own agent with address, code, port (lives in `settings/`) |
+| `AISection` | Settings ▸ AI: editing, your own agent with address, code, port; online models added and edited (lives in `settings/`) |
 | `AdvancedSection` | Settings ▸ Advanced: verbose logging (lives in `settings/`) |
 | `AboutDialog` | Mark, title, tagline, licence |
 | `BlockHandle` | + and grip left of a hovered block |
 | `CanvasControls` | Zoom readout and buttons |
 | `CanvasSection` | Settings ▸ Canvas (lives in `settings/`) |
 | `ConfirmDialog` | Fixed answers; dismiss is cancel; `tone: 'danger'`, optional `check` |
-| `ContextMenu` | Menu at a point, nested (Menu); `within` inside a dialog; look in `styles/menus.scss` |
+| `Combobox` | A choice from a long list, found by typing: filters, marks the match, "n of total" (Combobox) |
+| `ContextMenu` | Menu at a point, nested (Menu); `within` inside a dialog; items can be `disabled` with a `note` under them; look in `styles/menus.scss` |
 | `DatePicker` | Calendar under a date chip, gives `YYYY-MM-DD` (DatePicker) |
 | `Dialog` | Ruled header, body, footer; named `size`s, `flush`, `headless`, `variant="alert"`; `dismissible={false}` and `onEscape` while work under way must end first (Dialog) |
 | `D2DiagramDialog` | D2 source beside live preview, diagnostics, engine picker, Insert |
@@ -160,7 +161,7 @@ Toast, ToggleGroup. Build when a screen needs.
 | `SummaryCard` | The record of an AI round: created, changed, skipped, no buttons (lives in `ai/`) |
 | `StepLine` | One line per AI tool call, spinner, tick or cross; a run folds (lives in `ai/`) |
 | `Segments` | Few exclusive choices (SegmentGroup); never `role="radio"` buttons |
-| `Select` | Dropdown choice (Select) |
+| `Select` | Dropdown choice from a short list (Select); a long one is a `Combobox` |
 | `SettingsDialog` | Settings: section list beside one section; Appearance in it (Dialog, `SectionTabs`; lives in `settings/`) |
 | `SelectionToolbar` | Bottom-centre selection toolbar; model in `canvas/toolbar.ts` |
 | `ShortcutsDialog` | Shortcut groups from the menu spec |

@@ -76,8 +76,8 @@ test.describe('settings changed', () => {
     await expect.poll(() => savedSettings(page)).toMatchObject({ verboseLogging: true });
   });
 
-  // A service can offer dozens of models: the list stays on screen and scrolls.
-  test('AI: a long list of models stays on screen, and its last can be picked', async ({ page }) => {
+  // A service can offer dozens of models: typing finds one, and the list stays on screen.
+  test('AI: a long list of models is searched, and stays on screen', async ({ page }) => {
     await openApp(page, 'light');
     await menu(page, 'app.settings');
     await page.getByRole('tab', { name: 'AI' }).click();
@@ -88,18 +88,19 @@ test.describe('settings changed', () => {
     await page.locator(".bava-select-item[data-value='openai']").click();
     await form.locator('[data-online-key]').fill('many');
     await form.locator('[data-online-check]').click();
-    await expect(form.locator('.bava-select-trigger').last()).toContainText('model-01');
-    await form.locator('.bava-select-trigger').last().click();
-    const list = page.locator('.bava-select-content');
-    await expect(list).toBeVisible();
+    const field = form.locator('.bava-combobox-input');
+    await expect(field).toHaveValue('model-01');
+    await field.click();
+    await page.keyboard.type('5');
+    const list = page.locator('.bava-combobox-content');
+    await expect(list.locator('.bava-select-item')).toHaveCount(15);
+    await expect(list.locator('.bava-combobox-note')).toHaveText('15 of 60');
     const box = (await list.boundingBox())!;
-    const viewport = page.viewportSize()!;
     expect(box.y).toBeGreaterThanOrEqual(0);
-    expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
-    const last = page.locator(".bava-select-item[data-value='model-60']");
-    await last.scrollIntoViewIfNeeded();
-    await last.click();
-    await expect(form.locator('.bava-select-trigger').last()).toContainText('model-60');
+    expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+    await field.fill('model-60');
+    await list.locator(".bava-select-item[data-value='model-60']").click();
+    await expect(field).toHaveValue('model-60');
+    await expect(form.locator(".bava-combobox[data-value='model-60']")).toHaveCount(1);
   });
 });
-

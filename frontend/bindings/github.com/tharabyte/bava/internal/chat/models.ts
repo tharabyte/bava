@@ -95,6 +95,12 @@ export interface Info {
     "name": string;
     "page": string;
     "at": string;
+
+    /**
+     * Busy: the chat is replying, or still holds pages, so it cannot be
+     * deleted yet. The store never sets it; the chat service does.
+     */
+    "busy": boolean;
 }
 
 /**

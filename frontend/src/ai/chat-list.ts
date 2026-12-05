@@ -5,7 +5,8 @@
  */
 import type { MessageKey } from '../i18n/messages';
 
-export type ChatInfo = { id: string; name: string; page: string; at: string };
+/** `busy`: replying or holding pages, so it cannot be deleted yet. */
+export type ChatInfo = { id: string; name: string; page: string; at: string; busy?: boolean };
 
 export type ListedChat = ChatInfo & { meta: string };
 

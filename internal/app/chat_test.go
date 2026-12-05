@@ -188,7 +188,7 @@ func TestChatServiceAsksToPickAgain(t *testing.T) {
 
 func TestChatAnswersKeepTheirJSONKeys(t *testing.T) {
 	testutil.AssertJSONKeys(t, OpenChat{}, "needsPicking", "records")
-	testutil.AssertJSONKeys(t, chat.Info{}, "at", "id", "name", "page")
+	testutil.AssertJSONKeys(t, chat.Info{}, "at", "busy", "id", "name", "page")
 	// Keys left out when empty are not seen by the check.
 	testutil.AssertJSONKeys(t, chat.Attachment{}, "kind", "name")
 	testutil.AssertJSONKeys(t, chat.Draft{}, "attach", "open", "text")
@@ -303,5 +303,110 @@ func TestAReplyThatPanicsIsReportedAndEnds(t *testing.T) {
 	defer mu.Unlock()
 	if len(reported) != 1 {
 		t.Fatalf("reported %+v", reported)
+	}
+}
+
+func TestDeleteRemovesAnIdleChat(t *testing.T) {
+	address, _ := wordsApp(t, false, "Done.")
+	h := &heard{}
+	s := chatService(t, address, h)
+	id := s.New()
+	_ = s.Send("/S", id, chat.Draft{Text: "Hi"})
+	h.wait(t, "done")
+	waitIdle(t, s, id)
+	if problem := s.Delete("/S", id); problem != "" {
+		t.Fatalf("problem %q", problem)
+	}
+	if list := s.Chats("/S"); len(list) != 0 {
+		t.Fatalf("chats %+v", list)
+	}
+}
+
+func TestDeleteRefusesAChatThatIsReplying(t *testing.T) {
+	address, _ := wordsApp(t, true, "I'll ", "add")
+	h := &heard{}
+	s := chatService(t, address, h)
+	id := s.New()
+	_ = s.Send("/S", id, chat.Draft{Text: "Add it"})
+	h.wait(t, "text")
+	problem := s.Delete("/S", id)
+	busy := s.Chats("/S")
+	s.Stop(id)
+	if problem != ProblemBusy {
+		t.Fatalf("problem %q", problem)
+	}
+	if len(busy) != 1 || !busy[0].Busy {
+		t.Fatalf("chats while replying %+v", busy)
+	}
+}
+
+func TestDeleteRefusesAChatHoldingPages(t *testing.T) {
+	address, _ := wordsApp(t, false, "Done.")
+	h := &heard{}
+	s := chatService(t, address, h)
+	id := s.New()
+	_ = s.Send("/S", id, chat.Draft{Text: "Hi"})
+	h.wait(t, "done")
+	waitIdle(t, s, id)
+	// A reply paused at its step limit still holds what it claimed.
+	_ = s.opts.Claims.TakeFor("chat:"+id, "Notes.md")
+	if problem := s.Delete("/S", id); problem != ProblemBusy {
+		t.Fatalf("problem %q", problem)
+	}
+	if list := s.Chats("/S"); len(list) != 1 || !list[0].Busy {
+		t.Fatalf("chats %+v", list)
+	}
+	s.Stop(id)
+	if problem := s.Delete("/S", id); problem != "" {
+		t.Fatalf("after Stop: %q", problem)
+	}
+}
+
+// waitIdle waits for a reply's goroutine to let go of its chat.
+func waitIdle(t *testing.T, s *ChatService, id string) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		s.mu.Lock()
+		running := s.running[id] != nil
+		s.mu.Unlock()
+		if !running {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the reply never ended")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+func TestDeleteNeedsASpaceAndAChatsFolder(t *testing.T) {
+	s := chatService(t, "http://127.0.0.1:1", &heard{})
+	if problem := s.Delete("", s.New()); problem != ProblemNoSpace {
+		t.Fatalf("no Space: %q", problem)
+	}
+	bare := NewChatService(ChatServiceOptions{Settings: config.Defaults})
+	if problem := bare.Delete("/S", bare.New()); problem != ProblemNoChatsFolder {
+		t.Fatalf("no chats folder: %q", problem)
+	}
+}
+
+func TestDeleteThatFailsAnswersACode(t *testing.T) {
+	s := chatService(t, "http://127.0.0.1:1", &heard{})
+	// A chat id the store refuses: what Go answers is a code, never a path.
+	if problem := s.Delete("/S", "not-a-chat-id!"); problem != ProblemNotDeleted {
+		t.Fatalf("problem %q", problem)
+	}
+}
+
+func TestAChatBeingDeletedCannotStart(t *testing.T) {
+	address, _ := wordsApp(t, false, "Done.")
+	s := chatService(t, address, &heard{})
+	id := s.New()
+	s.mu.Lock()
+	s.deleting[id] = true
+	s.mu.Unlock()
+	if problem := s.Send("/S", id, chat.Draft{Text: "Hi"}); problem != ProblemBusy {
+		t.Fatalf("a chat being deleted started: %q", problem)
 	}
 }

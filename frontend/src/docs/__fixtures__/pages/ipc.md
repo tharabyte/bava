@@ -338,6 +338,7 @@ The models AI settings set up: a model app on this computer, and online services
 | `Connect(kind, address)` | `{models, problem}`: the models the app offers (`GET <address>/v1/models`), or why nothing answered |
 | `Services()` | the online services AI settings offer, `[{id, name, address, format}]`: OpenAI, Anthropic, Google, OpenRouter, Mistral, xAI, DeepSeek, Other; `format` is `common` or `anthropic` |
 | `CheckKey(service, address, key)` | `{models, rooms, problem, cause}`: the models the key can use and each room where the service says, or a code (`badKey`, `quota`, `rateLimit`, `unreachable`, `modelGone`) and the cause with the key taken out. Sends the key and nothing else, to that address only |
+| `CheckSavedKey(id)` | `CheckKey`'s answer for a model already added, with the key the password safe keeps for it, so editing the model never shows the key to the window; `noConsent` before the user agreed, `noKey` when the model or its key is gone |
 | `AddOnline(model, key)` | `{id, kept, problem}`: the key kept in the password safe as `online:<id>` (`kept` false where there is none: it lasts until bava quits); `noConsent` before the user agreed. The window then saves the model, without its key |
 | `RemoveOnline(id)` | why the password safe kept the model's key, or empty once it is deleted |
 | `Withdraw()` | why the password safe kept a key, or empty once every online model's key is deleted; only then does the window clear the models and the consent |
@@ -349,13 +350,14 @@ A chat with that model (`internal/chat`). The model gets the agent's menu, run a
 
 | Method | Returns |
 |---|---|
-| `Chats(space)` | `[{id, name, page, at}]`, the most recently used first |
+| `Chats(space)` | `[{id, name, page, at, busy}]`, the most recently used first; `busy` while the chat replies or holds pages |
 | `New()` | a fresh chat id; nothing is written until its first message |
 | `Open(space, id)` | `{records, needsPicking}`: the chat's lines, and the folders and files it attached that must be picked again before they can be read |
 | `Send(space, id, draft)` | why it could not start (`notSetUp`, `noSpace`, `noChatsFolder`, `busy`, `noConsent`, `noKey`, `pickAgain:<name>`), or empty; the reply then arrives as `chat:event`. `draft` is `{text, open, attach}`: the words, the page on screen, and `[{kind, name, path?}]` (`page`, `selection`, `folder`, `file`, `picture`) |
 | `Retry(space, id, draft)` | the same, answering the chat's last message again |
 | `Continue(space, id)` | the same, carrying on a reply paused at its step limit for 20 more steps from the chat as it stands; no message is sent. A chat near three quarters of its room is summarised first, the whole job if need be, and the model is then told to carry on from the summary. When the last reply did not pause, an `error` event says so and nothing is sent |
 | `Stop(id)` | nothing: the reply ends; what it did stays. A reply paused at its step limit ends here: its pages are given back and `done` comes with `stopped` |
+| `Delete(space, id)` | `busy` while the chat replies, holds pages (Stop it first, which gives them back) or is being deleted; `noSpace`, `noChatsFolder`; `notDeleted` when its file could not be removed (the log says the kind of failure, never the path); else empty. A chat with no file yet is not an error, and a reply cannot start on a chat being deleted |
 | `Pick(kind)` | `{kind, name, path}` from the system picker for a `folder`, `file` or `picture`, readable until bava quits; empty when cancelled; a returned error when no picker is available |
 
 ### `chat:event` (Go to frontend)

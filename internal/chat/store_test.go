@@ -150,3 +150,58 @@ func TestChatIDsAreSafeAndSorted(t *testing.T) {
 		t.Fatal("read a chat id with a path in it")
 	}
 }
+
+func TestDeleteRemovesTheChatFile(t *testing.T) {
+	s := Store{Dir: t.TempDir()}
+	id := s.New(at(0))
+	_ = s.Append("/S", id, Record{Kind: KindUser, At: at(0), Text: "Draw it"})
+	keep := s.New(at(1))
+	_ = s.Append("/S", keep, Record{Kind: KindUser, At: at(1), Text: "Keep me"})
+	if err := s.Delete("/S", id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(s.path("/S", id)); !os.IsNotExist(err) {
+		t.Fatalf("the file is still there: %v", err)
+	}
+	if list, _ := s.List("/S"); len(list) != 1 || list[0].ID != keep {
+		t.Fatalf("list %+v", list)
+	}
+}
+
+func TestDeleteOfAMissingChatIsNotAnError(t *testing.T) {
+	s := Store{Dir: t.TempDir()}
+	if err := s.Delete("/S", s.New(at(0))); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestDeleteRefusesAnIDThatIsNotAChat(t *testing.T) {
+	s := Store{Dir: t.TempDir()}
+	if err := s.Delete("/S", "../../settings"); err == nil {
+		t.Fatal("an id that is not a chat's was taken")
+	}
+}
+
+func TestDeleteRefusesASpaceThatNamesNoFolderOfItsOwn(t *testing.T) {
+	dir := t.TempDir()
+	s := Store{Dir: filepath.Join(dir, "chats")}
+	id := s.New(at(0))
+	// A file shaped like a chat, beside the chats folder and in it.
+	for _, p := range []string{filepath.Join(dir, id+".jsonl"), filepath.Join(s.Dir, id+".jsonl")} {
+		_ = os.MkdirAll(filepath.Dir(p), 0o755)
+		_ = os.WriteFile(p, []byte("{}\n"), 0o644)
+	}
+	for _, space := range []string{"", ".", ".."} {
+		if err := s.Delete(space, id); err == nil {
+			t.Errorf("Space %q was taken", space)
+		}
+	}
+	if err := (Store{}).Delete("/S", id); err == nil {
+		t.Error("a store with no folder deleted")
+	}
+	for _, p := range []string{filepath.Join(dir, id+".jsonl"), filepath.Join(s.Dir, id+".jsonl")} {
+		if _, err := os.Stat(p); err != nil {
+			t.Errorf("%s went: %v", p, err)
+		}
+	}
+}

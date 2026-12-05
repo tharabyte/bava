@@ -12,6 +12,7 @@ function io(over: Partial<ChatIO> = {}): ChatIO {
     continue: vi.fn(async () => ''),
     stop: vi.fn(async () => {}),
     pick: vi.fn(async (kind: string) => ({ kind: kind as 'folder', name: 'src', path: '/src' })),
+    delete: vi.fn(async () => ''),
     ...over,
   };
 }
@@ -153,3 +154,47 @@ describe('the chat pane', () => {
     expect(pane.view).toBe('chat');
   });
 });
+
+describe('deleting a chat', () => {
+  it('deletes a chat from the list', async () => {
+    const fake = io();
+    const pane = createChatPane(fake, deps());
+    await pane.showList();
+    expect(await pane.deleteChat('old')).toBe('');
+    expect(fake.delete).toHaveBeenCalledWith('/S', 'old');
+    expect(pane.list).toEqual([]);
+  });
+
+  it('deleting the open chat starts a new one', async () => {
+    const pane = createChatPane(io(), deps());
+    await pane.openChat('old');
+    await pane.deleteChat('old');
+    expect(pane.chat.id).toBe('new-1');
+    expect(pane.chat.items).toEqual([]);
+    expect(pane.view).toBe('chat');
+  });
+
+  it('a busy chat is kept, and says why', async () => {
+    const pane = createChatPane(io({ delete: vi.fn(async () => 'busy') }), deps());
+    await pane.showList();
+    expect(await pane.deleteChat('old')).toBe('Stop the reply first. Its pages are given back when it stops.');
+    expect(pane.list.map((c) => c.id)).toEqual(['old']);
+  });
+
+  // The list and the menu agree: the open chat cannot be deleted while it answers or waits paused.
+  it('the open chat is busy in the list while it answers', async () => {
+    const pane = createChatPane(io(), deps());
+    await pane.showList();
+    await pane.openChat('old');
+    expect(pane.listed.find((c) => c.id === 'old')?.busy).toBeFalsy();
+    pane.composer.text = 'Again';
+    await pane.send();
+    expect(pane.listed.find((c) => c.id === 'old')?.busy).toBe(true);
+  });
+
+  it('a chat that could not be deleted says so in words', async () => {
+    const pane = createChatPane(io({ delete: vi.fn(async () => 'notDeleted') }), deps());
+    expect(await pane.deleteChat('old')).toBe('The chat could not be deleted. Help ▸ Copy Diagnostics has the details.');
+  });
+});
+

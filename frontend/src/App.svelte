@@ -165,6 +165,7 @@
   import { createAiMoves } from './files/ai-moves.svelte';
   import { createOnlineModels, type OnlineModel, type Service } from './settings/online-models.svelte';
   import { modelLabel, modelMenu } from './ai/model-list';
+  import { answeredBy } from './ai/answered-by';
   import AISection from './settings/AISection.svelte';
   import { createAgentView, type AgentStatus, type Step } from './ai/agent-status.svelte';
   import { createClaims, TYPING_PAUSE, waitForPause, type Claim } from './ai/claims.svelte';
@@ -569,6 +570,10 @@
       add: (model, key) => ModelService.AddOnline(model, key),
       remove: (id) => ModelService.RemoveOnline(id),
       withdraw: () => ModelService.Withdraw(),
+      checkSavedKey: async (id) => {
+        const r = await ModelService.CheckSavedKey(id);
+        return { models: r.models ?? [], rooms: (r.rooms ?? {}) as Record<string, number>, problem: r.problem, cause: r.cause };
+      },
     },
     {
       get online() {
@@ -586,6 +591,18 @@
       save: (changes) => settingsState.saveAI(changes as never).then(reportSettingsError).then(() => ''),
     },
   );
+  /** "model · service" for a chat error: see `ai/answered-by.ts`. */
+  const errorAnsweredBy = (model?: string) =>
+    answeredBy({ model, online: settingsState.online as OnlineModel[], services: onlineModels.services, active: settingsState.activeModel, local: localModel.setUp ? settingsState.local.localModel : '' });
+  /** Delete a chat: asked first, as it cannot be undone. */
+  async function deleteChat(id: string) {
+    // Named as the list names it, or, for the open chat, from its first message.
+    const first = chatPane.chat.id === id ? chatPane.chat.items.find((i) => i.kind === 'user') : undefined;
+    const name = chatPane.list.find((c) => c.id === id)?.name ?? (first?.kind === 'user' ? first.text.split('\n')[0] : '');
+    if (!(await confirm(t('chat.delete.title'), t('chat.delete.body').replace('{name}', name), t('chat.delete.confirm'), true))) return;
+    const problem = await chatPane.deleteChat(id);
+    if (problem) notify(problem);
+  }
   /** Withdraw consent: asked first, as it deletes every key. */
   async function withdrawConsent() {
     if (await confirm(t('settings.ai.online.withdraw.title'), t('settings.ai.online.withdraw.body'), t('settings.ai.online.withdraw.yes'), true)) await onlineModels.withdraw();
@@ -615,6 +632,7 @@
       retry: (root, id, draft) => ChatService.Retry(root, id, draft),
       continue: (root, id) => ChatService.Continue(root, id),
       stop: async (id) => void (await ChatService.Stop(id)),
+      delete: (root, id) => ChatService.Delete(root, id),
       pick: async (kind) => {
         try {
           const picked = await ChatService.Pick(kind);
@@ -3715,6 +3733,8 @@
     // A mono advance measured before Geist Mono resolves would be stored in
     // the user's file; the first measurement after it loads replaces it.
     invalidateAdvanceOnFontLoad();
+    // The online services' names, for a chat error's "model · service".
+    void onlineModels.loadServices().catch(() => {});
     canvas.mount(diagramHost);
     canvas.render(history.current);
     // Custom icons are drawn once the library has been read.
@@ -4592,6 +4612,9 @@
     }}
     onOpenLink={(url) => void Browser.OpenURL(url)}
     onClose={() => view.toggleAI()}
+    onDelete={(id) => void deleteChat(id)}
+    answeredBy={errorAnsweredBy}
+    onCopy={(text) => void copyText(text, t('chat.error.copied'))}
   />
 {/snippet}
 

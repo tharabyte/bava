@@ -154,7 +154,7 @@ inside each store's package (`store walks`). Jobs share their setup through
 **Gates:** all green on the host (go vet, go test 20 packages, 2 golden
 fixtures, check, lint, `npm test` 3,527 passed, build); `npm run browser` 663 passed,
 376 references in `testdata/visual/`; CI end-to-end green, inside each
-store's package too, but for the macOS sandbox's `agent` walk (below). `npm run build`'s minifier rejects some CSS the browser
+store's package too. `npm run build`'s minifier rejects some CSS the browser
 tests accept (WebKit-only selectors).
 
 **Owed at a running window:** `docs/release-checklist.md`, the one list of
@@ -168,7 +168,7 @@ there, in the same change.
 - The `import` walk on macOS failed three times right after File ▸ New Folder (step 5 or 8): the new folder's naming ended with focus on nothing. Suspected: the window losing focus ends the naming. A failed walk now reports focus, the naming and the window's focus by step; read that before fixing.
 - Dark dialogs (`dialogs.spec.ts`, a page's PDF export, renaming in Media) and the folded Files section (`space.spec.ts`) each failed once in a full run and passed alone; so did three canvas tests (`canvas.spec.ts`) while other gates ran beside it.
 - The agent plug counted a session that never introduced itself, whose coming and going it never told, so `TestPlugTellsWhenAgentsComeAndGo` failed on Linux CI only. Now only introduced agents count, and each count is told in turn (`TestPlugCountsOnlyAgentsThatIntroducedThemselves`). If it fails again, its message names every session; read that first.
-- The `agent` walk in the macOS sandbox failed once at step 9: the connection code never showed after allowing agents, so the plug did not come on in 45 seconds. Outside the sandbox it passed on all three platforms, and the sandbox's other walks passed. Not investigated: the failure does not say whether the port was taken or the password safe was slow.
+- The `agent` walk in the macOS sandbox failed once at step 9 and passed on the next run: the connection code never showed after allowing agents, so the plug did not come on in 45 seconds. Not investigated: the failure does not say whether the port was taken or the password safe was slow.
 
 **Traps:**
 - Headless WebKit can keep painting a menu's first state; assert rows from the page.

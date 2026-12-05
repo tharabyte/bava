@@ -897,7 +897,7 @@ export const messages = {
   'agent.pane.connected': 'Connected',
   'agent.pane.openSettings': 'Open AI settings',
   'agent.pane.close': 'Close AI pane',
-  'agent.pane.empty': 'What your agent does in bava shows here.',
+  'agent.pane.empty': 'Talk to your agent in its own app. What it does in bava shows here.',
   'agent.pane.clear': 'Clear',
   'agent.bar.title': 'AI is editing this page',
   'agent.bar.hint': 'Read-only for you until the AI is done.',

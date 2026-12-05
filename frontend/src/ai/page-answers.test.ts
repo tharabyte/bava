@@ -89,10 +89,11 @@ describe('pageAnswers', () => {
     expect(await pageAnswers(d).apply({ path: 'Other.md', edit: change, file })).toMatchObject({ text: 'closed' });
     expect(d.applyClosed).toHaveBeenCalledWith('Other.md', file, change, 'agent');
     await expect(pageAnswers(deps({ open: () => null })).apply({ path: 'Notes.md', edit: change, file: null })).rejects.toBeInstanceOf(AnswerError);
-    // Stopped while the change was on its way: nothing is applied.
-    const stopped = deps({ holds: () => false });
-    await expect(pageAnswers(stopped).apply({ path: 'Notes.md', edit: change, file: null })).rejects.toBeInstanceOf(AnswerError);
-    expect(stopped.applyOpen).not.toHaveBeenCalled();
+    // Not held as the window last heard: nothing is applied, and Go, which
+    // knows whether the user stopped it, says why.
+    const unheard = deps({ holds: () => false });
+    expect(await pageAnswers(unheard).apply({ path: 'Notes.md', edit: change, file: null })).toMatchObject({ unheld: true });
+    expect(unheard.applyOpen).not.toHaveBeenCalled();
   });
 
   it('icons: names as a canvas stores them, best first', async () => {

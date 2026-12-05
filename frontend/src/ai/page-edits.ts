@@ -14,6 +14,7 @@ import { numberedBlocks } from './page-text';
 import { addProblem, setProblem } from './canvas-rules';
 import { blockProblem, written } from './document-rules';
 import { classRows, tableRows } from '../canvas/table-rows';
+import { settledAround } from '../canvas/binding';
 
 export type DocOp =
   | { op: 'insert'; after?: string; markdown: string }
@@ -411,17 +412,10 @@ export function canvasChanges(history: History, ops: CanvasOp[], sizing: Sizing,
           const to = find(op.to)!;
           const start = { x: from.x + from.w / 2, y: from.y + from.h / 2 };
           const end = { x: to.x + to.w / 2, y: to.y + to.h / 2 };
-          draft.elements.push({
-            id,
-            type: 'arrow',
-            x: start.x,
-            y: start.y,
-            w: Math.abs(end.x - start.x),
-            h: Math.abs(end.y - start.y),
-            z: Math.max(0, ...draft.elements.map((e) => e.z)) + 1,
-            points: [0, 0, end.x - start.x, end.y - start.y],
-            ...ends,
-          } as SceneElement);
+          // Boxed round the line it draws, whichever way it runs: which frame
+          // holds it is settled from this box, before the arrow is routed.
+          const arrow = { id, type: 'arrow', x: 0, y: 0, w: 0, h: 0, z: Math.max(0, ...draft.elements.map((e) => e.z)) + 1, points: [], ...ends } as unknown as SceneElement;
+          draft.elements.push(settledAround(arrow, [start.x, start.y, end.x, end.y]));
           report.applied.push(`added arrow ${id} from ${op.from} to ${op.to}`);
           break;
         }

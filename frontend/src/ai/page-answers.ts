@@ -40,7 +40,7 @@ export type PageAnswerDeps = {
   applyOpen(path: string, edit: PageEdit, holder: string): Promise<ApplyAnswer>;
   /** The AI's changes to a page not on screen, in the page worker. */
   applyClosed(path: string, file: { source: string; scene: Scene }, edit: PageEdit, holder: string): Promise<ApplyAnswer>;
-  /** Whether the AI holds the page now: a Stop between ask and answer refuses. */
+  /** Whether the window has heard the AI holds the page; when not, nothing is applied and Go says why. */
   holds(path: string): boolean;
   /** The AI's organising, done with the Files tree's own code. */
   organise?(args: OrganiseArgs): Promise<OrganiseAnswer>;
@@ -84,7 +84,8 @@ export function pageAnswers(deps: PageAnswerDeps) {
 
     apply: async (args: unknown) => {
       const { path, edit, file, holder = 'agent' } = args as ApplyArgs;
-      if (!deps.holds(path)) throw new AnswerError(`The user stopped the AI on ${path}; nothing was applied.`);
+      // Go knows whether the user stopped the AI or this list is behind.
+      if (!deps.holds(path)) return { text: '', report: { applied: [], refused: [] }, unheld: true } satisfies ApplyAnswer;
       if (file) return deps.applyClosed(path, file, edit, holder);
       const open = deps.open();
       if (!open || open.path !== path) throw new AnswerError(`${path} is no longer the open page; read it again.`);

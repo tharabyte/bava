@@ -36,7 +36,9 @@ type applyAnswer struct {
 	Report applyReport `json:"report"`
 	Stale  bool        `json:"stale"`
 	Locked bool        `json:"locked"`
-	File   *pageFile   `json:"file"`
+	// Unheld: the window had not heard the page is held, so applied nothing.
+	Unheld bool      `json:"unheld"`
+	File   *pageFile `json:"file"`
 }
 
 // apply sends one tool call's changes to a page the AI holds and answers
@@ -47,18 +49,21 @@ func (e edit) apply(ctx context.Context, p string, change json.RawMessage) (stri
 		return "", err
 	}
 	holder := HolderOf(ctx)
-	var held *HeldError
-	switch err := e.claims.CheckFor(holder, at.path); {
-	case errors.Is(err, ErrStopped):
-		return "", stoppedRefusal(at.path)
-	case errors.As(err, &held):
-		return "", heldRefusal(at.path, held)
-	case err != nil:
-		return "", refuse("Claim %s with claim_page before changing it.", at.path)
+	if err := claimRefusal(e.claims.CheckFor(holder, at.path), at.path); err != nil {
+		return "", err
 	}
 	answer, err := ask[applyAnswer](ctx, e.page, askApply, applyArgs{Path: at.path, Edit: change, File: at.file, Holder: holder})
 	if err != nil {
 		return "", err
+	}
+	if answer.Unheld {
+		// The window decides from the list it last heard; Go knows whether
+		// the user stopped the AI or the list had not reached it yet.
+		if err := claimRefusal(e.claims.CheckFor(holder, at.path), at.path); err != nil {
+			return "", err
+		}
+		e.claims.tell()
+		return "", refuse("bava's window had not yet heard that you hold %s, so nothing was applied. Send the change again.", at.path)
 	}
 	if answer.Locked {
 		return "", refuse("%s is locked. Ask the user to unlock it if they want it changed.", at.path)
@@ -89,6 +94,22 @@ func (e edit) apply(ctx context.Context, p string, change json.RawMessage) (stri
 		answer.Text = text
 	}
 	return reportText(answer), nil
+}
+
+// claimRefusal says why a page's claim does not let this holder change it,
+// or nil when it does.
+func claimRefusal(err error, path string) error {
+	var held *HeldError
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, ErrStopped):
+		return stoppedRefusal(path)
+	case errors.As(err, &held):
+		return heldRefusal(path, held)
+	default:
+		return refuse("Claim %s with claim_page before changing it.", path)
+	}
 }
 
 // save writes a page not on screen as bava writes a page, only if it still

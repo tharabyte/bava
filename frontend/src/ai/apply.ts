@@ -22,6 +22,8 @@ export type ApplyAnswer = {
   stale?: boolean;
   /** The user locked the page; nothing applied. */
   locked?: boolean;
+  /** The window had not heard the page is held; nothing applied. */
+  unheld?: boolean;
   /** A page not on screen: its new prose and scene, for Go to save. */
   file?: { source: string; scene: Record<string, unknown> };
 };

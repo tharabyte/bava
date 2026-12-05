@@ -185,3 +185,31 @@ func TestApplySavedButNotReadBackSaysSo(t *testing.T) {
 		t.Fatal("the change was not saved")
 	}
 }
+
+// The window answers that it has not heard the page is held. Go holds the
+// truth: still held, the window is told the list again and the AI is asked to
+// send the change again; stopped meanwhile, the refusal says the user stopped.
+func TestApplyTheWindowNotHearingTheClaimIsToldAgain(t *testing.T) {
+	root := lookSpace(t)
+	told := 0
+	claims := NewClaims(func([]string) { told++ })
+	_ = claims.Take("Notes.md")
+	before := told
+	unheard := &applyPage{standIn: &standIn{root: root}, answer: func(applyArgs) applyAnswer { return applyAnswer{Unheld: true} }}
+	_, err := applyEdit(t, unheard, claims).apply(context.Background(), "Notes.md", json.RawMessage(`{}`))
+	if err == nil || !strings.Contains(err.Error(), "Send the change again") || strings.Contains(err.Error(), "stopped") {
+		t.Fatalf("still held: %v", err)
+	}
+	if told != before+1 {
+		t.Fatalf("the window was told the list %d more times, want 1", told-before)
+	}
+
+	stopped := &applyPage{standIn: &standIn{root: root}, answer: func(applyArgs) applyAnswer {
+		claims.Stop("Notes.md")
+		return applyAnswer{Unheld: true}
+	}}
+	_, err = applyEdit(t, stopped, claims).apply(context.Background(), "Notes.md", json.RawMessage(`{}`))
+	if err == nil || !strings.Contains(err.Error(), "The user stopped the AI on Notes.md") {
+		t.Fatalf("stopped meanwhile: %v", err)
+	}
+}

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/tharabyte/bava/internal/space"
 )
@@ -287,5 +288,49 @@ func TestHeldByListsOnlyThatHoldersPages(t *testing.T) {
 	}
 	if got := c.HeldBy("chat:b"); len(got) != 0 {
 		t.Fatalf("held by another chat: %v", got)
+	}
+}
+
+// Claims taken at once each tell the window the list; the last list it hears
+// is the list as it now stands. An older list heard last would leave a held
+// page out, and the window would refuse every change to it.
+func TestClaimsTakenAtOnceTellTheLatestListLast(t *testing.T) {
+	var mu sync.Mutex
+	var heard [][]string
+	entered := make(chan struct{})
+	second := make(chan struct{})
+	first := true
+	var c *Claims
+	// Read as the app reads it, the list itself, then sent on.
+	c = NewClaims(func([]string) {
+		pages := c.Held()
+		mu.Lock()
+		slow := first
+		first = false
+		mu.Unlock()
+		if slow {
+			// The first list, read, is overtaken before it is sent: it
+			// waits while the second claim is taken, or a while if the
+			// second has to wait for it.
+			close(entered)
+			select {
+			case <-second:
+			case <-time.After(100 * time.Millisecond):
+			}
+		}
+		mu.Lock()
+		heard = append(heard, pages)
+		mu.Unlock()
+	})
+	done := make(chan struct{})
+	go func() { _ = c.Take("A.md"); close(done) }()
+	<-entered
+	go func() { _ = c.Take("B.md"); close(second) }()
+	<-done
+	<-second
+	mu.Lock()
+	defer mu.Unlock()
+	if last := heard[len(heard)-1]; !slices.Equal(last, []string{"A.md", "B.md"}) {
+		t.Fatalf("the window heard %v last, not both pages held", last)
 	}
 }

@@ -66,7 +66,10 @@ type Claim struct {
 // stopped refuses every change and a new claim. Each page has one holder:
 // the agent or one chat's reply, and the other may not claim or change it.
 type Claims struct {
-	mu      sync.Mutex
+	mu sync.Mutex
+	// telling puts the lists the window hears in turn, each read as it is
+	// sent, so the last it hears is the list as it stands.
+	telling sync.Mutex
 	held    map[string]string
 	stopped map[string]bool
 	changed func(pages []string)
@@ -299,7 +302,10 @@ func (c *Claims) endRoundIfEmpty() {
 }
 
 func (c *Claims) tell() {
-	if c.changed != nil {
-		c.changed(c.Held())
+	if c.changed == nil {
+		return
 	}
+	c.telling.Lock()
+	defer c.telling.Unlock()
+	c.changed(c.Held())
 }

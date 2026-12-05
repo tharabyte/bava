@@ -32,6 +32,21 @@ describe('canvas changes the AI may make', () => {
     expect(report.refused).toEqual([]);
   });
 
+  // Membership is settled before the arrow is routed, so the arrow's first
+  // box has to be the one it draws: one running left or up is boxed from its
+  // far end, not stretched past the frame from its start.
+  it('an arrow running left or up between two framed shapes is in their frame', () => {
+    const { byId } = run([
+      { op: 'add', element: { id: 'below', type: 'rect', x: 0, y: 200, w: 100, h: 60 } },
+      { op: 'frame', ids: ['a', 'b', 'below'], label: 'Loop' },
+      { op: 'connect', id: 'left', from: 'b', to: 'a' },
+      { op: 'connect', id: 'up', from: 'below', to: 'a' },
+    ]);
+    const frame = [...byId.values()].find((e) => e.type === 'frame')!;
+    expect(byId.get('left')!.frame).toBe(frame.id);
+    expect(byId.get('up')!.frame).toBe(frame.id);
+  });
+
   it('moves a shape and its bound arrow follows', () => {
     const { byId } = run([{ op: 'update', id: 'b', set: { y: 200 } }]);
     const arrow = byId.get('link') as unknown as { y: number; points: number[] };

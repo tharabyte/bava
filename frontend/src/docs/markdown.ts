@@ -1185,11 +1185,12 @@ function writeMark(state: MarkdownSerializerState, node: Node) {
 
 /** Writes text exactly as given, with no escaping at all. */
 function writeRaw(state: MarkdownSerializerState, text: string) {
-  const out = state as unknown as { out: string };
   const lines = text.split('\n');
   lines.forEach((line, i) => {
-    state.write();
-    out.out += line + (i < lines.length - 1 ? '\n' : '');
+    // `write` prefixes a line's start with the block's delimiter and never
+    // escapes; the serializer tracks what was written last only through it.
+    state.write(line);
+    if (i < lines.length - 1) state.write('\n');
   });
 }
 

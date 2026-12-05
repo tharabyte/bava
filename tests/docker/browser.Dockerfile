@@ -1,7 +1,7 @@
 # The browser tests' container: the test browser's own image, pinned to the
 # version in frontend/package.json, so a screenshot taken on the user's Mac
 # matches one taken on CI pixel for pixel. Built with frontend/ as context.
-FROM mcr.microsoft.com/playwright:v1.63.0-noble
+FROM mcr.microsoft.com/playwright:v1.65.1-noble
 
 WORKDIR /repo/frontend
 # The packages, installed for Linux inside the image; the run mounts them over

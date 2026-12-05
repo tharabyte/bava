@@ -138,11 +138,16 @@ open problem change.
 installer art (the DMG icon and background in `build/darwin/`) is still the
 Wails template.
 
-**Toolchain:** module `github.com/tharabyte/bava`, `go 1.27.0` in `go.mod`;
-D2 `v0.9.0` (TALA in-library); Wails `v3.0.0-beta.28`, `@wailsio/runtime`
-pinned exactly to `3.0.0-beta.28`; Node 24 (`.nvmrc`); Ark UI `5.24.2`, Konva
-`10.5`, Vitest `5.0.1` with jsdom (`resolve.conditions: ['browser']` is
-required); pdfcpu `v0.16.1`, stateless mode.
+**Toolchain:** module `github.com/tharabyte/bava`, `go 1.27.4` in `go.mod`
+(CI installs exactly the directive's version); D2 `v0.9.0` (TALA in-library);
+Wails `v3.0.0-beta.28`, `@wailsio/runtime` pinned exactly to
+`3.0.0-beta.28`; Node 24 (`.nvmrc`); Ark UI pinned exactly to `5.24.2` (from
+5.24.3 the tree fills and focuses its name field a frame after showing it, so
+what is typed first joins the old name), Konva `10.11`, Vitest
+`5.1.2` with jsdom (`resolve.conditions: ['browser']` is required);
+Playwright `1.65.1`, the browser image's tag held equal to it by a test;
+pdfcpu `v0.16.4`, stateless mode. npm installs nothing published in the last
+7 days (`frontend/.npmrc`).
 
 **How tests run:** Go, vitest, check, lint and build on the host. Browser
 tests only in Docker (`tests/scripts/browser.sh`; OrbStack must be running).
@@ -152,8 +157,8 @@ inside each store's package (`store walks`). Jobs share their setup through
 `.github/actions/setup`. Never `wails3 dev` locally.
 
 **Gates:** all green on the host (go vet, go test 20 packages, 2 golden
-fixtures, check, lint, `npm test` 3,527 passed, build); `npm run browser` 663 passed,
-376 references in `testdata/visual/`; CI end-to-end green, inside each
+fixtures, check, lint, `npm test` 3,530 passed, build); `npm run browser` 663 passed,
+384 references in `testdata/visual/`; CI end-to-end green, inside each
 store's package too. `npm run build`'s minifier rejects some CSS the browser
 tests accept (WebKit-only selectors).
 
@@ -177,3 +182,5 @@ there, in the same change.
 - `no-literals.test.ts` reads `#faded` as a hex colour, comments included.
 - Svelte snippet names share scope with script variables.
 - `.gitattributes` forces LF so goldens compare across platforms; never relax it.
+- Under the 7-day guard, `npm audit fix` can move a package back to an older version when the fixed one is too new; read `npm ls` after it.
+- The serializer's state is written only through `write` and `text`: since prosemirror-markdown 1.14 it tracks what came last, and a direct write to `out` breaks every block after it.

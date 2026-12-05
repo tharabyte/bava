@@ -139,7 +139,7 @@ installer art (the DMG icon and background in `build/darwin/`) is still the
 Wails template.
 
 **Toolchain:** module `github.com/tharabyte/bava`, `go 1.27.4` in `go.mod`
-(CI installs exactly the directive's version); D2 `v0.9.0` (TALA in-library);
+(CI installs exactly the directive's version); D2 `v0.10.1` (TALA in-library);
 Wails `v3.1.0`, `@wailsio/runtime` pinned exactly to `3.1.0`
 (a test holds them equal); Node 24 (`.nvmrc`); Ark UI pinned exactly to `5.24.2` (from
 5.24.3 the tree fills and focuses its name field a frame after showing it, so

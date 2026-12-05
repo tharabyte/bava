@@ -82,7 +82,7 @@ func layoutOf(diagram *d2target.Diagram, graph *d2graph.Graph) Layout {
 	for _, shape := range diagram.Shapes {
 		shapes = append(shapes, LayoutShape{
 			ID:       shape.ID,
-			Type:     shape.Type,
+			Type:     wireType(shape.Type),
 			Parent:   parentOf(shape.ID, ids),
 			X:        float64(shape.Pos.X),
 			Y:        float64(shape.Pos.Y),
@@ -143,13 +143,35 @@ func parentOf(id string, ids map[string]bool) string {
 	return ""
 }
 
+// wireNames are the shape types bava has always sent where D2 has since
+// renamed them: the layout's names stay put across D2 versions (docs/ipc.md),
+// and the canvas reads a table by its name.
+var wireNames = map[string]string{
+	d2target.ShapeSQLTable:   "sql_table",
+	d2target.ShapeStoredData: "stored_data",
+}
+
+// wireType is a shape's type in the layout: D2's, but under the name bava
+// has always used for it.
+func wireType(d2Type string) string {
+	if name, ok := wireNames[d2Type]; ok {
+		return name
+	}
+	return d2Type
+}
+
 // rowsOf writes a table's columns and a class's members as lines the canvas
 // reads back (docs/file-format.md, "Tables and classes").
 func rowsOf(shape d2target.Shape) string {
 	var lines []string
 	switch shape.Type {
 	case d2target.ShapeSQLTable:
-		for _, column := range shape.Columns {
+		// A composite key is named on the table, not on its columns.
+		inKey := map[int]bool{}
+		for _, index := range shape.PrimaryKey {
+			inKey[index] = true
+		}
+		for i, column := range shape.Columns {
 			name := column.Name.Label
 			// A name with a space is quoted, so its words stay one name.
 			if strings.ContainsAny(name, " \t") {
@@ -162,13 +184,16 @@ func rowsOf(shape d2target.Shape) string {
 			// Keys last, where the canvas reads them; any other constraint
 			// before them, kept as part of the type rather than lost.
 			var keys []string
+			if inKey[i] && !column.HasConstraint(d2target.SQLConstraintPrimaryKey) {
+				keys = append(keys, "pk")
+			}
 			for _, constraint := range column.Constraint {
-				switch constraint {
-				case "primary_key":
+				switch d2target.CanonicalSQLConstraint(constraint) {
+				case d2target.SQLConstraintPrimaryKey:
 					keys = append(keys, "pk")
-				case "foreign_key":
+				case d2target.SQLConstraintForeignKey:
 					keys = append(keys, "fk")
-				case "unique":
+				case d2target.SQLConstraintUnique:
 					keys = append(keys, "unique")
 				default:
 					words = append(words, constraint)

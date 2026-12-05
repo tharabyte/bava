@@ -2,6 +2,8 @@ package render_test
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -38,8 +40,8 @@ func TestRenderOmitsXMLDeclaration(t *testing.T) {
 	}
 }
 
-// D2 stamps a build-time version that does not track the module version: it
-// reports v0.8.1-HEAD while we run v0.9.0. Recording that in a golden file
+// D2 stamps a build-time version that does not track the module version (a
+// stale tag in one release, `(devel)` in another). Recording that in a golden file
 // would commit a false fact, so it is omitted at the source.
 func TestRenderOmitsStaleVersionAttribute(t *testing.T) {
 	res, err := render.Render(context.Background(), validSource, render.Options{})
@@ -135,5 +137,33 @@ func TestRenderUnknownDirectionReturnsError(t *testing.T) {
 	_, err := render.Render(context.Background(), validSource, render.Options{Direction: "sideways"})
 	if err == nil || !strings.Contains(err.Error(), "sideways") {
 		t.Fatalf("got %v, want an error naming the direction", err)
+	}
+}
+
+// A diagram cannot read files: an import names a path on disk, and the D2
+// comes from the user's typing or an agent. It is refused with a diagnostic,
+// and nothing of the file reaches the layout or the picture. The import is
+// relative, from a working folder that holds the file, so it reaches the
+// refusal on every platform (a Windows drive path fails earlier, as syntax).
+func TestRenderRefusesImportsFromDisk(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "elsewhere.d2"), []byte("read_from_disk\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	res, err := render.Render(context.Background(), "x: @elsewhere\n", render.Options{})
+	if err != nil {
+		t.Fatalf("Render returned error: %v", err)
+	}
+	if len(res.Errors) != 1 || !strings.Contains(res.Errors[0].Message, "imports are disabled") {
+		t.Errorf("errors = %+v, want the import refused", res.Errors)
+	}
+	for _, shape := range res.Layout.Shapes {
+		if strings.Contains(shape.ID, "read_from_disk") {
+			t.Errorf("the imported file became a shape: %s", shape.ID)
+		}
+	}
+	if strings.Contains(res.SVG, "read_from_disk") {
+		t.Error("the imported file is in the picture")
 	}
 }

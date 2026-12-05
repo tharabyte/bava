@@ -137,7 +137,7 @@ function meetSquare(end: Point, before: Point, box: Box): Point {
 }
 
 /**
- * Every arrowhead D2 v0.9.0 can produce, as bava's file format spells it.
+ * Every arrowhead D2 v0.10.1 can produce, as bava's file format spells it.
  *
  * Taken from `d2target`'s own constants, not from memory: a name that does not
  * match is not an error anywhere, the head simply becomes the default. The

@@ -12,8 +12,10 @@ export type ClassMember = { marker: string; name: string; type: string };
 /** The words a column's keys may be written as, and how each is drawn. */
 const KEYS: Record<string, string> = {
   pk: 'PK',
+  'primary-key': 'PK',
   primary_key: 'PK',
   fk: 'FK',
+  'foreign-key': 'FK',
   foreign_key: 'FK',
   unique: 'UNQ',
   unq: 'UNQ',

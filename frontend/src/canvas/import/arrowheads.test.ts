@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { D2_ARROWHEADS, arrowheadFor } from './convert';
 import { PROPERTY_OPTIONS } from '../property-options';
 
-// Read from D2 v0.9.0's own constants (d2target/d2target.go): a name that
+// Read from D2 v0.10.1's own constants (d2target/d2target.go): a name that
 // does not match is not an error anywhere, it just silently becomes the
 // default head, which is how `cf_one` sat here doing nothing.
-const V0_9_0 = [
+const PINNED = [
   'none',
   'arrow',
   'unfilled-triangle',
@@ -26,12 +26,12 @@ const V0_9_0 = [
 
 describe('D2 arrowheads', () => {
   it('names every one the pinned D2 can produce', () => {
-    expect(Object.keys(D2_ARROWHEADS).sort()).toEqual([...V0_9_0].sort());
+    expect(Object.keys(D2_ARROWHEADS).sort()).toEqual([...PINNED].sort());
   });
 
   it('only ever maps to a head bava draws', () => {
     const drawable = new Set(PROPERTY_OPTIONS.endArrowhead.options.map((option) => String(option.value)));
-    for (const name of V0_9_0) expect(drawable.has(arrowheadFor(name, 'arrow'))).toBe(true);
+    for (const name of PINNED) expect(drawable.has(arrowheadFor(name, 'arrow'))).toBe(true);
   });
 
   // Filled and unfilled are different drawings, and D2 distinguishes them.

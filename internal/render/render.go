@@ -111,8 +111,9 @@ func Render(ctx context.Context, source string, opts Options) (Result, error) {
 		Ruler:          ruler,
 		Layout:         &engineName,
 		LayoutResolver: layout.Resolver(),
-		// FS stays nil: imports are not supported yet, and an unrooted FS over
-		// user-supplied paths would let a .d2 file read anywhere on disk.
+		// FS stays nil, which refuses every import with a diagnostic: the
+		// source comes from typing or an agent, and an unrooted FS over its
+		// paths would let a diagram read anywhere on disk.
 	}, renderOpts)
 	if err != nil {
 		if diags := diagnostics(err); len(diags) > 0 {

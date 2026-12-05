@@ -472,9 +472,10 @@ Arrowheads: `none`, `arrow`, `bar`, `triangle`, `triangle-outline`, `circle`,
   it draws. A blank line is skipped.
 - A `table` row is `name type… keys`: the first word the column (or a quoted
   name, spaces and all: `"first name" text`), trailing words among `pk`,
-  `fk`, `unique`, `unq`, `primary_key`, `foreign_key` (any case) its keys,
-  drawn PK, FK, UNQ; the words between are its type. A D2 diagram's other
-  constraints arrive there, part of the type, rather than lost.
+  `fk`, `unique`, `unq`, `primary-key`, `foreign-key`, `primary_key`,
+  `foreign_key` (any case) its keys, drawn PK, FK, UNQ; the words between
+  are its type. A D2 diagram's other constraints arrive there, part of the
+  type, rather than lost.
 - A `class` row starts with `+`, `-`, `#` or `~` (public, private, protected,
   package) or none. With `(` it is a method, split at the first `:` after
   its `)` into name and return; otherwise a field, split at its first `:`

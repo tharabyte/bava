@@ -125,6 +125,56 @@ func TestLayoutIsEmptyWhenTheSourceDoesNotCompile(t *testing.T) {
 	}
 }
 
+// The layout keeps the shape names bava has always sent: a table is
+// "sql_table", as docs/ipc.md says and the canvas reads, and stored data is
+// "stored_data", whatever D2 now calls them and however the diagram spells it.
+func TestLayoutNamesATableTheWayTheCanvasReadsIt(t *testing.T) {
+	for _, spelling := range []string{"sql_table", "sql-table"} {
+		source := "users: {\n  shape: " + spelling + "\n  id: int\n}\nlog: {shape: stored_data}"
+		result, err := render.Render(context.Background(), source, render.Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(result.Errors) > 0 {
+			t.Fatalf("%s: the fixture did not compile: %+v", spelling, result.Errors)
+		}
+		types := map[string]string{}
+		for _, shape := range result.Layout.Shapes {
+			types[shape.ID] = shape.Type
+		}
+		if types["users"] != "sql_table" {
+			t.Errorf("%s: users type = %q, want sql_table", spelling, types["users"])
+		}
+		if types["log"] != "stored_data" {
+			t.Errorf("%s: log type = %q, want stored_data", spelling, types["log"])
+		}
+	}
+}
+
+// A composite key, named on the table, marks each of its columns.
+func TestLayoutMarksEveryColumnOfACompositeKey(t *testing.T) {
+	source := `orders: {
+  shape: sql_table
+  shape.primary-key: [tenant; id]
+  tenant: int
+  id: int
+  note: text
+}`
+	result, err := render.Render(context.Background(), source, render.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Errors) > 0 {
+		t.Fatalf("the fixture did not compile: %+v", result.Errors)
+	}
+	if len(result.Layout.Shapes) != 1 {
+		t.Fatalf("shapes = %+v, want the table", result.Layout.Shapes)
+	}
+	if want := "tenant int pk\nid int pk\nnote text"; result.Layout.Shapes[0].Rows != want {
+		t.Errorf("orders rows = %q, want %q", result.Layout.Shapes[0].Rows, want)
+	}
+}
+
 // A SQL table and a UML class carry their rows as bava writes them, so the
 // canvas can make them tables and classes rather than plain boxes.
 func TestLayoutCarriesTableAndClassRows(t *testing.T) {

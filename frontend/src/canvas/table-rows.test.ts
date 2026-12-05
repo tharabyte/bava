@@ -13,6 +13,13 @@ describe("a table's rows, read as typed", () => {
     ]);
   });
 
+  it("reads D2's hyphenated key names too", () => {
+    expect(tableRows('id int primary-key\nteam_id int Foreign-Key unique')).toEqual([
+      { name: 'id', type: 'int', keys: ['PK'] },
+      { name: 'team_id', type: 'int', keys: ['FK', 'UNQ'] },
+    ]);
+  });
+
   it('reads a row with no type or no keys, and skips blank lines', () => {
     expect(tableRows('  \nnotes\n\ncreated_at   timestamp  \n')).toEqual([
       { name: 'notes', type: '', keys: [] },

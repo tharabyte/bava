@@ -1,6 +1,7 @@
 [
   "3d",
   "animated",
+  "annotation",
   "bold",
   "border-radius",
   "class",
@@ -8,6 +9,7 @@
   "constraint",
   "direction",
   "double-border",
+  "elk-layer-constraint",
   "fill",
   "fill-pattern",
   "filled",

@@ -140,8 +140,14 @@ func TestServerNewCodeDropsAgentsUsingTheOld(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Connect: %v", err)
 	}
+	// The agent introduces itself after Connect returns; it counts once the
+	// plug has heard it.
+	deadline := time.Now().Add(5 * time.Second)
+	for s.Connected() != 1 && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
 	if got := s.Connected(); got != 1 {
-		t.Fatalf("Connected: got %d, want 1", got)
+		t.Fatalf("Connected: got %d, want 1; sessions %v", got, s.Sessions())
 	}
 	s.SetCode("NEWC-ODE2-3456-789A")
 	if got := s.Connected(); got != 0 {

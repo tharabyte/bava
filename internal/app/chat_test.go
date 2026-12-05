@@ -149,6 +149,8 @@ func TestChatServiceStops(t *testing.T) {
 	if done := h.wait(t, "done"); !done.Done.Stopped {
 		t.Fatalf("done %+v", done)
 	}
+	// Its last write lands before the test's folder is removed.
+	waitIdle(t, s, id)
 }
 
 func TestChatServiceNeedsAModel(t *testing.T) {
@@ -332,6 +334,9 @@ func TestDeleteRefusesAChatThatIsReplying(t *testing.T) {
 	problem := s.Delete("/S", id)
 	busy := s.Chats("/S")
 	s.Stop(id)
+	// The reply writes the chat once more as it stops; the test's folder is
+	// removed only after that.
+	waitIdle(t, s, id)
 	if problem != ProblemBusy {
 		t.Fatalf("problem %q", problem)
 	}

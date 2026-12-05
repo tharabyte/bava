@@ -16,6 +16,8 @@ export type OpenResult = {
   scene: Scene;
   stamp: Stamp;
   error: string;
+  /** Why the canvas block could not be read; the prose opened read-only. */
+  canvasError?: string;
 };
 
 export type SaveResult = { path: string; stamp: Stamp; error: string };
@@ -69,6 +71,10 @@ export function createDocument(io: DocumentIO = overIPC) {
   // Numbers each open, and moves on when a page is closed or started: an
   // open answering after a newer one began is dropped, never applied.
   let opening = 0;
+  // Counts the pages that replaced the document (an open that succeeded, a
+  // close, a new page). A save that sees it move wrote for a page no longer
+  // open; an open that failed replaced nothing, so the save is still its own.
+  let replaced = 0;
   // Where the page's text lives while an editor has it (bindSource).
   let readSource: (() => string) | null = null;
   let stamp = $state.raw<Stamp | null>(null);
@@ -78,6 +84,9 @@ export function createDocument(io: DocumentIO = overIPC) {
   // runs while the user keeps working.
   let revision = 0;
   let error = $state.raw<string | null>(null);
+  // Why the open page's canvas block could not be read. Saving would replace
+  // that block with an empty canvas, so the page stays read-only and unsaved.
+  let canvasError = $state.raw('');
   let sceneExtra: SceneExtra = {};
 
   return {
@@ -99,6 +108,10 @@ export function createDocument(io: DocumentIO = overIPC) {
     },
     get error() {
       return error;
+    },
+    /** Why the open page's canvas could not be read; '' when it could. The page is read-only. */
+    get canvasError() {
+      return canvasError;
     },
     /** The opened scene's version and unknown top-level keys, for saving. */
     get sceneExtra(): SceneExtra {
@@ -134,9 +147,11 @@ export function createDocument(io: DocumentIO = overIPC) {
         error = result.error;
         return result;
       }
+      replaced += 1;
       isOpen = true;
       path = result.path;
       source = result.source;
+      canvasError = result.canvasError ?? '';
       sceneExtra = extraOf(result.scene);
       stamp = result.stamp;
       dirty = false;
@@ -154,9 +169,15 @@ export function createDocument(io: DocumentIO = overIPC) {
      * conflict check either, because there is no earlier read to conflict with.
      */
     async saveAs(next: string, scene: Scene) {
+      // Onto its own file, it would replace the canvas block with an empty one.
+      if (canvasError) return { conflict: false, saved: false };
+      const asked = replaced;
       const started = revision;
       if (readSource) source = readSource();
       const result = await io.save(next, source, scene);
+      // Another page opened while it wrote: the file is written, but the
+      // document is that page now, and keeps its own path and state.
+      if (asked !== replaced) return { conflict: false, saved: false, stale: true };
       if (result.error) {
         error = result.error;
         return { conflict: false, saved: false };
@@ -181,6 +202,7 @@ export function createDocument(io: DocumentIO = overIPC) {
     /** No page open: a Space shows its tree and nothing else. The caller settles unsaved work first. */
     close() {
       opening += 1;
+      replaced += 1;
       generation += 1;
       isOpen = false;
       path = null;
@@ -189,11 +211,13 @@ export function createDocument(io: DocumentIO = overIPC) {
       stamp = null;
       dirty = false;
       error = null;
+      canvasError = '';
     },
 
     /** Become a new, clean, untitled document. The caller settles unsaved work first. */
     reset() {
       opening += 1;
+      replaced += 1;
       generation += 1;
       isOpen = true;
       path = null;
@@ -202,6 +226,7 @@ export function createDocument(io: DocumentIO = overIPC) {
       stamp = null;
       dirty = false;
       error = null;
+      canvasError = '';
     },
 
     /** Take the disk's version, discarding local changes. */
@@ -213,19 +238,25 @@ export function createDocument(io: DocumentIO = overIPC) {
     /**
      * Write the document. Returns `{conflict: true}` without writing if the
      * file changed on disk, unless the caller has already decided to overwrite.
+     *
+     * `stale` when another page opened while it waited: the scene the caller
+     * gave belongs to the page that was open, so nothing is written into the
+     * new one, and the new one's state is left alone.
      */
     async save(scene: Scene, options: { overwrite?: boolean } = {}) {
-      if (!path) return { conflict: false, saved: false };
+      if (!path || canvasError) return { conflict: false, saved: false };
+      const asked = replaced;
       const started = revision;
 
       if (!options.overwrite && stamp) {
-        if (await io.changedOnDisk(path, stamp)) {
-          return { conflict: true, saved: false };
-        }
+        const changed = await io.changedOnDisk(path, stamp);
+        if (asked !== replaced) return { conflict: false, saved: false, stale: true };
+        if (changed) return { conflict: true, saved: false };
       }
 
       if (readSource) source = readSource();
       const result = await io.save(path, source, scene);
+      if (asked !== replaced) return { conflict: false, saved: false, stale: true };
       if (result.error) {
         error = result.error;
         return { conflict: false, saved: false };

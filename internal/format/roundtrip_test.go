@@ -31,7 +31,7 @@ func TestRoundTripPreservesEverything(t *testing.T) {
 			if err != nil {
 				t.Fatalf("read: %v", err)
 			}
-			written, err := format.Write(first)
+			written, err := resave(first)
 			if err != nil {
 				t.Fatalf("write: %v", err)
 			}
@@ -71,7 +71,7 @@ func TestRoundTripIsIdempotent(t *testing.T) {
 		if err != nil {
 			t.Fatalf("read: %v", err)
 		}
-		once, err := format.Write(file)
+		once, err := resave(file)
 		if err != nil {
 			t.Fatalf("write: %v", err)
 		}
@@ -80,7 +80,7 @@ func TestRoundTripIsIdempotent(t *testing.T) {
 		if err != nil {
 			t.Fatalf("re-read: %v", err)
 		}
-		twice, err := format.Write(reread)
+		twice, err := resave(reread)
 		if err != nil {
 			t.Fatalf("second write: %v", err)
 		}
@@ -88,6 +88,23 @@ func TestRoundTripIsIdempotent(t *testing.T) {
 		if once != twice {
 			t.Errorf("writing twice changed the file:\n once: %q\ntwice: %q", once, twice)
 		}
+	}
+}
+
+// A page showing an example of the format saves as it was read.
+func TestRoundTripKeepsAProseExampleOfTheCanvasBlock(t *testing.T) {
+	source := "# Format\n\nA page looks like this:\n\n```bava-canvas\n{not json\n```\n\n- or in a list\n\n  ```bava-canvas\n  {}\n  ```\n\n```bava-canvas\n{\n  \"elements\": [\n    {\n      \"h\": 1,\n      \"id\": \"e1\",\n      \"type\": \"rect\",\n      \"w\": 1,\n      \"x\": 0,\n      \"y\": 0,\n      \"z\": 1\n    }\n  ],\n  \"version\": 1\n}\n```\n"
+
+	file, err := format.Read(source)
+	if err != nil {
+		t.Fatalf("read: %v", err)
+	}
+	written, err := format.Write(format.File{Source: format.Prose(source), Scene: file.Scene})
+	if err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	if written != source {
+		t.Errorf("not the same file:\n got %q\nwant %q", written, source)
 	}
 }
 
@@ -100,7 +117,7 @@ func TestForeignD2FileIsWrittenBackUnchanged(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read: %v", err)
 	}
-	out, err := format.Write(file)
+	out, err := resave(file)
 	if err != nil {
 		t.Fatalf("write: %v", err)
 	}
@@ -114,7 +131,7 @@ func TestAddingACanvasToProseKeepsTheProse(t *testing.T) {
 	file, _ := format.Read(prose)
 	file.Scene.Elements = []format.Element{{ID: "e1", Type: "rect", W: 5, H: 5, Z: 1}}
 
-	out, err := format.Write(file)
+	out, err := resave(file)
 	if err != nil {
 		t.Fatalf("write: %v", err)
 	}
@@ -181,7 +198,7 @@ func TestRoundTripEveryShapeWithLabelAndColours(t *testing.T) {
 	if err := json.Unmarshal(bridged, &scene); err != nil {
 		t.Fatal(err)
 	}
-	written, err := format.Write(format.File{Source: file.Source, Scene: scene})
+	written, err := format.Write(format.File{Source: format.Prose(file.Source), Scene: scene})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -258,7 +275,7 @@ func TestRoundTripStylePropertiesAndLiteralColours(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	written, err := format.Write(file)
+	written, err := resave(file)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -321,7 +338,7 @@ func TestRoundTripBindingsAndContainment(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	written, err := format.Write(file)
+	written, err := resave(file)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -372,7 +389,7 @@ func TestRoundTripCodeBlocks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	written, err := format.Write(file)
+	written, err := resave(file)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -426,7 +443,7 @@ func TestRoundTripPictures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	written, err := format.Write(file)
+	written, err := resave(file)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -501,7 +518,7 @@ func TestRoundTripIcons(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	written, err := format.Write(file)
+	written, err := resave(file)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -567,7 +584,7 @@ func TestRoundTripTablesAndClasses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	written, err := format.Write(file)
+	written, err := resave(file)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -652,7 +669,7 @@ func TestRoundTripBentArrowWithAnchorsAndLabelPosition(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	written, err := format.Write(file)
+	written, err := resave(file)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -733,7 +750,7 @@ func TestRoundTripClosedFilledLine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	written, err := format.Write(file)
+	written, err := resave(file)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -755,7 +772,7 @@ func TestRoundTripPageWithCanvasEmbeds(t *testing.T) {
 		{ID: "f3", Type: "frame", W: 400, H: 300, Z: 1, Raw: json.RawMessage(`{"label":"Ingest pipeline"}`)},
 		{ID: "e1", Type: "rect", X: 40, Y: 40, W: 120, H: 80, Z: 2, Raw: json.RawMessage(`{"frame":"f3"}`)},
 	}
-	out, err := format.Write(file)
+	out, err := resave(file)
 	if err != nil {
 		t.Fatalf("write: %v", err)
 	}
@@ -766,7 +783,7 @@ func TestRoundTripPageWithCanvasEmbeds(t *testing.T) {
 	if err != nil {
 		t.Fatalf("re-read: %v", err)
 	}
-	again, err := format.Write(back)
+	again, err := resave(back)
 	if err != nil {
 		t.Fatalf("write again: %v", err)
 	}
@@ -777,4 +794,10 @@ func TestRoundTripPageWithCanvasEmbeds(t *testing.T) {
 	if len(back.Scene.Elements) != 2 || json.Unmarshal(back.Scene.Elements[1].Raw, &member) != nil || member["frame"] != "f3" {
 		t.Errorf("the frame and its member did not survive: %+v", back.Scene.Elements)
 	}
+}
+
+// resave writes a file read back as the app saves a page: its prose, then
+// its scene.
+func resave(file format.File) (string, error) {
+	return format.Write(format.File{Source: format.Prose(file.Source), Scene: file.Scene})
 }

@@ -76,24 +76,72 @@ func TestProseIsByteIdenticalAfterWriting(t *testing.T) {
 	}
 }
 
-func TestReplacesAnExistingCanvasBlockInPlace(t *testing.T) {
-	src := "before\n\n```bava-canvas\n{\"version\":1,\"elements\":[]}\n```\n"
-	file, err := format.Read(src)
+// The prose Write is given is never searched: a page showing an example of
+// the format keeps it, and the scene goes after it.
+func TestWriteKeepsAProseExampleAndAppendsTheBlock(t *testing.T) {
+	prose := "before\n\n```bava-canvas\n{\"version\":1,\"elements\":[]}\n```\n\nafter\n"
+	scene := format.Scene{Version: 1, Elements: []format.Element{{ID: "e9", Type: "ellipse", W: 2, H: 2, Z: 1}}}
+
+	out, err := format.Write(format.File{Source: prose, Scene: scene})
+	if err != nil {
+		t.Fatalf("Write: %v", err)
+	}
+
+	if !strings.HasPrefix(out, prose+"\n```"+format.CanvasInfo+"\n") {
+		t.Errorf("the example was not kept verbatim with the block after it:\n%s", out)
+	}
+	if strings.Count(out, format.CanvasInfo) != 2 {
+		t.Errorf("expected the example and one canvas block:\n%s", out)
+	}
+	back, err := format.Read(out)
 	if err != nil {
 		t.Fatalf("Read: %v", err)
 	}
-	file.Scene.Elements = []format.Element{{ID: "e9", Type: "ellipse", W: 2, H: 2, Z: 1}}
-
-	out, _ := format.Write(file)
-
-	if strings.Count(out, format.CanvasInfo) != 1 {
-		t.Errorf("expected exactly one canvas block:\n%s", out)
+	if len(back.Scene.Elements) != 1 || back.Scene.Elements[0].ID != "e9" {
+		t.Errorf("the scene read back is %+v, want e9", back.Scene.Elements)
 	}
-	if !strings.Contains(out, "e9") {
-		t.Error("the new scene was not written")
+}
+
+// A page ending in an example of the format, with nothing on its canvas,
+// read its example as the canvas on the next open: a malformed one made the
+// page unreadable, a valid one became the canvas. An empty block after it
+// keeps the example prose.
+func TestEmptySceneKeepsAProseExample(t *testing.T) {
+	for name, example := range map[string]string{
+		"valid":     "{\"version\":1,\"elements\":[{\"id\":\"x\",\"type\":\"rect\"}]}",
+		"malformed": "{ \"elements\": [ ... ] }",
+	} {
+		t.Run(name, func(t *testing.T) {
+			prose := "before\n\n```bava-canvas\n" + example + "\n```\n"
+			out, err := format.Write(format.File{Source: prose})
+			if err != nil {
+				t.Fatalf("Write: %v", err)
+			}
+			if !strings.HasPrefix(out, prose) {
+				t.Errorf("the prose changed:\n got %q\nwant it to start %q", out, prose)
+			}
+			file, err := format.Read(out)
+			if err != nil {
+				t.Fatalf("Read: %v", err)
+			}
+			if len(file.Scene.Elements) != 0 {
+				t.Errorf("the example became the canvas: %d elements", len(file.Scene.Elements))
+			}
+			if got := format.Prose(out); got != prose {
+				t.Errorf("Prose = %q, want %q", got, prose)
+			}
+		})
 	}
-	if !strings.HasPrefix(out, "before\n") {
-		t.Error("prose before the block was disturbed")
+}
+
+// With no example in it, a page with nothing on its canvas has no block.
+func TestEmptySceneAddsNoBlockToPlainProse(t *testing.T) {
+	out, err := format.Write(format.File{Source: "before\n"})
+	if err != nil {
+		t.Fatalf("Write: %v", err)
+	}
+	if out != "before\n" {
+		t.Errorf("Write = %q", out)
 	}
 }
 
@@ -105,7 +153,7 @@ func TestUnknownElementIsWrittenBackVerbatim(t *testing.T) {
 		t.Fatalf("Read: %v", err)
 	}
 
-	out, err := format.Write(file)
+	out, err := resave(file)
 	if err != nil {
 		t.Fatalf("Write: %v", err)
 	}
@@ -120,7 +168,7 @@ func TestUnknownElementIsWrittenBackVerbatim(t *testing.T) {
 func TestUnknownTopLevelKeysAreWrittenBack(t *testing.T) {
 	src := "p\n\n```bava-canvas\n{\"version\":1,\"elements\":[],\"grid\":{\"size\":8}}\n```\n"
 	file, _ := format.Read(src)
-	out, _ := format.Write(file)
+	out, _ := resave(file)
 	if !strings.Contains(out, "\"grid\"") {
 		t.Errorf("an unknown top-level key was dropped:\n%s", out)
 	}
@@ -128,11 +176,16 @@ func TestUnknownTopLevelKeysAreWrittenBack(t *testing.T) {
 
 func TestProseLeavesOutTheCanvasBlock(t *testing.T) {
 	block := "```" + format.CanvasInfo + "\n{\n  \"elements\": [],\n  \"version\": 1\n}\n```\n"
+	example := "```" + format.CanvasInfo + "\n{\"example\": true}\n```\n"
+	indented := "- item\n\n  ```" + format.CanvasInfo + "\n  {}\n  ```\n"
 	cases := []struct{ name, source, want string }{
 		{"no canvas", "# T\n\nProse.\n", "# T\n\nProse.\n"},
 		{"canvas last", "# T\n\nProse.\n\n" + block, "# T\n\nProse.\n"},
 		{"canvas alone", block, ""},
 		{"text after the canvas", "# T\n\n" + block + "\nAfter.\n", "# T\n\nAfter.\n"},
+		{"an earlier block is prose", "# T\n\n" + example + "\n" + block, "# T\n\n" + example},
+		{"an indented block is prose", "# T\n\n" + indented, "# T\n\n" + indented},
+		{"an indented block after the canvas is prose", block + "\n" + indented, indented},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

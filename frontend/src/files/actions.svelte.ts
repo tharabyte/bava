@@ -13,7 +13,7 @@ export type PromptKind = 'unsaved' | 'conflict';
 /** `unsaved` answers with save/discard/cancel; `conflict` with reload/overwrite/cancel. */
 export type Choice = 'save' | 'discard' | 'reload' | 'overwrite' | 'cancel';
 
-type SaveOutcome = { conflict: boolean; saved: boolean };
+type SaveOutcome = { conflict: boolean; saved: boolean; stale?: boolean };
 
 export type FileActionDocument = {
   readonly path: string | null;
@@ -36,10 +36,26 @@ export type FileActionOptions = {
   currentScene(): Scene;
   /** The native save dialog. Resolves null when cancelled. */
   chooseSavePath(): Promise<string | null>;
+  /**
+   * Keeps autosave from writing while the open page is being settled and
+   * replaced; resolves a release. Without it, a save timer firing while the
+   * prompt waits writes the page the user is about to discard.
+   */
+  hold?(): Promise<() => void>;
 };
 
 export function createFileActions(options: FileActionOptions) {
   const { document: doc, ask, currentScene, chooseSavePath } = options;
+
+  /** Runs `settle` with autosave held, released once it is done. */
+  async function held<T>(settle: () => Promise<T>): Promise<T> {
+    const release = options.hold ? await options.hold() : () => {};
+    try {
+      return await settle();
+    } finally {
+      release();
+    }
+  }
 
   async function save(): Promise<boolean> {
     if (!doc.path) {
@@ -86,25 +102,45 @@ export function createFileActions(options: FileActionOptions) {
   }
 
   /** Resolves true when the file is now open. */
-  async function open(path: string): Promise<boolean> {
-    if (!(await settleUnsaved())) return false;
-    const result = await doc.open(path);
-    return !result.error && !result.stale;
+  function open(path: string): Promise<boolean> {
+    return held(async () => {
+      if (!(await settleUnsaved())) return false;
+      const result = await doc.open(path);
+      return !result.error && !result.stale;
+    });
   }
 
   /** Resolves true when a new untitled document replaced the open one. */
-  async function create(): Promise<boolean> {
-    if (!(await settleUnsaved())) return false;
-    doc.reset();
-    return true;
+  function create(): Promise<boolean> {
+    return held(async () => {
+      if (!(await settleUnsaved())) return false;
+      doc.reset();
+      return true;
+    });
   }
 
   /** Resolves true when no page is open any more (opening a Space, trashing the page). */
-  async function close(): Promise<boolean> {
-    if (!(await settleUnsaved())) return false;
-    doc.close();
-    return true;
+  function close(): Promise<boolean> {
+    return held(async () => {
+      if (!(await settleUnsaved())) return false;
+      doc.close();
+      return true;
+    });
   }
 
-  return { open, create, save, saveAs, close };
+  /**
+   * Resolves true when bava may quit. With autosave on, a page with a file is
+   * saved without asking, as autosave would have; otherwise, or when that
+   * save did not happen, the user is asked.
+   */
+  function quit(settings: { autosave: boolean }): Promise<boolean> {
+    return held(async () => {
+      if (!doc.dirty) return true;
+      if (settings.autosave && doc.path && (await save())) return true;
+      // Asked, so a save that keeps failing can still be discarded.
+      return settleUnsaved();
+    });
+  }
+
+  return { open, create, save, saveAs, close, quit };
 }

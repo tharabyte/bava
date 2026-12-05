@@ -218,3 +218,95 @@ describe('closing the page', () => {
     expect(d.close).toHaveBeenCalled();
   });
 });
+
+describe('autosave while asking', () => {
+  // A save timer firing while the prompt waited wrote the page, so Don't
+  // Save discarded nothing.
+  it('holds autosave from before the question until the next page is open', async () => {
+    const events: string[] = [];
+    const d = doc({
+      dirty: true,
+      open: vi.fn(async () => {
+        events.push('open');
+        return { error: '' };
+      }),
+    });
+    const actions = createFileActions({
+      document: d,
+      ask: vi.fn(async () => {
+        events.push('ask');
+        return 'discard' as Choice;
+      }),
+      currentScene: () => scene,
+      chooseSavePath: vi.fn().mockResolvedValue(null),
+      hold: async () => {
+        events.push('hold');
+        return () => events.push('release');
+      },
+    });
+    await actions.open('/w/other.md');
+    expect(events).toEqual(['hold', 'ask', 'open', 'release']);
+  });
+
+  it('releases the hold when the question is cancelled', async () => {
+    const events: string[] = [];
+    const actions = createFileActions({
+      document: doc({ dirty: true }),
+      ask: vi.fn(async () => 'cancel' as Choice),
+      currentScene: () => scene,
+      chooseSavePath: vi.fn().mockResolvedValue(null),
+      hold: async () => {
+        events.push('hold');
+        return () => events.push('release');
+      },
+    });
+    expect(await actions.close()).toBe(false);
+    expect(events).toEqual(['hold', 'release']);
+  });
+});
+
+describe('quitting', () => {
+  it('quits straight away when nothing is unsaved', async () => {
+    const d = doc();
+    const prompt = answering('cancel');
+    expect(await actionsFor(d, prompt).quit({ autosave: false })).toBe(true);
+    expect(prompt.asked).toEqual([]);
+  });
+
+  it('asks about unsaved work when autosave is off', async () => {
+    const d = doc({ dirty: true });
+    const prompt = answering('cancel');
+    expect(await actionsFor(d, prompt).quit({ autosave: false })).toBe(false);
+    expect(prompt.asked).toEqual(['unsaved']);
+  });
+
+  it('quits without saving when told to', async () => {
+    const d = doc({ dirty: true });
+    expect(await actionsFor(d, answering('discard')).quit({ autosave: false })).toBe(true);
+    expect(d.save).not.toHaveBeenCalled();
+  });
+
+  it('saves without asking when autosave is on and the page has a file', async () => {
+    const d = doc({ dirty: true });
+    const prompt = answering('cancel');
+    expect(await actionsFor(d, prompt).quit({ autosave: true })).toBe(true);
+    expect(prompt.asked).toEqual([]);
+    expect(d.save).toHaveBeenCalledWith(scene);
+  });
+
+  it('asks about an untitled page even with autosave on', async () => {
+    const d = doc({ dirty: true, path: null });
+    const prompt = answering('cancel');
+    expect(await actionsFor(d, prompt).quit({ autosave: true })).toBe(false);
+    expect(prompt.asked).toEqual(['unsaved']);
+  });
+
+  // A save that keeps failing (a full disk, a share gone) would otherwise
+  // refuse every quit: the question offers Discard.
+  it('asks when the silent save fails', async () => {
+    const d = doc({ dirty: true, save: vi.fn().mockResolvedValue({ conflict: false, saved: false }) });
+    const prompt = answering('discard');
+    expect(await actionsFor(d, prompt).quit({ autosave: true })).toBe(true);
+    expect(prompt.asked).toEqual(['unsaved']);
+  });
+});

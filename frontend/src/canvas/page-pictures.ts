@@ -8,7 +8,7 @@
  * The canvas block's JSON in a page's text, and where it sits; null without
  * one. Found as the app's reader finds it (`internal/format/scan.go`): a
  * fence closes at the first fence at least as long, a fence inside another is
- * the outer one's text, and of several canvas blocks the last is the canvas.
+ * the outer one's text, and the canvas is the last canvas fence at column 0.
  */
 function canvasBlock(text: string): { body: string; start: number; end: number } | null {
   const lines = text.match(/[^\n]*\n|[^\n]+$/g) ?? [];
@@ -29,7 +29,8 @@ function canvasBlock(text: string): { body: string; start: number; end: number }
     }
     // An unterminated fence is prose.
     if (close < 0) continue;
-    if (opening[2].trim() === 'bava-canvas') {
+    // Only a fence at column 0 is the canvas block; an indented one is prose.
+    if (opening[2].trim() === 'bava-canvas' && lines[i].startsWith('`')) {
       const start = offsets[i + 1];
       const end = offsets[close];
       found = { body: text.slice(start, end), start, end };

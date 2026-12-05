@@ -1070,6 +1070,8 @@ export const messages = {
 
   'status.autosavePaused': 'Autosave paused: file changed on disk. Save to decide.',
   'status.autosaveFailed': 'Autosave paused: the last save failed. Save to retry.',
+  'status.canvasUnreadable': 'The canvas could not be read, so this page is read-only.',
+  'file.canvasUnreadable': 'Its canvas could not be read, so nothing was made from it.',
   'error.command': 'That did not work',
   'panel.failed.title': 'This panel hit a problem',
   'panel.failed.body': 'The {panel} panel stopped working and the error was logged. Reloading it starts it fresh, and loses its undo history.',

@@ -256,7 +256,7 @@ func TestSceneSurvivesTheFrontendBridge(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	written, err := format.Write(format.File{Source: file.Source, Scene: fromFrontend})
+	written, err := format.Write(format.File{Source: format.Prose(file.Source), Scene: fromFrontend})
 	if err != nil {
 		t.Fatal(err)
 	}

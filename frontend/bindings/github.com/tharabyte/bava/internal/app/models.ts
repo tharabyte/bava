@@ -221,7 +221,18 @@ export interface OpenResult {
     "source": string;
     "scene": format$0.Scene;
     "stamp": store$0.Stamp;
+
+    /**
+     * Error says why the file could not be opened; nothing else is set.
+     */
     "error": string;
+
+    /**
+     * CanvasError says why the canvas block could not be read. The page
+     * still opens with its prose, but saving would replace the block the
+     * user cannot see with an empty one, so the page stays read-only.
+     */
+    "canvasError": string;
 }
 
 /**

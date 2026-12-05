@@ -428,3 +428,118 @@ describe('opens that overlap', () => {
     expect(doc.generation).toBe(generation);
   });
 });
+
+describe('a save that a newer open overtook', () => {
+  // The save checked the disk, a page switch landed meanwhile, and the save
+  // then wrote the old page's canvas into the new page's file.
+  it('writes nothing into the page opened meanwhile', async () => {
+    let answer: (changed: boolean) => void = () => {};
+    const io = stubIO({
+      changedOnDisk: vi.fn(() => new Promise<boolean>((resolve) => (answer = resolve))),
+      open: vi.fn(async (path: string) => ({ path, source: `# ${path}\n`, scene: emptyScene, stamp: { size: 1, modifiedUnixNano: '1' }, error: '' })),
+    });
+    const doc = createDocument(io);
+    await doc.open('/w/a.md');
+    doc.touch();
+    const saving = doc.save({ version: 1, elements: [{ id: 'old' }] } as never);
+    await doc.open('/w/b.md');
+    answer(false);
+    const outcome = await saving;
+    expect(io.save).not.toHaveBeenCalled();
+    expect(outcome).toMatchObject({ saved: false, conflict: false, stale: true });
+    expect(doc.path).toBe('/w/b.md');
+    expect(doc.dirty).toBe(false);
+  });
+
+  it('a save as overtaken by an open leaves the new page as it is', async () => {
+    let finish: (r: unknown) => void = () => {};
+    const io = stubIO({
+      save: vi.fn(() => new Promise((resolve) => (finish = resolve))),
+      open: vi.fn(async (path: string) => ({ path, source: '', scene: emptyScene, stamp: { size: 1, modifiedUnixNano: '1' }, error: '' })),
+    });
+    const doc = createDocument(io);
+    doc.touch();
+    const saving = doc.saveAs('/w/new.md', emptyScene);
+    await doc.open('/w/b.md');
+    finish({ path: '/w/new.md', stamp: { size: 2, modifiedUnixNano: '2' }, error: '' });
+    expect(await saving).toMatchObject({ stale: true });
+    expect(doc.path).toBe('/w/b.md');
+  });
+});
+
+describe('a page whose canvas cannot be read', () => {
+  const unreadable = () =>
+    stubIO({
+      open: vi.fn().mockResolvedValue({
+        path: '/w/notes.md',
+        source: '# T\n',
+        scene: emptyScene,
+        stamp: { size: 4, modifiedUnixNano: '1' },
+        error: '',
+        canvasError: 'canvas block: unexpected end of JSON input',
+      }),
+    });
+
+  it('opens, and says why it is read-only', async () => {
+    const doc = createDocument(unreadable());
+    await doc.open('/w/notes.md');
+    expect(doc.isOpen).toBe(true);
+    expect(doc.source).toBe('# T\n');
+    expect(doc.canvasError).toBe('canvas block: unexpected end of JSON input');
+  });
+
+  // Saving would replace the block the user cannot see with an empty one.
+  it('is never saved over', async () => {
+    const io = unreadable();
+    const doc = createDocument(io);
+    await doc.open('/w/notes.md');
+    doc.touch();
+    expect(await doc.save(emptyScene)).toMatchObject({ saved: false, conflict: false });
+    expect(io.save).not.toHaveBeenCalled();
+  });
+
+  // Save As onto its own file would replace the block with an empty canvas.
+  it('is never saved as either', async () => {
+    const io = unreadable();
+    const doc = createDocument(io);
+    await doc.open('/w/notes.md');
+    expect(await doc.saveAs('/w/notes.md', emptyScene)).toMatchObject({ saved: false });
+    expect(io.save).not.toHaveBeenCalled();
+  });
+
+  it('another page opened is writable again', async () => {
+    const io = unreadable();
+    const doc = createDocument(io);
+    await doc.open('/w/notes.md');
+    io.open.mockResolvedValue({ path: '/w/b.md', source: '', scene: emptyScene, stamp: { size: 1, modifiedUnixNano: '1' }, error: '' });
+    await doc.open('/w/b.md');
+    expect(doc.canvasError).toBe('');
+    doc.reset();
+    expect(doc.canvasError).toBe('');
+  });
+});
+
+describe('a save while an open fails', () => {
+  // The failed open replaced nothing, so the save is the page's own: marking
+  // it stale left the old stamp, and the next save saw its own write as a
+  // change on disk.
+  it('is not stale, and records what it wrote', async () => {
+    let finish: (r: unknown) => void = () => {};
+    const io = stubIO();
+    const doc = createDocument(io);
+    await doc.open('/w/notes.md');
+    doc.touch();
+    io.save.mockImplementation(() => new Promise((resolve) => (finish = resolve)));
+    const saving = doc.save(emptyScene);
+    await vi.waitFor(() => expect(io.save).toHaveBeenCalledTimes(1));
+    io.open.mockResolvedValue({ path: '/w/missing.md', source: '', scene: emptyScene, stamp: { size: 0, modifiedUnixNano: '0' }, error: 'open missing.md: no such file' });
+    await doc.open('/w/missing.md');
+    finish({ path: '/w/notes.md', stamp: { size: 9, modifiedUnixNano: '2' }, error: '' });
+    expect(await saving).toMatchObject({ saved: true });
+    expect(doc.dirty).toBe(false);
+    io.save.mockResolvedValue({ path: '/w/notes.md', stamp: { size: 9, modifiedUnixNano: '3' }, error: '' });
+    doc.touch();
+    await doc.save(emptyScene);
+    expect(io.changedOnDisk).toHaveBeenLastCalledWith('/w/notes.md', { size: 9, modifiedUnixNano: '2' });
+  });
+});

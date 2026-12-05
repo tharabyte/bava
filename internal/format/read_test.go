@@ -86,3 +86,42 @@ func TestMalformedCanvasBlockIsAnErrorButProseSurvives(t *testing.T) {
 		t.Error("prose was lost along with the bad block")
 	}
 }
+
+// Only the last canvas fence at column 0 is the canvas: an example the page
+// shows, malformed or not, is prose and never makes the canvas unreadable.
+func TestOnlyTheLastCanvasFenceIsTheCanvas(t *testing.T) {
+	example := "```bava-canvas\n{not json\n```\n"
+	block := "```bava-canvas\n{\"version\":1,\"elements\":[{\"id\":\"e1\",\"type\":\"rect\",\"x\":0,\"y\":0,\"w\":1,\"h\":1,\"z\":1}]}\n```\n"
+	src := "# Format\n\n" + example + "\n" + block
+
+	file, err := format.Read(src)
+	if err != nil {
+		t.Fatalf("Read: %v", err)
+	}
+	if !file.HasCanvas || len(file.Scene.Elements) != 1 || file.Scene.Elements[0].ID != "e1" {
+		t.Errorf("scene = %+v, want e1 from the last block", file.Scene.Elements)
+	}
+	if got, want := format.Prose(src), "# Format\n\n"+example; got != want {
+		t.Errorf("Prose = %q, want %q", got, want)
+	}
+}
+
+func TestAnIndentedCanvasFenceIsProse(t *testing.T) {
+	src := "- item\n\n  ```bava-canvas\n  {not json\n  ```\n"
+
+	file, err := format.Read(src)
+	if err != nil {
+		t.Fatalf("Read: %v", err)
+	}
+	if file.HasCanvas {
+		t.Error("an indented fence was read as the canvas")
+	}
+}
+
+func TestAMalformedLastCanvasBlockIsAnError(t *testing.T) {
+	src := "# T\n\n```bava-canvas\n{\"version\":1,\"elements\":[]}\n```\n\n```bava-canvas\n{not json\n```\n"
+
+	if _, err := format.Read(src); err == nil {
+		t.Fatal("a malformed last block read without an error")
+	}
+}

@@ -120,6 +120,66 @@ describe('settings', () => {
     expect(settings.verboseLogging).toBe(true);
   });
 
+  // Each save is sent once the one before has answered, so Go writes them
+  // in the order they were made and the last change is the one kept.
+  it('sends saves to Go one after another, in order', async () => {
+    const answers: ((error: string) => void)[] = [];
+    const save = vi.fn(() => new Promise<string>((answer) => answers.push(answer)));
+    const settings = createSettings(io({ save }));
+    await settings.load();
+
+    const first = settings.setAutosave('afterDelay');
+    const second = settings.setPageWidth('full');
+    await Promise.resolve();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ autosave: 'afterDelay' }));
+
+    answers[0]('');
+    await first;
+    await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+    expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ autosave: 'afterDelay', pageWidth: 'full' }));
+    answers[1]('');
+    expect(await second).toBe('');
+  });
+
+  // A save that fails takes back its own change, not one made while it was
+  // on its way, and the next save does not write it.
+  it('a failed save takes back only its own change', async () => {
+    const answers: ((error: string) => void)[] = [];
+    const save = vi.fn(() => new Promise<string>((answer) => answers.push(answer)));
+    const settings = createSettings(io({ save }));
+    await settings.load();
+
+    const first = settings.setAutosave('afterDelay');
+    const second = settings.setPageWidth('full');
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    answers[0]('disk full');
+    expect(await first).toBe('disk full');
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ autosave: 'off', pageWidth: 'full' }));
+    answers[1]('');
+    await second;
+    expect([settings.autosave, settings.pageWidth]).toEqual(['off', 'full']);
+  });
+
+  // Go saves the verbose flag itself; a save sent while that is on its way
+  // must carry it rather than write the old value back.
+  it('a save made while verbose logging changes carries the new value', async () => {
+    let answerVerbose: (error: string) => void = () => {};
+    const stored = io({ setVerbose: vi.fn(() => new Promise<string>((answer) => (answerVerbose = answer))) });
+    const settings = createSettings(stored);
+    await settings.load();
+
+    const verbose = settings.setVerboseLogging(true);
+    const width = settings.setPageWidth('full');
+    await Promise.resolve();
+    expect(stored.save).not.toHaveBeenCalled();
+    answerVerbose('');
+    await verbose;
+    await width;
+    expect(stored.save).toHaveBeenLastCalledWith(expect.objectContaining({ verboseLogging: true, pageWidth: 'full' }));
+  });
+
   it('keeps verbose logging as it was when the change fails', async () => {
     const settings = createSettings(io({ setVerbose: vi.fn().mockResolvedValue('disk full') }));
     await settings.load();

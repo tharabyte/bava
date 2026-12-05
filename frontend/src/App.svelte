@@ -185,7 +185,7 @@
   import { followAction, followBeside, joinFile, outsideTarget, resolveLink, type Move } from './docs/links';
   import { relinkEdits } from './docs/page-links';
   import { addMedia, type MediaFile } from './docs/add-media';
-  import { AgentService, ChatService, ExportService, FileService, IconService, LogService, MenuService, ModelService, SpaceService } from '../bindings/github.com/tharabyte/bava/internal/app';
+  import { AgentService, ChatService, ExportService, FileService, IconService, LogService, MenuService, ModelService, QuitService, SpaceService } from '../bindings/github.com/tharabyte/bava/internal/app';
   import { t } from './i18n/t';
   import { createSearch } from './files/search.svelte';
   import type { SearchHit } from './files/space.svelte';
@@ -1247,10 +1247,38 @@
     save: async () => redrawAfterSave(await doc.save(currentScene())),
   });
 
+  // Go refuses to quit or close the window while this is true, and asks the
+  // page to settle the work first (`app:quit`).
+  $effect(() => {
+    void QuitService.SetUnsaved(doc.dirty);
+  });
+
+  // Settling unsaved work before quitting. A second quit while it asks quits
+  // anyway, so a page that cannot answer never keeps bava open.
+  let quitting = false;
+  async function quitWhenSettled() {
+    if (quitting) {
+      void QuitService.Quit();
+      return;
+    }
+    quitting = true;
+    let quit = false;
+    try {
+      quit = await fileActions.quit({ autosave: settingsState.autosave !== 'off' });
+    } finally {
+      quitting = false;
+      // Go asks again at the next quit only once told bava stays open.
+      void (quit ? QuitService.Quit() : QuitService.Stay());
+    }
+  }
+
   // A prompt waiting for an answer, and the resolver its caller awaits.
   let prompt = $state.raw<{ kind: PromptKind; resolve: (choice: Choice) => void } | null>(null);
 
   function ask(kind: PromptKind): Promise<Choice> {
+    // One question at a time: one asked over another (Open while the quit
+    // question is up) cancels the first, so whatever waited on it ends.
+    prompt?.resolve('cancel');
     return new Promise((resolve) => {
       prompt = { kind, resolve };
     });
@@ -1304,8 +1332,11 @@
       },
       open: async (path) => {
         const result = await doc.open(path);
+        if (result.stale) return result;
+        // The page on screen stays, so the user is told why nothing changed.
+        if (result.error) notify(result.error);
         // An open a newer one overtook leaves the canvas as it is.
-        if (!result.error && !result.stale) loadScene(result.scene.elements ?? []);
+        else loadScene(result.scene.elements ?? []);
         return result;
       },
       save: async (scene, options) => redrawAfterSave(toldIfRefused(await doc.save(scene, options))),
@@ -1321,12 +1352,17 @@
       },
       reload: async () => {
         const result = await doc.reload();
-        if (result && !result.error) loadScene(result.scene.elements ?? []);
+        if (result && !result.error) {
+          loadScene(result.scene.elements ?? []);
+          // The disk's version is the page now: nothing is left in conflict.
+          autosave.resume();
+        }
         return result;
       },
     },
     ask,
     currentScene,
+    hold: () => autosave.hold(),
     chooseSavePath: async () => {
       const chosen = await FileService.ChooseFileToSave('untitled.md');
       return chosen.path || null;
@@ -1421,9 +1457,12 @@
   const openRel = $derived(doc.path ? space.relative(doc.path) : null);
   // A page the AI holds is read-only for the user: document and canvas.
   const openHeld = $derived(claims.holds(openRel));
+  // So is a page whose canvas could not be read: saving it would replace the
+  // canvas block with an empty one.
+  const openReadOnly = $derived(openHeld || doc.canvasError !== '');
   $effect(() => {
-    history.hold(openHeld);
-    docPane?.setHeld(openHeld);
+    history.hold(openReadOnly);
+    docPane?.setHeld(openReadOnly);
   });
   // Where the open page's images and videos load from: its Space, or the
   // folder of a page opened on its own.
@@ -1606,8 +1645,9 @@
   /** A template's text and canvas, read for the place a page or template made from it lands. */
   async function contentFor(template: string, target: string): Promise<PageContent | null> {
     const opened = await FileService.Open(space.absolute(template));
-    if (opened.error) {
-      notify(opened.error);
+    if (opened.error || opened.canvasError) {
+      // Made from a canvas that cannot be read, the copy would have none.
+      notify(opened.error || t('file.canvasUnreadable'));
       return null;
     }
     return { source: movedText(opened.source, template, target), scene: opened.scene };
@@ -1624,8 +1664,8 @@
       return { source, scene: currentScene() };
     }
     const opened = await FileService.Open(space.absolute(page));
-    if (opened.error) {
-      notify(opened.error);
+    if (opened.error || opened.canvasError) {
+      notify(opened.error || t('file.canvasUnreadable'));
       return null;
     }
     return { source: opened.source, scene: opened.scene };
@@ -1779,6 +1819,7 @@
         before: (outcome) => {
           recents.renamePrefix(space.absolute(op.path), space.absolute(outcome.path));
           space.followMove(op.path, outcome.path);
+          if (space.root) before.moved(space.root, op.path, outcome.path);
           const moved = rel ? followMove(rel, op.path, outcome.path) : null;
           if (!moved) return;
           doc.moved(space.absolute(moved));
@@ -1852,9 +1893,13 @@
       loadScene([]);
       space.rememberPage(null);
     }
+    const root = space.root;
     const result = await space.apply({ kind: 'trash', path });
     if (result.error) notify(result.error);
-    else recents.removePrefix(space.absolute(path));
+    else {
+      recents.removePrefix(space.absolute(path));
+      if (root) before.forgetWithin(root, path);
+    }
     if (trashOpen) await refreshTrash();
     await docPane?.refreshLinks();
     return result.error ?? '';
@@ -2090,7 +2135,7 @@
   async function readScene(page: string): Promise<SceneData | null> {
     if (!space.root) return null;
     const result = await FileService.Open(space.absolute(page));
-    return result.error ? null : { elements: (result.scene.elements ?? []) as unknown as SceneElement[] };
+    return result.error || result.canvasError ? null : { elements: (result.scene.elements ?? []) as unknown as SceneElement[] };
   }
 
   /** A frame's picture in the theme bava has now; another page's code coloured on its own. */
@@ -2520,7 +2565,7 @@
     if (file === doc.path) return { markdown: docPane?.currentMarkdown() ?? '', scene: history.current, runs: codeRuns.all(), open: true };
     const read = await FileService.Open(file);
     // A canvas block that cannot be read still leaves the page's words.
-    if (read.error && !read.source) throw new Error(read.error);
+    if (read.error) throw new Error(read.error);
     const scene = { elements: (read.scene.elements ?? []) as unknown as SceneElement[] };
     const own = createCodeRuns();
     await own.update(scene);
@@ -3058,6 +3103,7 @@
       // The page follows at once, whether or not the Space reopens.
       if (rel && doc.path) doc.moved(newRoot + doc.path.slice(oldRoot.length));
       space.carryTo(newRoot);
+      before.renameSpace(oldRoot, newRoot);
       recents.renamePrefix(oldRoot, newRoot);
       rememberLastSpace(newRoot);
       const error = await space.open(newRoot);
@@ -4184,6 +4230,7 @@
       onUnexpected: (error) => errors.unexpected(error),
     });
     // Go recovered from a panic.
+    const offQuit = Events.On('app:quit', () => void quitWhenSettled());
     const offAppError = Events.On('app:error', (event) => errors.unexpected(event.data as GoError));
     // Files dragged from the desktop onto the Document, added where they land.
     // How far an import has got, while its dialog shows it.
@@ -4268,6 +4315,8 @@
         applyOpen: async (path, change, holder) => {
           const view = docPane?.editorView();
           if (!view) throw new AnswerError(`${path} is not shown yet; try again.`);
+          // It could never be saved: refused as Go refuses it for a closed page.
+          if (doc.canvasError) throw new AnswerError(`The canvas of ${path} cannot be read.`);
           const screened = await screenAgentChange(path, change);
           const drawn = expandDiagrams(screened.edit, history.current.elements, { fit: fitArriving, resolveIcon: resolveD2Icon, measureText: fitter.measureText });
           const join = holder.startsWith('chat:') && replyEdits.get(path) === holder;
@@ -4288,7 +4337,7 @@
           const answer = await pageWork.apply({ kind: 'apply', path, file, edit: drawn, theme, fonts: pageFonts() });
           answer.report.refused.unshift(...screened.refused);
           answer.report.applied.push(...screened.notes);
-          if (answer.file) before.remember(path, file);
+          if (answer.file && space.root) before.remember(space.root, path, file, answer.file);
           if (answer.file) recordChange(holder, path, answer.report);
           return answer;
         },
@@ -4310,6 +4359,7 @@
       offChat();
       removeErrorHandlers();
       offAppError();
+      offQuit();
       offProgress();
       offDrop();
       offMenu();
@@ -4365,7 +4415,7 @@
     untrack(() => {
       // A page the AI changed while it was not on screen opens with its undo
       // history starting from before the AI's first change.
-      const prior = openRel ? before.take(openRel) : null;
+      const prior = openRel && space.root ? before.take(space.root, openRel, doc.source) : null;
       pane?.setPage(doc.source, doc.path, prior?.source ?? null);
       if (prior) startCanvasFrom((prior.scene as { elements?: unknown[] }).elements ?? []);
     });
@@ -4637,11 +4687,13 @@
   words={doc.isOpen && statusSide === 'document' ? documentCounts.words : undefined}
   characters={doc.isOpen && statusSide === 'document' ? documentCounts.characters : undefined}
   status={notice ??
-    (autosave.pauseReason === 'conflict'
-      ? t('status.autosavePaused')
-      : autosave.pauseReason === 'error'
-        ? t('status.autosaveFailed')
-        : undefined)}
+    (doc.canvasError
+      ? t('status.canvasUnreadable')
+      : autosave.pauseReason === 'conflict'
+        ? t('status.autosavePaused')
+        : autosave.pauseReason === 'error'
+          ? t('status.autosaveFailed')
+          : undefined)}
   themeChoice={theme.choice}
   onChooseTheme={(choice) => theme.set(choice)}
   pageWidth={settingsState.pageWidth}
@@ -4850,7 +4902,7 @@
         </div>
       {/if}
       <!-- The AI holds the page: nothing to draw with until it lets go. -->
-      {#if !openHeld}
+      {#if !openReadOnly}
         <ToolRail
           active={tools.active}
           {insertOpen}
@@ -4863,7 +4915,7 @@
           onLock={() => tools.toggleLock()}
         />
       {/if}
-      {#if insertOpen && !openHeld}
+      {#if insertOpen && !openReadOnly}
         <div class="insert-panel">
           <InsertPanel
             {insert}

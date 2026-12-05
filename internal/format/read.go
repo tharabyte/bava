@@ -13,19 +13,31 @@ import (
 func Read(source string) (File, error) {
 	file := File{Source: source}
 
+	block := canvasBlock(source)
+	if block == nil {
+		return file, nil
+	}
+	file.HasCanvas = true
+	scene, err := parseScene(block.Body)
+	if err != nil {
+		return file, fmt.Errorf("canvas block: %w", err)
+	}
+	file.Scene = scene
+	return file, nil
+}
+
+// canvasBlock finds the canvas block: the last bava-canvas fence starting at
+// column 0. Every other one is prose, such as a page showing an example of
+// the format or one inside a list item, and is never parsed. Read, Prose and
+// so search all find the block here.
+func canvasBlock(source string) *Block {
+	var found *Block
 	for _, block := range Scan(source) {
-		switch {
-		case block.Info == CanvasInfo:
-			file.HasCanvas = true
-			scene, err := parseScene(block.Body)
-			if err != nil {
-				return file, fmt.Errorf("canvas block: %w", err)
-			}
-			file.Scene = scene
+		if block.Info == CanvasInfo && source[block.Start] == '`' {
+			found = &block
 		}
 	}
-
-	return file, nil
+	return found
 }
 
 func parseScene(body string) (Scene, error) {

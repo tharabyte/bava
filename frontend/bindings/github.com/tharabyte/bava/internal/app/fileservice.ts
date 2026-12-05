@@ -93,7 +93,7 @@ export function OpenFile(root: string, rel: string): $CancellablePromise<string>
 }
 
 /**
- * Save writes a file, replacing only the canvas block within it.
+ * Save writes a file: source, the page's prose, then the scene's canvas block.
  */
 export function Save(path: string, source: string, scene: format$0.Scene): $CancellablePromise<$models.SaveResult> {
     return $Call.ByID(553621121, path, source, scene);

@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
-import { editor, emit, menu, openApp, openPage, openSpace } from '../helpers';
+import { editor, emit, fault, menu, menus, openApp, openPage, openSpace, restPointer, rightClick, SPACE } from '../helpers';
+
+type SaveHarness = { __bava: { fakes: { FileService: { Save(path: string, source: string, scene: unknown): Promise<unknown> } } } };
 
 // The user's own agent, played by the stand-in for Go: it asks the page what
 // Go's plug asks (`agent:ask`) and tells it the claims (`agent:claims`).
@@ -163,6 +165,23 @@ test.describe('the agent changes the open page', () => {
 });
 
 test.describe('the agent changes a page not on screen', () => {
+  // Applied on screen, the change could never be saved, yet was reported done.
+  test('the open page whose canvas cannot be read is refused, as a closed one is', async ({ page }) => {
+    await openApp(page, 'light');
+    await openSpace(page);
+    await fault(page, 'canvasUnreadable', 'Roadmap.md');
+    await openPage(page, 'Roadmap.md');
+    const read = await ask(page, 'pageText', { path: 'Roadmap.md', file: null });
+    await claims(page, ['Roadmap.md']);
+    const applied = await ask(page, 'apply', {
+      path: 'Roadmap.md',
+      file: null,
+      edit: { version: versionIn((read.result as { text: string }).text), document: [{ op: 'insert', after: 'b1', markdown: 'Added by the agent.' }] },
+    });
+    expect(applied.failure).toBe('The canvas of Roadmap.md cannot be read.');
+    await expect(editor(page)).not.toContainText('Added by the agent.');
+  });
+
   test('the worker changes its file and sizes its text', async ({ page }) => {
     await openApp(page, 'light');
     await openSpace(page);
@@ -183,6 +202,44 @@ test.describe('the agent changes a page not on screen', () => {
     const answer = applied.result as { file: { source: string; scene: { elements: { id: string; measuredWidth: number }[] } } };
     expect(answer.file.source).toBe('# Handbook\n\nHow we work, rewritten.\n');
     expect(answer.file.scene.elements[0].measuredWidth).toBeGreaterThan(0);
+  });
+
+  // The page the AI changed while closed kept its state from before only
+  // under its old name: renamed, ⌘Z had nothing to take back.
+  test('a page the AI changed while closed, renamed, then opened: ⌘Z takes the change back', async ({ page }) => {
+    await openApp(page, 'light');
+    await openSpace(page);
+    const file = { source: '# Handbook\n\nHow we work.\n', scene: { version: 1, elements: [] } };
+    const read = await ask(page, 'pageText', { path: 'Team handbook.md', file });
+    await claims(page, ['Team handbook.md']);
+    const applied = await ask(page, 'apply', {
+      path: 'Team handbook.md',
+      file,
+      edit: { version: versionIn((read.result as { text: string }).text), document: [{ op: 'replace', block: 'b2', markdown: 'How we work, rewritten.' }] },
+    });
+    // Go saves what the worker made.
+    const made = (applied.result as { file: { source: string; scene: unknown } }).file;
+    await page.evaluate(
+      ([path, made]) => (window as unknown as SaveHarness).__bava.fakes.FileService.Save(path, made.source, made.scene),
+      [`${SPACE}/Team handbook.md`, made] as const,
+    );
+    await claims(page, []);
+
+    await rightClick(page, page.locator('[data-path="Team handbook.md"]'));
+    await menus(page).getByRole('menuitem', { name: 'Rename' }).click();
+    const field = page.locator('input.rename').filter({ visible: true });
+    await expect(field).toBeFocused();
+    await restPointer(page);
+    await field.fill('Handbook');
+    await field.press('Enter');
+    await expect(page.locator('[data-path="Handbook.md"]')).toBeVisible();
+
+    await openPage(page, 'Handbook.md');
+    await expect(editor(page)).toContainText('How we work, rewritten.');
+    await editor(page).click();
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(editor(page)).toContainText('How we work.');
+    await expect(editor(page)).not.toContainText('rewritten');
   });
 
   test("a drawn diagram's markdown title becomes words, sized as the canvas draws them", async ({ page }) => {

@@ -152,8 +152,19 @@ func main() {
 		status := plug.Status()
 		return status.Address, status.Code
 	})
+	// Quitting or closing with work unsaved asks the page first.
+	quitGuard := app.NewQuitGuard(session.Logger, emit, func() {
+		if a := current.Load(); a != nil {
+			a.Event.Emit(app.QuitEvent, nil)
+		}
+	}, func() {
+		if a := current.Load(); a != nil {
+			a.Quit()
+		}
+	})
 	services := []application.Service{
 		application.NewService(app.NewRenderService()),
+		application.NewService(app.NewQuitService(quitGuard)),
 		application.NewService(app.NewFileService(app.FileServiceOptions{
 			Folders:        folders,
 			ClipboardImage: app.ReadClipboardImage,
@@ -209,7 +220,7 @@ func main() {
 	if answers.chooseFolder != nil {
 		services = append(services, driver)
 	}
-	wailsApp := application.New(appOptions(session, services, emit, folders))
+	wailsApp := application.New(appOptions(session, services, emit, folders, quitGuard))
 	current.Store(wailsApp)
 
 	// After application.New: native role items need the application.
@@ -223,6 +234,9 @@ func main() {
 		app.AllowDropped(grants, ctx.DroppedFiles())
 		wailsApp.Event.Emit(app.FilesDroppedEvent, app.DroppedFiles(ctx.DroppedFiles(), ctx.DropTargetDetails()))
 	})
+	// A hook, so a refused close stops before Wails' own listeners, which
+	// would destroy the window, and before the one below.
+	window.RegisterHook(events.Common.WindowClosing, quitGuard.Closing)
 	// A question in flight is answered at once: no page is left to answer.
 	window.OnWindowEvent(events.Common.WindowClosing, func(*application.WindowEvent) {
 		asker.WindowClosed()
@@ -284,7 +298,7 @@ func appFiles() fs.FS {
 // services shut down, so their last log lines are kept. OnShutdown would be
 // too early: it runs before services stop. (On Windows the last-window
 // close skips cleanup; see main.)
-func appOptions(session *logs.Session, services []application.Service, emit func(app.AppError), folders *app.OpenedFolders) application.Options {
+func appOptions(session *logs.Session, services []application.Service, emit func(app.AppError), folders *app.OpenedFolders, quit *app.QuitGuard) application.Options {
 	return application.Options{
 		// Wails builds the native role labels from this: "Hide bava", "Quit bava".
 		Name:        "bava",
@@ -306,6 +320,8 @@ func appOptions(session *logs.Session, services []application.Service, emit func
 			ApplicationShouldTerminateAfterLastWindowClosed: true,
 		},
 		PostShutdown: func() { session.Close() },
+		// Unsaved work is settled by the page before bava quits.
+		ShouldQuit: quit.ShouldQuit,
 	}
 }
 

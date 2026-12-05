@@ -79,7 +79,12 @@ type OpenResult struct {
 	Source string       `json:"source"`
 	Scene  format.Scene `json:"scene"`
 	Stamp  store.Stamp  `json:"stamp"`
-	Error  string       `json:"error"`
+	// Error says why the file could not be opened; nothing else is set.
+	Error string `json:"error"`
+	// CanvasError says why the canvas block could not be read. The page
+	// still opens with its prose, but saving would replace the block the
+	// user cannot see with an empty one, so the page stays read-only.
+	CanvasError string `json:"canvasError"`
 }
 
 // SaveResult reports a completed write.
@@ -113,7 +118,7 @@ func (s *FileService) Open(path string) OpenResult {
 		Stamp:  file.Stamp,
 	}
 	if err != nil {
-		result.Error = err.Error()
+		result.CanvasError = err.Error()
 	}
 	slog.Debug("file opened",
 		"bytes", len(file.Content),
@@ -124,7 +129,7 @@ func (s *FileService) Open(path string) OpenResult {
 	return result
 }
 
-// Save writes a file, replacing only the canvas block within it.
+// Save writes a file: source, the page's prose, then the scene's canvas block.
 func (s *FileService) Save(path string, source string, scene format.Scene) SaveResult {
 	started := time.Now()
 	file := format.File{Source: source, Scene: scene}

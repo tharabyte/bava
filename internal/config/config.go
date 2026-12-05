@@ -7,7 +7,6 @@
 package config
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -192,39 +191,10 @@ func Load() (Settings, error) {
 // preference file someone hand-edited badly must not stop the app starting.
 // Individual values that make no sense are replaced the same way.
 func LoadFrom(path string) (Settings, error) {
-	settings := Defaults()
-
-	content, err := os.ReadFile(path)
-	if err != nil {
-		return settings, nil
-	}
-
-	// Decoded over the defaults, so a key the file omits keeps its default,
-	// which is the normal case once a newer version adds one.
-	if err := json.Unmarshal(content, &settings); err != nil {
-		return Defaults(), nil
-	}
-
-	return sanitise(settings), nil
-}
-
-// SaveTo writes settings, creating the directory if needed.
-//
-// Unlike a document, this file is ours: creating its directory is expected
-// rather than a surprise.
-func SaveTo(path string, settings Settings) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return fmt.Errorf("create config directory: %w", err)
-	}
-
-	content, err := json.MarshalIndent(sanitise(settings), "", "  ")
-	if err != nil {
-		return fmt.Errorf("encode settings: %w", err)
-	}
-	if err := os.WriteFile(path, append(content, '\n'), 0o644); err != nil {
-		return fmt.Errorf("write settings: %w", err)
-	}
-	return nil
+	lock.RLock()
+	defer lock.RUnlock()
+	settings, _, _ := read(path)
+	return settings, nil
 }
 
 // sanitise replaces values that would otherwise reach the render pipeline or

@@ -37,6 +37,8 @@ Start bava as if it had never run:
 - [ ] Create, rename, reorder, move into a folder and duplicate pages and folders in the tree.
 - [ ] Delete an item, restore it into a folder that was itself deleted, then empty the Trash.
 - [ ] Quit and reopen: bava returns to the last Space and page.
+- [ ] With autosave off, type on a page, then quit from the menu, with ⌘Q or Ctrl+Q, and by closing the window: each asks Save, Discard or Cancel; Cancel keeps bava open with the words; Discard quits; Save saves, then quits. On macOS also quit from the Dock. A second quit while it asks quits anyway.
+- [ ] With autosave on, type on a page that has a file, then quit: bava saves and quits without asking.
 - [ ] Rename a page in Finder or Explorer, come back: bava follows the change.
 - [ ] Remove a Space from the start screen with "also delete data" on: its `.bava` folder is gone from disk.
 - [ ] File ▸ Open Recent in the native menu lists recent Spaces and files, and each opens.

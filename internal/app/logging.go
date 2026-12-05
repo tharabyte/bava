@@ -39,16 +39,11 @@ func StartLogging() *logs.Session {
 }
 
 // SaveVerbosePreference persists the verbose-logging setting, keeping every
-// other preference as it is.
+// other preference as it is, in one step with any other save.
 func SaveVerbosePreference(on bool) error {
 	path, err := config.Path()
 	if err != nil {
 		return err
 	}
-	settings, err := config.LoadFrom(path)
-	if err != nil {
-		return err
-	}
-	settings.VerboseLogging = on
-	return config.SaveTo(path, settings)
+	return config.Update(path, func(s *config.Settings) { s.VerboseLogging = on })
 }

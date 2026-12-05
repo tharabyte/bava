@@ -206,3 +206,64 @@ func TestSaveFromThatFailsKeepsThePreviousFile(t *testing.T) {
 		t.Errorf("folder holds %d entries, want just the file", len(entries))
 	}
 }
+
+// link makes a symbolic link, skipping where the system refuses (Windows
+// without the privilege).
+func link(t *testing.T, target, name string) {
+	t.Helper()
+	if err := os.Symlink(target, name); err != nil {
+		t.Skipf("no symbolic links here: %v", err)
+	}
+}
+
+// Saving a page reached through a link edits the file it points to and keeps
+// the link, with the temporary file beside the target, never the link.
+func TestSaveThroughALinkKeepsTheLinkAndEditsItsTarget(t *testing.T) {
+	space, elsewhere := t.TempDir(), t.TempDir()
+	real := filepath.Join(elsewhere, "real.md")
+	if err := os.WriteFile(real, []byte("before"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	page := filepath.Join(space, "page.md")
+	link(t, real, page)
+
+	if err := store.Save(page, "after"); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+
+	info, err := os.Lstat(page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode()&os.ModeSymlink == 0 {
+		t.Errorf("the link became a %v", info.Mode().Type())
+	}
+	if got, err := os.ReadFile(real); err != nil || string(got) != "after" {
+		t.Errorf("target holds %q (%v), want %q", got, err, "after")
+	}
+	for _, dir := range []string{space, elsewhere} {
+		entries, _ := os.ReadDir(dir)
+		if len(entries) != 1 {
+			t.Errorf("%d entries in a folder, want 1: a temporary file was left", len(entries))
+		}
+	}
+}
+
+// A link to a file that is not there is refused: writing would replace the
+// link or make a file where the user never asked for one.
+func TestSaveThroughADanglingLinkIsRefused(t *testing.T) {
+	dir := t.TempDir()
+	page := filepath.Join(dir, "page.md")
+	link(t, filepath.Join(dir, "gone.md"), page)
+
+	err := store.Save(page, "after")
+	if !errors.Is(err, store.ErrDanglingLink) {
+		t.Fatalf("Save = %v, want ErrDanglingLink", err)
+	}
+	if info, err := os.Lstat(page); err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Errorf("the link did not survive: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "gone.md")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("a target was made: %v", err)
+	}
+}

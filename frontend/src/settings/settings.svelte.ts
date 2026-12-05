@@ -59,15 +59,33 @@ function isMode(value: string): value is AutosaveMode {
 export function createSettings(io: SettingsIO = overIPC) {
   let values = $state.raw<Settings>(SETTINGS_DEFAULTS);
   let loaded = false;
+  // Each write to Go waits for the one before to answer: sent together, they
+  // can reach the file in either order and an older one land last.
+  let writes: Promise<unknown> = Promise.resolve();
+
+  function inTurn(write: () => Promise<string>): Promise<string> {
+    const turn = writes.then(write, write);
+    writes = turn.catch(() => undefined);
+    return turn;
+  }
 
   /** Resolves with an error message, or '' once saved. */
   async function update(changes: Partial<Settings>): Promise<string> {
     if (!loaded) return 'settings have not loaded';
     const previous = values;
     values = { ...values, ...changes };
-    const error = await io.save(values);
-    // The screen must not show a preference the file does not hold.
-    if (error) values = previous;
+    const changed = values;
+    // Sent when its turn comes, with every change made by then.
+    const error = await inTurn(() => io.save(values));
+    // The screen must not show a preference the file does not hold. Only this
+    // change is taken back; one made since stays.
+    if (error) {
+      const restored = { ...values };
+      for (const key of Object.keys(changes) as (keyof Settings)[]) {
+        if (values[key] === changed[key]) Object.assign(restored, { [key]: previous[key] });
+      }
+      values = restored;
+    }
     return error;
   }
 
@@ -159,9 +177,12 @@ export function createSettings(io: SettingsIO = overIPC) {
      * well would race Go's write of the same file.
      */
     async setVerboseLogging(on: boolean): Promise<string> {
-      const error = await io.setVerbose(on);
-      if (!error) values = { ...values, verboseLogging: on };
-      return error;
+      // In turn with the saves, so one sent after carries the new value.
+      return inTurn(async () => {
+        const error = await io.setVerbose(on);
+        if (!error) values = { ...values, verboseLogging: on };
+        return error;
+      });
     },
   };
 }

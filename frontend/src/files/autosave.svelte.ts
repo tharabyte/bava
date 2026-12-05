@@ -17,7 +17,8 @@ export type AutosaveOptions = {
   settings(): { mode: AutosaveMode; delayMs: number };
   document: { readonly path: string | null; readonly dirty: boolean };
   /** Saves in place without prompting. A conflict is reported, not resolved. */
-  save(): Promise<{ conflict: boolean; saved: boolean }>;
+  /** `stale`: another page opened while it saved, so it wrote nothing on purpose. */
+  save(): Promise<{ conflict: boolean; saved: boolean; stale?: boolean }>;
 };
 
 export function createAutosave(options: AutosaveOptions) {
@@ -57,10 +58,14 @@ export function createAutosave(options: AutosaveOptions) {
     saving = (async () => {
       try {
         const outcome = await save();
-        if (outcome.conflict) pauseReason = "conflict";
-        // Refused (Go answered and wrote nothing): the next try fails the
-        // same way, so it pauses as a failed save does.
-        else if (!outcome.saved) pauseReason = "error";
+        // Stale: another page opened while it saved, and it wrote nothing on
+        // purpose. That is not a failure, so nothing pauses.
+        if (!outcome.stale) {
+          if (outcome.conflict) pauseReason = "conflict";
+          // Refused (Go answered and wrote nothing): the next try fails the
+          // same way, so it pauses as a failed save does.
+          else if (!outcome.saved) pauseReason = "error";
+        }
       } catch {
         // Nothing awaits a timer. Pause and say so, rather than retrying into
         // the same failure on every keystroke.

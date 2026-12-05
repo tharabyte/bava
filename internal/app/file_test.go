@@ -41,6 +41,28 @@ func TestOpenMissingFileReportsInError(t *testing.T) {
 	}
 }
 
+// A canvas block that cannot be read is not a failed open: the page opens
+// with its prose, and the canvas's own error says why it cannot be edited.
+func TestOpenWithAnUnreadableCanvasReturnsTheProse(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "notes.md")
+	prose := "# T\n\nWords.\n"
+	if err := os.WriteFile(path, []byte(prose+"\n```bava-canvas\n{not json\n```\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	result := app.NewFileService(app.FileServiceOptions{}).Open(path)
+
+	if result.Error != "" {
+		t.Errorf("Error = %q, want it empty: the page opened", result.Error)
+	}
+	if result.CanvasError == "" {
+		t.Error("CanvasError is empty")
+	}
+	if !strings.Contains(result.Source, "Words.") {
+		t.Errorf("Source = %q, want the prose", result.Source)
+	}
+}
+
 func TestSaveThenOpenRoundTrips(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "notes.md")
 	service := app.NewFileService(app.FileServiceOptions{})

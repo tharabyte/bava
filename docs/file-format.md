@@ -29,7 +29,16 @@ writer -> queue -> postgres
    written; a D2 diagram inserts ordinary shapes and keeps no D2.
 2. **The canvas block**: one fenced `bava-canvas` block of pretty-printed
    JSON, last in the file after one blank line, written only when the canvas
-   has elements or keeps unknown top-level keys from a newer version.
+   has elements or keeps unknown top-level keys from a newer version, or when
+   the prose shows a `bava-canvas` fence at column 0: an empty block after it
+   keeps that fence prose.
+   On read, the canvas block is the **last** `bava-canvas` fence whose
+   backticks start at column 0. Every other `bava-canvas` fence (an earlier
+   one, or one indented as in a list item) is prose: kept as written and never
+   parsed, so a page can show an example of the format. Only the canvas block
+   can make a page's canvas unreadable; bava then opens the page read-only,
+   so the block is never saved over. On write, the block is appended after
+   the prose, which is never searched for one.
 
 One file, not a sidecar, so renaming, copying or committing it never separates
 the canvas from its document. A page copied out of its Space can lose only its
@@ -660,7 +669,11 @@ Every file pages show or link to, one folder per Space.
   platform config directory (inside the sandbox's own home in a store build).
   A missing, unreadable or malformed file reads as the defaults; a value
   that makes no sense reads as its default (`autosaveDelayMs` out of range
-  as the nearest end). Keys:
+  as the nearest end). Saving writes the file whole and atomically. Keys
+  bava does not know, at the top and inside each `onlineModels` entry
+  (matched by `id`), are kept after the known ones; a value read as its
+  default is written back as it was unless changed. A file that does not
+  parse is kept as `settings.json.bad` before the next save. Keys:
 
   | Key | Value | Default |
   |---|---|---|

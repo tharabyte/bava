@@ -91,6 +91,8 @@ export type Faults = {
   undrawable: string | null;
   /** A page, by its path in the Space, that cannot be opened. */
   unreadable: string | null;
+  /** A page, by its path in the Space, whose canvas block cannot be read. */
+  canvasUnreadable: string | null;
   /** How long each page takes to open, in milliseconds. */
   slowOpen: number;
   /** How long a Space takes to open, in milliseconds. */
@@ -136,7 +138,7 @@ function d2Errors(source: string) {
 
 export function createFakes(first: FakeSpace = seedSpace()) {
   const spaces = new Map<string, FakeSpace>([[first.root, first]]);
-  const faults: Faults = { changedOnDisk: false, saveFails: false, settingsSaveFails: false, undrawable: null, unreadable: null, slowOpen: 0, slowSpaceOpen: 0, unprintable: null, slowImport: 0, slowZip: 0, slowPrint: 0 };
+  const faults: Faults = { changedOnDisk: false, saveFails: false, settingsSaveFails: false, undrawable: null, unreadable: null, canvasUnreadable: null, slowOpen: 0, slowSpaceOpen: 0, unprintable: null, slowImport: 0, slowZip: 0, slowPrint: 0 };
   let settings = {
     debounceMs: 250,
     layoutEngine: 'tala',
@@ -529,6 +531,10 @@ export function createFakes(first: FakeSpace = seedSpace()) {
       },
     ] as { name: string; svg: string; darkSvg?: string }[],
     iconsToAdd: [] as { name: string; svg: string; darkSvg?: string }[],
+    /** What the page last told Go about unsaved work, and how often it said quit. */
+    unsaved: false,
+    quits: 0,
+    stays: 0,
     /** The system clipboard's text, as the app writes and reads it. */
     clipboard: '',
     /** A picture on the system clipboard, in base64; '' for none. */
@@ -854,7 +860,8 @@ export function createFakes(first: FakeSpace = seedSpace()) {
         if (faults.slowOpen) await new Promise((resolve) => setTimeout(resolve, faults.slowOpen));
         if (!found || found.rel === faults.unreadable) return { path, source: '', scene: { version: 1, elements: [] }, stamp, error: `open ${path}: no such file` };
         const page = found.space.pages[found.rel];
-        return { path, source: page.source, scene: structuredClone(page.scene), stamp, error: '' };
+        const canvasError = found.rel === faults.canvasUnreadable ? 'canvas block: unexpected end of JSON input' : '';
+        return { path, source: page.source, scene: structuredClone(page.scene), stamp, error: '', canvasError };
       },
       async Save(path: string, source: string, scene: FakeSpace['pages'][string]['scene']) {
         if (faults.saveFails) throw new Error('the call to Save failed');
@@ -1029,6 +1036,17 @@ export function createFakes(first: FakeSpace = seedSpace()) {
         const path = harness.nextPick;
         harness.nextPick = '';
         return path ? { kind, name: path.replace(/^.*\//, ''), path } : { kind: '', name: '' };
+      },
+    },
+    QuitService: {
+      async SetUnsaved(unsaved: boolean) {
+        harness.unsaved = unsaved;
+      },
+      async Quit() {
+        harness.quits += 1;
+      },
+      async Stay() {
+        harness.stays += 1;
       },
     },
     ModelService: {

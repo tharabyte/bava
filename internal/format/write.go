@@ -7,25 +7,25 @@ import (
 	"strings"
 )
 
-// Write renders a File back to Markdown.
+// Write renders a File back to Markdown: its Source, taken as prose and
+// never searched, then the canvas block.
 //
-// Prose is never reformatted: the original source is spliced, replacing only
-// the canvas block. The file may have been written by hand or by another
-// editor, and "improving" its whitespace is corrupting it.
+// Prose is never reformatted. The file may have been written by hand or by
+// another editor, and "improving" its whitespace is corrupting it. A
+// bava-canvas fence in the prose is the page's own text, such as an example
+// of the format, so it is kept as written and the block goes after it.
 func Write(file File) (string, error) {
-	existing := canvasBlock(file.Source)
-
-	// A scene with nothing in it adds no block, and removes one that is now
-	// empty: a document stays a document.
+	// A scene with nothing in it adds no block: a document stays a document.
 	//
 	// "Nothing" means no elements *and* nothing a newer version left behind.
 	// Dropping the block because we see no elements would delete data we were
 	// specifically told to preserve.
-	if len(file.Scene.Elements) == 0 && len(file.Scene.Extra) == 0 {
-		if existing == nil {
-			return file.Source, nil
-		}
-		return strings.TrimRight(file.Source[:existing.Start], "\n") + "\n" + file.Source[existing.End:], nil
+	//
+	// Unless the prose shows a bava-canvas fence at column 0, an example of
+	// the format, say: with nothing after it, the next read would take that
+	// example for the canvas. An empty block after it keeps it prose.
+	if len(file.Scene.Elements) == 0 && len(file.Scene.Extra) == 0 && canvasBlock(file.Source) == nil {
+		return file.Source, nil
 	}
 
 	encoded, err := encodeScene(file.Scene)
@@ -33,10 +33,6 @@ func Write(file File) (string, error) {
 		return "", err
 	}
 	block := "```" + CanvasInfo + "\n" + encoded + "```\n"
-
-	if existing != nil {
-		return file.Source[:existing.Start] + block + file.Source[existing.End:], nil
-	}
 
 	// Appended last, after everything the user wrote.
 	prefix := file.Source
@@ -69,16 +65,6 @@ func Prose(source string) string {
 		return before + "\n"
 	}
 	return before + "\n\n" + after
-}
-
-func canvasBlock(source string) *Block {
-	for _, block := range Scan(source) {
-		if block.Info == CanvasInfo {
-			found := block
-			return &found
-		}
-	}
-	return nil
 }
 
 // encodeScene writes the scene, merging each element's known fields over the

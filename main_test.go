@@ -31,7 +31,7 @@ func TestPostShutdownClosesTheSession(t *testing.T) {
 	// Windows cannot delete an open file. Close is idempotent.
 	t.Cleanup(func() { _ = session.Close() })
 
-	options := appOptions(session, nil, func(app.AppError) {}, app.NewOpenedFolders())
+	options := appOptions(session, nil, func(app.AppError) {}, app.NewOpenedFolders(), app.NewQuitGuard(nil, func(app.AppError) {}, func() {}, func() {}))
 	if options.PostShutdown == nil {
 		t.Fatal("PostShutdown is not set")
 	}
@@ -72,7 +72,7 @@ func TestTheFileRouteIsInstalled(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = session.Close() })
-	options := appOptions(session, nil, func(app.AppError) {}, folders)
+	options := appOptions(session, nil, func(app.AppError) {}, folders, app.NewQuitGuard(nil, func(app.AppError) {}, func() {}, func() {}))
 	if options.Assets.Middleware == nil {
 		t.Fatal("no file route")
 	}
@@ -82,5 +82,19 @@ func TestTheFileRouteIsInstalled(t *testing.T) {
 	options.Assets.Middleware(next).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/bava-file/?"+query.Encode(), nil))
 	if rec.Code != http.StatusOK || rec.Body.String() != "png" {
 		t.Errorf("served %d %q", rec.Code, rec.Body.String())
+	}
+}
+
+// Quit and closing the window both pass through the guard, so unsaved work is
+// never lost to them.
+func TestAppOptionsGuardQuit(t *testing.T) {
+	session, err := logs.Start(logs.Options{Dir: t.TempDir(), Now: time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC), PID: 42})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = session.Close() })
+	options := appOptions(session, nil, func(app.AppError) {}, app.NewOpenedFolders(), app.NewQuitGuard(nil, func(app.AppError) {}, func() {}, func() {}))
+	if options.ShouldQuit == nil {
+		t.Fatal("ShouldQuit is not set")
 	}
 }

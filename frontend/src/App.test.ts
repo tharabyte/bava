@@ -24,6 +24,11 @@ vi.mock('../bindings/github.com/tharabyte/bava/internal/app', () => ({
   MenuService: {
     SetState: vi.fn().mockResolvedValue(undefined),
   },
+  QuitService: {
+    SetUnsaved: vi.fn().mockResolvedValue(undefined),
+    Quit: vi.fn().mockResolvedValue(undefined),
+    Stay: vi.fn().mockResolvedValue(undefined),
+  },
   SpaceService: {
     ChooseFolder: vi.fn().mockResolvedValue({ path: '/w/Acme', error: '' }),
     Open: vi.fn().mockResolvedValue({ root: '/w/Acme', name: 'Acme', pageWidth: '', error: '' }),

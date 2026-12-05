@@ -63,3 +63,14 @@ describe('the canvas block, found as the app reads it', () => {
   });
 });
 
+
+describe('the canvas block is the last bava-canvas fence at column 0', () => {
+  // An indented fence, such as one inside a list item, is the page's own
+  // text: Go never reads it as the canvas, so neither does this.
+  it('an indented fence is prose', () => {
+    const block = '```bava-canvas\n{"version":1,"elements":[{"id":"a","type":"image","file":"a.png"}]}\n```\n';
+    const indented = '  ```bava-canvas\n  {"version":1,"elements":[{"id":"b","type":"image","file":"b.png"}]}\n  ```\n';
+    expect(canvasPictureFiles(`# P\n\n${block}\n- item\n\n${indented}`)).toEqual(['a.png']);
+    expect(canvasPictureFiles(`# P\n\n- item\n\n${indented}`)).toEqual([]);
+  });
+});

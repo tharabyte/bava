@@ -2,8 +2,8 @@
 
 The Go services the frontend calls, registered in `main.go`: `RenderService`,
 `FileService`, `SpaceService`, `ExportService`, `IconService`,
-`MenuService`, `LogService`, `AgentService`, `ModelService` and
-`ChatService`. Generated bindings land in
+`MenuService`, `LogService`, `QuitService`, `AgentService`, `ModelService`
+and `ChatService`. Generated bindings land in
 `frontend/bindings/github.com/tharabyte/bava/internal/app/`. Keep the surface
 small: every method must survive a Wails upgrade.
 
@@ -75,7 +75,7 @@ Reads and writes files; parsing is `internal/format`'s.
 
 | Method | Returns |
 |---|---|
-| `Open(path)` | `OpenResult`: prose (the file without its canvas block), scene, stamp, error. A malformed canvas block still returns the prose. Allows the page's folder for `/bava-file/` |
+| `Open(path)` | `OpenResult`: prose (the file without its canvas block), scene, stamp, error, canvasError. `error` is set only when the file could not be opened. A malformed canvas block sets `canvasError` instead and still returns the prose; the page opens read-only, as saving would replace that block. Allows the page's folder for `/bava-file/` |
 | `Save(path, source, scene)` | `SaveResult`: path, new stamp, error |
 | `ChangedOnDisk(path, stamp)` | bool |
 | `ChooseFileToOpen()` | `DialogResult`: a path, empty when cancelled |
@@ -294,6 +294,30 @@ started with `app.Go`. Carries `{id}` (finds the stack in the log), never the
 stack or content. A panic inside Wails' `InvokeSync`, or in its window-event
 and event hooks, ends the process instead; the next launch reports the
 unexpected exit.
+
+## QuitService
+
+Keeps quitting and closing the window from losing unsaved work. Go never
+waits on the page: with work unsaved, the quit gate (`ShouldQuit`: the menu,
+⌘Q, the Dock, logging out) and a hook on the window closing refuse, and
+`app:quit` asks the page to settle. Quitting or closing again while the page
+is asked goes ahead, so a page that cannot answer never keeps bava open. On
+Windows closing the last window ends the app without the quit gate, so the
+hook is the gate there.
+
+| Method | Returns |
+|---|---|
+| `SetUnsaved(unsaved)` | nothing. The page calls it whenever its unsaved state changes |
+| `Quit()` | nothing. Ends bava; from here on both gates let everything through |
+| `Stay()` | nothing. The page settled and bava stays open (Cancel, or a save that failed); the next quit asks again |
+
+### `app:quit` (Go to frontend)
+
+No data. The page settles unsaved work: with autosave on and a page that has
+a file, it saves without asking; otherwise, or when that save fails, it asks
+Save, Discard or Cancel. Then it calls `Quit()`, or `Stay()` on Cancel or a
+failed save. Another question asked meanwhile (Open, say) cancels this one.
+The CI walks quit through `e2e.QuitAfter`, past both gates.
 
 ## AgentService
 

@@ -29,6 +29,9 @@ import {
   restPointer,
   rightClick,
   selectWord,
+  fault,
+  openSpace,
+  statusMessage,
 } from '../helpers';
 
 // What the Document does, typed and clicked as a person would, checked on
@@ -834,5 +837,42 @@ test.describe('moving a block by its handle', () => {
     await openSeeded(page, 'light', 'One\n\nTwo\n\nThree\n');
     await dragBlock(page, 'Three', ({ one }) => ({ x: one.x + 20, y: one.y + 2 }));
     await expect.poll(() => order(page)).toEqual(['Three', 'One', 'Two', '']);
+  });
+});
+
+test.describe('pages that cannot be read', () => {
+  // A failed open left the previous page on screen without a word.
+  test('a page that cannot be opened says so', async ({ page }) => {
+    await openApp(page, 'light');
+    await openSpace(page);
+    await fault(page, 'unreadable', 'Roadmap.md');
+    await page.locator('[data-path="Roadmap.md"]').click();
+    await expect(statusMessage(page)).toContainText('no such file');
+  });
+
+  // A template made from it would have had no canvas at all.
+  test('a page whose canvas cannot be read is not saved as a template', async ({ page }) => {
+    await openApp(page, 'light');
+    await openSpace(page);
+    await fault(page, 'canvasUnreadable', 'Roadmap.md');
+    await rightClick(page, page.locator('[data-path="Roadmap.md"]'));
+    await menus(page).getByRole('menuitem', { name: 'Save as template' }).click();
+    await expect(statusMessage(page)).toHaveText('Its canvas could not be read, so nothing was made from it.');
+    await expect(page.getByRole('dialog', { name: 'Save as template' })).toHaveCount(0);
+  });
+
+  // Its prose used to open editable with an empty canvas, and the next save
+  // replaced the canvas block the user could not see.
+  test('a page whose canvas cannot be read opens read-only', async ({ page }) => {
+    await openApp(page, 'light');
+    await openSpace(page);
+    await fault(page, 'canvasUnreadable', 'Roadmap.md');
+    await openPage(page, 'Roadmap.md');
+    await expect(statusMessage(page)).toHaveText('The canvas could not be read, so this page is read-only.');
+    await expect(editor(page).locator('[contenteditable="true"]')).toHaveCount(0);
+    await editor(page).click();
+    await page.keyboard.type('x');
+    await expect(page.locator('header .state')).not.toHaveText('unsaved');
+    await expect(page.getByRole('toolbar', { name: 'Tools', exact: true })).toHaveCount(0);
   });
 });

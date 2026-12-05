@@ -206,3 +206,16 @@ describe('settling autosave before a file moves', () => {
     expect(save).not.toHaveBeenCalled();
   });
 });
+
+describe('a stale save', () => {
+  // A save a page switch overtook wrote nothing on purpose; it is not a failure.
+  it('does not pause autosave', async () => {
+    const autosave = createAutosave({
+      settings: () => ({ mode: 'onFocusChange', delayMs: 0 }),
+      document: { path: '/w/a.md', dirty: true },
+      save: vi.fn().mockResolvedValue({ conflict: false, saved: false, stale: true }),
+    });
+    await autosave.focusLost();
+    expect(autosave.paused).toBe(false);
+  });
+});

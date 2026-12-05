@@ -108,8 +108,9 @@ func (s Scene) MarshalJSON() ([]byte, error) {
 
 // File is a parsed bava file.
 type File struct {
-	// Source is the original text, byte for byte. Writing replaces only the
-	// canvas block within it.
+	// Source is the text. Read fills it with the whole file, canvas block
+	// included; Write takes it as prose (Prose gives it) and appends the
+	// block after it.
 	Source string
 	Scene  Scene
 	// HasCanvas records whether the file had a canvas block, so writing an

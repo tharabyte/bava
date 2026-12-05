@@ -9,6 +9,7 @@ import * as IconService from "./iconservice.js";
 import * as LogService from "./logservice.js";
 import * as MenuService from "./menuservice.js";
 import * as ModelService from "./modelservice.js";
+import * as QuitService from "./quitservice.js";
 import * as RenderService from "./renderservice.js";
 import * as SpaceService from "./spaceservice.js";
 export {
@@ -20,6 +21,7 @@ export {
     LogService,
     MenuService,
     ModelService,
+    QuitService,
     RenderService,
     SpaceService
 };

@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
-import { caretOnWord, fault, imagesLoaded, menu, openApp, openDialog, openDocument, openPage, openSpace, restPointer, sidePane, statusMessage } from '../helpers';
+import { expect, test, type Page } from '@playwright/test';
+import { caretOnWord, emit, fault, imagesLoaded, menu, openApp, openDialog, openDocument, openPage, openSpace, restPointer, sidePane, statusBar, statusMessage } from '../helpers';
 
 /** Autosave a moment after typing stops, as a person may have set it. */
 const AUTOSAVE = { settings: { autosave: 'afterDelay', autosaveDelayMs: 200 } };
@@ -41,6 +41,22 @@ test.describe('the window', () => {
     await expect(page.locator('header .state')).toHaveText('unsaved');
   });
 
+  test('Reload in the conflict prompt takes the disk version and autosave goes on', async ({ page }) => {
+    await openApp(page, 'light', {}, AUTOSAVE);
+    await openPage(page, 'Marketing/Launch plan.md');
+    await fault(page, 'changedOnDisk', true);
+    await caretOnWord(page, 'thousand');
+    await page.keyboard.type('s');
+    await expect(statusMessage(page)).toHaveText('Autosave paused: file changed on disk. Save to decide.');
+    await menu(page, 'file.save');
+    await openDialog(page).getByRole('button', { name: 'Reload from disk' }).click();
+    await expect(statusBar(page)).not.toContainText('Autosave paused');
+    await fault(page, 'changedOnDisk', false);
+    await caretOnWord(page, 'thousand');
+    await page.keyboard.type('s');
+    await expect(page.locator('header .state')).not.toHaveText('unsaved');
+  });
+
   test('autosave paused: the last save failed', async ({ page }) => {
     await openApp(page, 'light', {}, AUTOSAVE);
     await openPage(page, 'Marketing/Launch plan.md');
@@ -75,5 +91,96 @@ test.describe('the window', () => {
     await field.fill('Brand guide');
     await field.press('Enter');
     await expect(statusMessage(page)).toHaveText('Something with that name is already there.');
+  });
+});
+
+// Quitting or closing the window with work not saved: Go refuses and sends
+// `app:quit`; the page settles the work, then says quit.
+test.describe('quitting with unsaved work', () => {
+  type QuitHarness = { __bava: { fakes: { harness: { quits: number; stays: number; unsaved: boolean } } } };
+  type LooseHarness = { __bava: { fakes: { harness: { fileToOpen: string } } } };
+  const stays = (page: Page) => page.evaluate(() => (window as unknown as QuitHarness).__bava.fakes.harness.stays);
+  const quits = (page: Page) => page.evaluate(() => (window as unknown as QuitHarness).__bava.fakes.harness.quits);
+  const unsaved = (page: Page) => page.evaluate(() => (window as unknown as QuitHarness).__bava.fakes.harness.unsaved);
+
+  async function typeOnAPage(page: Page, boot = {}) {
+    await openApp(page, 'light', {}, boot);
+    await openPage(page, 'Marketing/Launch plan.md');
+    await caretOnWord(page, 'thousand');
+    await page.keyboard.type('s');
+    await expect(page.locator('header .state')).toHaveText('unsaved');
+  }
+
+  test('Go is told when work is unsaved, and when it is saved again', async ({ page }) => {
+    await typeOnAPage(page);
+    await expect.poll(() => unsaved(page)).toBe(true);
+    await menu(page, 'file.save');
+    await expect.poll(() => unsaved(page)).toBe(false);
+  });
+
+  test('asks first, and Cancel keeps bava open', async ({ page }) => {
+    await typeOnAPage(page);
+    await emit(page, 'app:quit', null);
+    await expect(openDialog(page)).toContainText('Unsaved changes');
+    await openDialog(page).getByRole('button', { name: 'Cancel' }).click();
+    await expect(openDialog(page)).toHaveCount(0);
+    expect(await quits(page)).toBe(0);
+    await expect(page.locator('header .state')).toHaveText('unsaved');
+  });
+
+  test('Discard quits without saving', async ({ page }) => {
+    await typeOnAPage(page);
+    await emit(page, 'app:quit', null);
+    await openDialog(page).getByRole('button', { name: 'Discard' }).click();
+    await expect.poll(() => quits(page)).toBe(1);
+    await expect(page.locator('header .state')).toHaveText('unsaved');
+  });
+
+  test('Save saves, then quits', async ({ page }) => {
+    await typeOnAPage(page);
+    await emit(page, 'app:quit', null);
+    await openDialog(page).getByRole('button', { name: 'Save' }).click();
+    await expect.poll(() => quits(page)).toBe(1);
+    await expect(page.locator('header .state')).not.toHaveText('unsaved');
+  });
+
+  test('with autosave on, a page with a file is saved without asking', async ({ page }) => {
+    await typeOnAPage(page, { settings: { autosave: 'afterDelay', autosaveDelayMs: 60_000 } });
+    await emit(page, 'app:quit', null);
+    await expect.poll(() => quits(page)).toBe(1);
+    await expect(openDialog(page)).toHaveCount(0);
+    await expect(page.locator('header .state')).not.toHaveText('unsaved');
+  });
+
+  test('Cancel tells Go bava stays open', async ({ page }) => {
+    await typeOnAPage(page);
+    await emit(page, 'app:quit', null);
+    await openDialog(page).getByRole('button', { name: 'Cancel' }).click();
+    await expect.poll(() => stays(page)).toBe(1);
+  });
+
+  // Another question taking the prompt's place left the quit waiting for
+  // ever, and the next quit went ahead without asking.
+  test('a question asked over the quit question cancels it, and the next quit asks again', async ({ page }) => {
+    await typeOnAPage(page);
+    await emit(page, 'app:quit', null);
+    await expect(openDialog(page)).toContainText('Unsaved changes');
+    await page.evaluate(() => Object.assign((window as unknown as LooseHarness).__bava.fakes.harness, { fileToOpen: '/Users/you/Documents/Notes.md' }));
+    await menu(page, 'file.open');
+    await expect.poll(() => stays(page)).toBe(1);
+    await expect(openDialog(page)).toContainText('Unsaved changes');
+    await openDialog(page).getByRole('button', { name: 'Cancel' }).click();
+    await expect(openDialog(page)).toHaveCount(0);
+    await emit(page, 'app:quit', null);
+    await expect(openDialog(page)).toContainText('Unsaved changes');
+    expect(await quits(page)).toBe(0);
+  });
+
+  test('quitting again while it asks quits anyway', async ({ page }) => {
+    await typeOnAPage(page);
+    await emit(page, 'app:quit', null);
+    await expect(openDialog(page)).toContainText('Unsaved changes');
+    await emit(page, 'app:quit', null);
+    await expect.poll(() => quits(page)).toBe(1);
   });
 });

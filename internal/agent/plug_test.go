@@ -3,8 +3,10 @@ package agent
 import (
 	"context"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -239,5 +241,50 @@ func TestPlugWithNoSafeStillRuns(t *testing.T) {
 	status := p.Configure(true, freePort(t), false)
 	if !status.On || status.CodeKept || !codeShape.MatchString(status.Code) {
 		t.Fatalf("no safe: %+v", status)
+	}
+}
+
+// halfOpen starts a session that never finishes introducing itself: an
+// initialize request, and no initialized notice after it.
+func halfOpen(t *testing.T, status Status) {
+	t.Helper()
+	body := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"half-open","version":"1"}}}`
+	req, _ := http.NewRequest(http.MethodPost, status.Address, strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json, text/event-stream")
+	res, err := (&http.Client{Transport: bearer{status.Code}}).Do(req)
+	if err != nil {
+		t.Fatalf("initialize: %v", err)
+	}
+	_, _ = io.Copy(io.Discard, res.Body)
+	_ = res.Body.Close()
+	if res.StatusCode != http.StatusOK || res.Header.Get("Mcp-Session-Id") == "" {
+		t.Fatalf("initialize answered %d with no session", res.StatusCode)
+	}
+}
+
+// Only an agent that has introduced itself counts as connected: a session
+// still half open is never told coming or going, so counting it would leave
+// the count wrong with nothing said.
+func TestPlugCountsOnlyAgentsThatIntroducedThemselves(t *testing.T) {
+	changed := make(chan Status, 8)
+	p := newPlug(t, nil, changed)
+	status := p.Configure(true, freePort(t), false)
+	halfOpen(t, status)
+	if n := p.Status().Connected; n != 0 {
+		t.Fatalf("a half-open session counted: %d connected (%q)", n, p.Sessions())
+	}
+	_ = plugSession(t, status, nil)
+	deadline := time.After(5 * time.Second)
+	for {
+		select {
+		case s := <-changed:
+			if s.Connected == 1 {
+				return
+			}
+			t.Fatalf("told %d connected with one agent introduced (%q)", s.Connected, p.Sessions())
+		case <-deadline:
+			t.Fatalf("never told 1 connected (now %d: %q)", p.Status().Connected, p.Sessions())
+		}
 	}
 }

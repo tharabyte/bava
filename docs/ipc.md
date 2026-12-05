@@ -326,7 +326,7 @@ The connection code is a credential: it crosses this binding only to be shown an
 
 ### `agent:claims`, `agent:status`, `agent:step` (Go to frontend)
 
-`agent:claims` carries `[{page, holder}]` after each change: each page is read-only in the window, marked in the tree, listed in the AI pane. `holder` is `agent`, or `chat:<id>` for a chat's reply; a change's summary counts toward its holder's. `agent:status` carries the status when an agent connects or goes. `agent:step` carries `{id, tool, state, subject}` as each tool call starts and ends (`running`, `done`, `failed`, `unavailable`).
+`agent:claims` carries `[{page, holder}]` after each change, sent one at a time so the last the window hears is the list as it stands: each page is read-only in the window, marked in the tree, listed in the AI pane. `holder` is `agent`, or `chat:<id>` for a chat's reply; a change's summary counts toward its holder's. `agent:status` carries the status when an agent connects or goes, in turn the same way; `connected` counts only agents that have introduced themselves, never a session still half open. `agent:step` carries `{id, tool, state, subject}` as each tool call starts and ends (`running`, `done`, `failed`, `unavailable`).
 
 ## ModelService
 

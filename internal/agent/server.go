@@ -33,6 +33,12 @@ type Server struct {
 	sessions func()
 	guard    mcp.Middleware
 
+	// introduced are the sessions whose agent has introduced itself: only
+	// these count as connected, as only their coming and going is heard.
+	introduced map[*mcp.ServerSession]bool
+	// telling puts each count heard in turn, read as it is told.
+	telling sync.Mutex
+
 	mu    sync.Mutex
 	code  string
 	tools map[string]Tool
@@ -42,13 +48,19 @@ type Server struct {
 
 // NewServer is a plug offering no tools until SetTools.
 func NewServer() *Server {
-	s := &Server{tools: map[string]Tool{}}
+	s := &Server{tools: map[string]Tool{}, introduced: map[*mcp.ServerSession]bool{}}
 	s.mcp = mcp.NewServer(&mcp.Implementation{Name: "bava", Title: "bava"}, &mcp.ServerOptions{
 		Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{ListChanged: true}},
 		InitializedHandler: func(_ context.Context, req *mcp.InitializedRequest) {
+			s.mu.Lock()
+			s.introduced[req.Session] = true
+			s.mu.Unlock()
 			s.told()
 			go func() {
 				_ = req.Session.Wait()
+				s.mu.Lock()
+				delete(s.introduced, req.Session)
+				s.mu.Unlock()
 				s.told()
 			}()
 		},
@@ -85,9 +97,12 @@ func (s *Server) told() {
 	s.mu.Lock()
 	heard := s.sessions
 	s.mu.Unlock()
-	if heard != nil {
-		heard()
+	if heard == nil {
+		return
 	}
+	s.telling.Lock()
+	defer s.telling.Unlock()
+	heard()
 }
 
 // SetTools makes tools the whole menu; agents connected are told the list
@@ -190,13 +205,12 @@ func (s *Server) closeSessions() {
 	}
 }
 
-// Connected is how many agents are connected now.
+// Connected is how many agents are connected now: a session still half
+// open is not one yet.
 func (s *Server) Connected() int {
-	n := 0
-	for range s.mcp.Sessions() {
-		n++
-	}
-	return n
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.introduced)
 }
 
 // Sessions describes each session held now: its id, the agent that opened

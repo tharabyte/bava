@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"encoding/json"
 	"os"
 	"regexp"
 	"strings"
@@ -97,6 +98,40 @@ func TestEveryPlatformFileNamesTharabytesApp(t *testing.T) {
 		if strings.Contains(string(content), "tenesh") {
 			t.Errorf("%s still names the old owner", name)
 		}
+	}
+}
+
+// Windows shows a file's version and details from a language block it knows:
+// US English (0409), with both versions in it and in the fixed part.
+func TestWindowsFilePropertiesCarryTheVersion(t *testing.T) {
+	content, err := os.ReadFile(testutil.RepoPath(t, "build", "windows", "info.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var info struct {
+		Fixed struct {
+			FileVersion    string `json:"file_version"`
+			ProductVersion string `json:"product_version"`
+		} `json:"fixed"`
+		Info map[string]map[string]string `json:"info"`
+	}
+	if err := json.Unmarshal(content, &info); err != nil {
+		t.Fatal(err)
+	}
+	if info.Fixed.FileVersion == "" || info.Fixed.ProductVersion != info.Fixed.FileVersion {
+		t.Errorf("fixed versions = %q, %q; want both, equal", info.Fixed.FileVersion, info.Fixed.ProductVersion)
+	}
+	english, ok := info.Info["0409"]
+	if !ok || len(info.Info) != 1 {
+		t.Fatalf("language blocks = %v; want only 0409", info.Info)
+	}
+	for _, key := range []string{"FileVersion", "ProductVersion"} {
+		if english[key] != info.Fixed.FileVersion {
+			t.Errorf("0409 %s = %q; want %q", key, english[key], info.Fixed.FileVersion)
+		}
+	}
+	if english["ProductName"] != "bava" {
+		t.Errorf("0409 ProductName = %q; want bava", english["ProductName"])
 	}
 }
 

@@ -43,13 +43,13 @@ runs:
         set -euo pipefail
         wanted="${{ inputs.packages }}"
         if [[ "${{ inputs.webview }}" == "true" ]]; then
-          wanted="build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev libsoup-3.0-dev libglib2.0-dev $wanted"
+          wanted="build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev libsoup-3.0-dev libglib2.0-dev libx11-dev $wanted"
         fi
         sudo apt-get update
         sudo apt-get install -y --no-install-recommends $wanted
         # Fail here with a clear message rather than inside cgo.
         if [[ "${{ inputs.webview }}" == "true" ]]; then
-          pkg-config --exists gtk4 webkitgtk-6.0 libsoup-3.0 gio-unix-2.0 \
+          pkg-config --exists gtk4 webkitgtk-6.0 libsoup-3.0 gio-unix-2.0 x11 \
             || { echo "::error::required pkg-config packages missing after install"; exit 1; }
         fi
 

@@ -2,7 +2,7 @@
 //
 // It stays deliberately thin: file I/O, window management, and the D2
 // pipeline. Everything else lives in the frontend. Every bound method is API
-// that must survive a Wails beta upgrade, so the surface is kept small on
+// that must survive a Wails upgrade, so the surface is kept small on
 // purpose.
 package app
 

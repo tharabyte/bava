@@ -31,7 +31,7 @@ once into ordinary shapes and arrows; documents share the same file.
 
 | Layer | Choice |
 |---|---|
-| Shell | Wails v3 beta, `v3/pkg/application` only, pinned in `go.mod` |
+| Shell | Wails v3, `v3/pkg/application` only, pinned in `go.mod` |
 | Backend | Go 1.27+: D2 layout, file I/O, Spaces, web cards, AI providers |
 | Diagrams | `github.com/d2lang/d2` library, never the CLI (`.ai/rules/d2.md`) |
 | Canvas | Konva, plus `perfect-freehand` for pen strokes |

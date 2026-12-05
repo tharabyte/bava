@@ -71,7 +71,7 @@ func DroppedFiles(paths []string, target *application.DropTargetDetails) FilesDr
 // macOS, WKWebView reports it and the window is left blank. It logs, queues a
 // notice so the reloaded page can say what happened, and reloads.
 //
-// Wails v3.0.0-beta.20 exposes this event on macOS only. WebView2's
+// Wails exposes this event on macOS only. WebView2's
 // ProcessFailed and WebKitGTK's equivalent are not surfaced, so on Windows and
 // Linux a dead content process still leaves a blank window.
 func ContentProcessDied(service *LogService, reload func()) {

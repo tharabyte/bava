@@ -99,10 +99,10 @@ Until then, build it from source.
 ## Building from source
 
 Needs Go 1.27+, Node 24 and the [Wails v3](https://v3.wails.io/) CLI at the
-version `go.mod` pins (currently `v3.0.0-beta.28`):
+version `go.mod` pins (currently `v3.1.0`):
 
 ```
-go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0-beta.28
+go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
 ```
 
 On Linux, also install the GTK 4 and WebKitGTK 6.0 development packages. On
@@ -110,7 +110,7 @@ Ubuntu:
 
 ```
 sudo apt-get install build-essential pkg-config libgtk-4-dev \
-  libwebkitgtk-6.0-dev libsoup-3.0-dev libglib2.0-dev
+  libwebkitgtk-6.0-dev libsoup-3.0-dev libglib2.0-dev libx11-dev
 ```
 
 Then, from the repository root:

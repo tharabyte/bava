@@ -1,10 +1,12 @@
 # Wails
 
-Traps in Wails v3 beta and the native shell.
+Traps in Wails v3 and the native shell.
 
-## v3 beta only, pinned
+## v3 only, pinned
 `v3/pkg/application` only; never v2 `runtime` or the alpha docs
-(`v3alpha.wails.io`). The tag is pinned in `go.mod`; never float it.
+(`v3alpha.wails.io`). The tag is pinned in `go.mod`; never float it, and never
+take a nightly. `@wailsio/runtime` is pinned to the same version
+(`frontend/tooling/wails-pins.test.ts`).
 
 ## Build the frontend before any Go command
 `main.go` embeds `all:frontend/dist`, which is gitignored. On a clean checkout
@@ -12,7 +14,8 @@ every Go build fails with `pattern all:frontend/dist: no matching files found`.
 A stale local `dist/` hides it.
 
 ## Linux is GTK4, not GTK3
-Install `libgtk-4-dev libwebkitgtk-6.0-dev libsoup-3.0-dev libglib2.0-dev`.
+Install `libgtk-4-dev libwebkitgtk-6.0-dev libsoup-3.0-dev libglib2.0-dev
+libx11-dev` (X11 for global shortcuts, which Wails compiles in on Linux).
 GTK3 is opt-in behind the `gtk3` tag. `wails3 doctor` lists both variants'
 packages; the build tags are the authority.
 

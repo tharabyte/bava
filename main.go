@@ -227,8 +227,7 @@ func main() {
 	window.OnWindowEvent(events.Common.WindowClosing, func(*application.WindowEvent) {
 		asker.WindowClosed()
 	})
-	// macOS only: Wails beta.20 does not surface the equivalent on Windows or
-	// Linux. See ContentProcessDied.
+	// macOS only: Wails does not surface the equivalent on Windows or Linux. See ContentProcessDied.
 	window.OnWindowEvent(events.Mac.WebViewWebContentProcessDidTerminate, func(*application.WindowEvent) {
 		app.ContentProcessDied(logService, window.Reload)
 	})
@@ -283,8 +282,8 @@ func appFiles() fs.FS {
 // [NSApp terminate:] exits the process once Wails' cleanup finishes, so Run
 // never returns there. PostShutdown is the last step of that cleanup, after
 // services shut down, so their last log lines are kept. OnShutdown would be
-// too early: it runs before services stop. (beta.20: on Windows the
-// last-window close skips cleanup; see main.)
+// too early: it runs before services stop. (On Windows the last-window
+// close skips cleanup; see main.)
 func appOptions(session *logs.Session, services []application.Service, emit func(app.AppError), folders *app.OpenedFolders) application.Options {
 	return application.Options{
 		// Wails builds the native role labels from this: "Hide bava", "Quit bava".

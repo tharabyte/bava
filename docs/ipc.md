@@ -5,7 +5,7 @@ The Go services the frontend calls, registered in `main.go`: `RenderService`,
 `MenuService`, `LogService`, `AgentService`, `ModelService` and
 `ChatService`. Generated bindings land in
 `frontend/bindings/github.com/tharabyte/bava/internal/app/`. Keep the surface
-small: every method must survive a Wails beta upgrade.
+small: every method must survive a Wails upgrade.
 
 **Errors are data** throughout: a problem the user can act on (missing file,
 permission, malformed block, bad D2) comes back in the result's `error`. A

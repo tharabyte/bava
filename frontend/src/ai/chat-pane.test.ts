@@ -36,7 +36,7 @@ describe('the chat pane', () => {
     pane.composer.text = 'Hi';
     await pane.send();
     expect(pane.chat.items.at(-1)).toMatchObject({ kind: 'error', retry: false, text: 'Pick orders-service again: bava can read it only after you choose it.' });
-    expect(wordProblem('notSetUp')).toBe('Set up a model on this computer in AI settings first.');
+    expect(wordProblem('notSetUp')).toBe('No model is set up to answer. Set one up in AI settings, or choose one under the message box.');
     expect(wordProblem('dial tcp: refused')).toBe('dial tcp: refused');
     expect(pane.chat.answering).toBe(false);
   });

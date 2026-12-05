@@ -27,6 +27,8 @@ export type OnlineStore = {
   readonly online: OnlineModel[];
   readonly consent: boolean;
   readonly active: string;
+  /** Whether a model on this computer is set up to answer. */
+  readonly localSetUp: boolean;
   save(changes: { onlineModels?: OnlineModel[]; aiConsent?: boolean; aiConsentAt?: string; activeModel?: string }): Promise<string>;
 };
 
@@ -196,7 +198,9 @@ export function createOnlineModels(io: OnlineIO, store: OnlineStore) {
         return;
       }
       kept = added.kept;
-      await store.save({ onlineModels: [...store.online, { ...entry, id: added.id }] });
+      // With nothing on this computer to answer, the model just added answers.
+      const answers = store.active === LOCAL_MODEL && !store.localSetUp ? { activeModel: added.id } : {};
+      await store.save({ onlineModels: [...store.online, { ...entry, id: added.id }], ...answers });
       form.reset();
       adding = false;
     },

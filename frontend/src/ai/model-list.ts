@@ -26,9 +26,14 @@ export function modelMenu(m: Models): MenuNode[] {
   return menu;
 }
 
-/** The answering model's name, as the message box shows it. */
+/**
+ * The answering model's name, as the message box shows it; a request to
+ * choose when the one chosen is not set up but another is, so the list
+ * stays reachable; nothing when no model is set up.
+ */
 export function modelLabel(m: Models): string {
   const online = m.online.find((o) => o.id === m.active);
   if (online) return t('chat.composer.online').replace('{model}', online.model).replace('{name}', online.name);
-  return m.local ? t('chat.composer.model').replace('{model}', m.local) : '';
+  if (m.local) return t('chat.composer.model').replace('{model}', m.local);
+  return m.online.length > 0 ? t('chat.composer.choose') : '';
 }

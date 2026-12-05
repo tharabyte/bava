@@ -7,7 +7,8 @@ const SERVICES = [
   { id: 'other', name: 'Other', address: '', format: 'common' },
 ];
 
-function store(start: Partial<{ online: OnlineModel[]; consent: boolean; active: string }> = {}) {
+function store(start: Partial<{ online: OnlineModel[]; consent: boolean; active: string; localSetUp: boolean }> = {}) {
+  const localSetUp = start.localSetUp ?? false;
   let state = { online: [] as OnlineModel[], consent: false, consentAt: '', active: 'local', ...start };
   const saved: unknown[] = [];
   const s: OnlineStore & { saved: unknown[] } = {
@@ -20,6 +21,7 @@ function store(start: Partial<{ online: OnlineModel[]; consent: boolean; active:
     get active() {
       return state.active;
     },
+    localSetUp,
     save: vi.fn(async (changes) => {
       saved.push(changes);
       state = {
@@ -27,6 +29,7 @@ function store(start: Partial<{ online: OnlineModel[]; consent: boolean; active:
         consent: changes.aiConsent ?? state.consent,
         consentAt: changes.aiConsentAt ?? state.consentAt,
         active: changes.activeModel ?? state.active,
+        localSetUp,
       };
       return '';
     }),
@@ -47,6 +50,29 @@ function io(over: Partial<OnlineIO> = {}): OnlineIO {
 }
 
 describe('online models in AI settings', () => {
+  // With nothing on this computer to answer, the model just added answers.
+  it('makes the model added answer when this computer has none set up', async () => {
+    const s = store({ consent: true });
+    const m = createOnlineModels(io(), s);
+    await m.startAdding();
+    m.form.pickService('anthropic');
+    m.form.key = 'sk-x';
+    await m.form.check();
+    await m.add();
+    expect(s.active).toBe('m1');
+  });
+
+  it('leaves the model answering as it is when this computer has one set up', async () => {
+    const s = store({ consent: true, localSetUp: true });
+    const m = createOnlineModels(io(), s);
+    await m.startAdding();
+    m.form.pickService('anthropic');
+    m.form.key = 'sk-x';
+    await m.form.check();
+    await m.add();
+    expect(s.active).toBe('local');
+  });
+
   it('picking a service fills its address', async () => {
     const m = createOnlineModels(io(), store());
     await m.startAdding();

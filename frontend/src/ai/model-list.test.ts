@@ -31,4 +31,11 @@ describe('which model answers', () => {
     expect(modelLabel({ local: 'qwen3:8b', localApp: 'Ollama', online, active: 'local' })).toBe('qwen3:8b · this computer');
     expect(modelLabel({ local: 'qwen3:8b', localApp: 'Ollama', online, active: 'm1' })).toBe('claude-x · Work account');
   });
+
+  // The picker stays reachable: an online model is there to pick even when
+  // the one chosen is not set up.
+  it('asks for a choice when the one chosen is not set up', () => {
+    expect(modelLabel({ local: '', localApp: '', online, active: 'local' })).toBe('Choose a model');
+    expect(modelLabel({ local: '', localApp: '', online: [], active: 'local' })).toBe('');
+  });
 });

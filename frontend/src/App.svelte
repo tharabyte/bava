@@ -580,6 +580,9 @@
       get active() {
         return settingsState.activeModel;
       },
+      get localSetUp() {
+        return localModel.setUp;
+      },
       save: (changes) => settingsState.saveAI(changes as never).then(reportSettingsError).then(() => ''),
     },
   );

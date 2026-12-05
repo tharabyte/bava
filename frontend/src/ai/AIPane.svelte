@@ -187,6 +187,7 @@
 <style>
   .ai-pane {
     display: flex;
+    flex: 1;
     flex-direction: column;
     height: 100%;
     min-width: 0;

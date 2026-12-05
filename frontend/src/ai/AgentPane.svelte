@@ -52,20 +52,22 @@
     </Tooltip>
   </header>
   {/if}
+  {#if status.on}
+    <div class="status-row" data-agent-status>
+      <div class="status" data-connected={connected || undefined}>
+        <span class="dot" aria-hidden="true"></span>
+        {connected ? t('agent.pane.connected') : t('agent.pane.waiting')}
+      </div>
+      {#if bare && lines.length > 0}
+        <button type="button" class="bava-button ghost" onclick={onClear}>{t('agent.pane.clear')}</button>
+      {/if}
+    </div>
+  {/if}
   <div class="scroll">
     {#if !status.on}
       <p class="note">{t('agent.pane.off')}</p>
       <div><button type="button" class="bava-button" onclick={onOpenSettings}>{t('agent.pane.openSettings')}</button></div>
     {:else}
-      <div class="status-row">
-        <div class="status" data-connected={connected || undefined}>
-          <span class="dot" aria-hidden="true"></span>
-          {connected ? t('agent.pane.connected') : t('agent.pane.waiting')}
-        </div>
-        {#if bare && lines.length > 0}
-          <button type="button" class="bava-button ghost" onclick={onClear}>{t('agent.pane.clear')}</button>
-        {/if}
-      </div>
       {#if claimed.length > 0}
         <div class="editing-block">
           <div class="label">{t('agent.editing')}</div>
@@ -94,8 +96,11 @@
 </section>
 
 <style>
+  /* A flex child as well as full height, so its height is bounded in every
+     webview and the run scrolls inside it. */
   .agent-pane {
     display: flex;
+    flex: 1;
     flex-direction: column;
     height: 100%;
     min-width: 0;
@@ -123,8 +128,11 @@
     flex: 1;
   }
 
+  /* Above the run, so it stays put while the run scrolls. */
   .status-row {
     display: flex;
+    flex: none;
+    padding: var(--space-3) var(--space-3) 0;
     align-items: center;
     justify-content: space-between;
     gap: var(--space-2);

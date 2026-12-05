@@ -74,6 +74,50 @@ test.describe('the agent changes the open page', () => {
     await expect(editor(page)).not.toContainText('Added by the agent.');
   });
 
+  test('the bar stays put above the page and adds no scroll of its own', async ({ page }) => {
+    await openApp(page, 'light');
+    await openSpace(page);
+    await openPage(page, 'Roadmap.md');
+    await ask(page, 'claim', { path: 'Roadmap.md', file: null });
+    await claims(page, ['Roadmap.md']);
+    const bar = page.locator('[data-claim-bar]');
+    await expect(bar).toBeVisible();
+
+    // The pane around the page and the bar never scrolls, so the bar cannot
+    // scroll away: only the page scrolls, inside itself.
+    const region = page.locator('[data-side="document"] .body').first();
+    const overflow = await region.evaluate((el) => el.scrollHeight - el.clientHeight);
+    expect(overflow).toBe(0);
+  });
+
+  test('a long run scrolls under the status row, inside the pane', async ({ page }) => {
+    await openApp(page, 'light');
+    await openSpace(page);
+    await menu(page, 'view.ai');
+    await emit(page, 'agent:status', { on: true, address: 'http://127.0.0.1:7341/bava', code: 'K7Q2-9XFM-T4WD-3HNP', codeKept: true, connected: 1, editing: false, problem: '' });
+    for (let i = 0; i < 60; i++) {
+      await emit(page, 'agent:step', { id: `s${i}`, tool: i % 2 === 0 ? 'search' : 'list_pages', state: 'done', subject: i % 2 === 0 ? `term ${i}` : '' });
+    }
+    const status = page.locator('[data-agent-status]');
+    await expect(status).toContainText('Connected');
+    const last = page.locator('[data-agent-pane] [role="listitem"]').last();
+    await expect(last).toBeAttached();
+
+    // The AI region never grows past the window: the run scrolls inside the pane.
+    const region = page.locator('.region-ai');
+    expect(await region.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
+    const run = page.locator('[data-agent-pane] .scroll');
+    expect(await run.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+
+    // Scrolled to the end, the last step is on screen and the status row has not moved.
+    const before = await status.boundingBox();
+    await last.scrollIntoViewIfNeeded();
+    const regionBox = (await region.boundingBox())!;
+    const lastBox = (await last.boundingBox())!;
+    expect(lastBox.y + lastBox.height).toBeLessThanOrEqual(regionBox.y + regionBox.height + 1);
+    expect(await status.boundingBox()).toEqual(before);
+  });
+
   test('Stop on the bar ends the claim', async ({ page }) => {
     await openApp(page, 'light');
     await openSpace(page);

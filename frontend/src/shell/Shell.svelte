@@ -330,8 +330,11 @@
     flex: 1;
   }
 
+  /* A column, so the AI pane's height is bounded and its lists scroll inside it. */
   .region-ai {
+    display: flex;
     flex: 0 0 22%;
+    flex-direction: column;
   }
 
   .hidden {

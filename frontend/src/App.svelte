@@ -4726,62 +4726,66 @@
     {/if}
   {/snippet}
   {#snippet document()}
-    {#if openHeld}<ClaimBar onStop={() => openRel && stopClaim(openRel)} />{/if}
-    {#if editingTemplate}
-      <TemplateBar group={editingTemplate.group} name={editingTemplate.name} onDone={() => void doneWithTemplate()} />
-    {/if}
-    {#if folderNeeded}
-      <AccessBar folder={folderNeeded.replace(/^.*[\\/]/, '') || folderNeeded} onAllow={() => void allowFolder()} />
-    {/if}
-    <DocumentPane
-      bind:this={docPane}
-      crumbs={pageCrumbs}
-      spaceWidth={space.pageWidth}
-      appWidth={settingsState.pageWidth}
-      onEdit={() => {
-        lastEditAt = Date.now();
-        doc.touch();
-        autosave.changed();
-      }}
-      onCounts={(counts) => (docCounts = counts)}
-      onDuplicatePage={() => openRel && void duplicatePath(openRel)}
-      onTrashPage={() => openRel && void userTrash(openRel)}
-      onExportPage={() => void openPageExport()}
-      onSaveTemplate={() => void saveAsTemplate(openRel)}
-      isTemplate={editingTemplate !== null}
-      onCopyText={(text) => void systemClipboard.setText(text)}
-      here={space.root ? openRel : null}
-      mediaPlace={shownPlace}
-      readIndex={(withText) => space.index(withText)}
-      onFollow={(href) => void followLink(href)}
-      onOpenPage={(path) => void openPath(space.absolute(path))}
-      onChooseMedia={(kind) => void chooseMedia(kind)}
-      onOpenFile={(href) => void openFromPage(href)}
-      fileDetails={(root, path) => FileService.FileDetails(root, path)}
-      fetchCard={async (address) => {
-        // Pictures are kept only in the Space the page is in.
-        const details = await SpaceService.FetchCard(space.root !== null && openRel !== null ? space.root : '', address);
-        return details.error ? null : details;
-      }}
-      onPasteImage={() => void pasteImage()}
-      onReplaceMedia={replaceMedia}
-      onRenameAttachment={(name, next) =>
-        void renameAttachment(name, next).then((refusal) => {
-          if (refusal) notify(refusal);
-        })}
-      onRevealFile={(path) => void revealPath(path)}
-      onAttachPoster={async (data, name) => {
-        const result = await space.apply({ kind: 'attachData', data, name }, { refresh: false });
-        if (result.error) notify(result.error);
-        return result.error ? null : (result.name ?? null);
-      }}
-      onNotify={notify}
-      embeds={embedContext}
-      onCanvas={(what, at) => {
-        if (what === 'embed') void pickFrame(at);
-        else void openD2DiagramForPage();
-      }}
-    />
+    <div class="document-column">
+      <div>
+        {#if openHeld}<ClaimBar onStop={() => openRel && stopClaim(openRel)} />{/if}
+        {#if editingTemplate}
+          <TemplateBar group={editingTemplate.group} name={editingTemplate.name} onDone={() => void doneWithTemplate()} />
+        {/if}
+        {#if folderNeeded}
+          <AccessBar folder={folderNeeded.replace(/^.*[\\/]/, '') || folderNeeded} onAllow={() => void allowFolder()} />
+        {/if}
+      </div>
+      <DocumentPane
+        bind:this={docPane}
+        crumbs={pageCrumbs}
+        spaceWidth={space.pageWidth}
+        appWidth={settingsState.pageWidth}
+        onEdit={() => {
+          lastEditAt = Date.now();
+          doc.touch();
+          autosave.changed();
+        }}
+        onCounts={(counts) => (docCounts = counts)}
+        onDuplicatePage={() => openRel && void duplicatePath(openRel)}
+        onTrashPage={() => openRel && void userTrash(openRel)}
+        onExportPage={() => void openPageExport()}
+        onSaveTemplate={() => void saveAsTemplate(openRel)}
+        isTemplate={editingTemplate !== null}
+        onCopyText={(text) => void systemClipboard.setText(text)}
+        here={space.root ? openRel : null}
+        mediaPlace={shownPlace}
+        readIndex={(withText) => space.index(withText)}
+        onFollow={(href) => void followLink(href)}
+        onOpenPage={(path) => void openPath(space.absolute(path))}
+        onChooseMedia={(kind) => void chooseMedia(kind)}
+        onOpenFile={(href) => void openFromPage(href)}
+        fileDetails={(root, path) => FileService.FileDetails(root, path)}
+        fetchCard={async (address) => {
+          // Pictures are kept only in the Space the page is in.
+          const details = await SpaceService.FetchCard(space.root !== null && openRel !== null ? space.root : '', address);
+          return details.error ? null : details;
+        }}
+        onPasteImage={() => void pasteImage()}
+        onReplaceMedia={replaceMedia}
+        onRenameAttachment={(name, next) =>
+          void renameAttachment(name, next).then((refusal) => {
+            if (refusal) notify(refusal);
+          })}
+        onRevealFile={(path) => void revealPath(path)}
+        onAttachPoster={async (data, name) => {
+          const result = await space.apply({ kind: 'attachData', data, name }, { refresh: false });
+          if (result.error) notify(result.error);
+          return result.error ? null : (result.name ?? null);
+        }}
+        onNotify={notify}
+        embeds={embedContext}
+        onCanvas={(what, at) => {
+          if (what === 'embed') void pickFrame(at);
+          else void openD2DiagramForPage();
+        }}
+      />
+    </div>
   {/snippet}
 
   {#snippet canvas()}
@@ -5450,6 +5454,14 @@
     top: var(--space-3);
     left: calc(var(--space-3) + var(--size-rail-button) + var(--space-2) * 2 + var(--space-2));
     z-index: var(--z-floating);
+  }
+
+  /* The bars over a page take their own height; the page fills the rest and
+     scrolls inside itself, so the bars never scroll away. */
+  .document-column {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    height: 100%;
   }
 
   .canvas-region {

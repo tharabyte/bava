@@ -1040,7 +1040,10 @@ export function createFakes(first: FakeSpace = seedSpace()) {
         ];
       },
       async CheckKey(_service: string, _address: string, key: string) {
-        return key === 'bad' ? { models: [], rooms: {}, problem: 'badKey', cause: 'the service answered 401' } : { models: ['claude-sonnet-4-5', 'claude-haiku-4-5'], rooms: {}, problem: '', cause: '' };
+        if (key === 'bad') return { models: [], rooms: {}, problem: 'badKey', cause: 'the service answered 401' };
+        // A key some services answer with a long list of models.
+        if (key === 'many') return { models: Array.from({ length: 60 }, (_, i) => `model-${String(i + 1).padStart(2, '0')}`), rooms: {}, problem: '', cause: '' };
+        return { models: ['claude-sonnet-4-5', 'claude-haiku-4-5'], rooms: {}, problem: '', cause: '' };
       },
       async AddOnline(_model: unknown, key: string) {
         if (!settings.aiConsent) return { id: '', kept: false, problem: 'noConsent' };

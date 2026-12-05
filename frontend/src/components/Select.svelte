@@ -1,6 +1,6 @@
 <script lang="ts" generics="T extends string">
   /**
-   * A choice of one from a short list, as a dropdown: a trigger showing the
+   * A choice of one from a list, as a dropdown: a trigger showing the
    * chosen option (after a `prefix`, when given) and a list to pick from.
    * Wraps Ark's Select, which supplies the listbox semantics, typeahead and
    * the keys: Enter, Space or the arrows open it, the arrows move, Enter
@@ -43,7 +43,7 @@
   {collection}
   value={[value]}
   {disabled}
-  positioning={{ placement: 'bottom-start', sameWidth: false }}
+  positioning={{ placement: 'bottom-start', sameWidth: false, fitViewport: true }}
   onValueChange={(details) => {
     const next = details.value[0];
     if (next !== undefined && next !== value) onValueChange(next as T);
@@ -129,6 +129,12 @@
   :global(.bava-select-indicator) {
     display: inline-flex;
     color: var(--color-text-muted);
+  }
+
+  /* A long list scrolls inside the room the window has below or above it. */
+  :global(.bava-select-content) {
+    max-height: min(var(--size-select-list-max), var(--available-height, var(--size-select-list-max)));
+    overflow-y: auto;
   }
 
   :global(.bava-select-check) {

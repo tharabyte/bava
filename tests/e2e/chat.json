@@ -23,7 +23,7 @@
     { "do": "shot", "name": "chat" },
     { "do": "click", "target": "[data-ai-pane] button[aria-label='Chats']" },
     { "do": "wait", "target": "[data-chat-list] .row", "text": "What is in this Space?" },
-    { "do": "click", "target": "[data-chat-list] .row" },
+    { "do": "click", "target": "[data-chat-list] .row .open" },
     { "do": "wait", "target": "[data-chat-reply]", "text": "First page.md" },
     { "do": "shot", "name": "chat reopened" }
   ]

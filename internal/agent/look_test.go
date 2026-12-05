@@ -33,7 +33,11 @@ func (p *standIn) Ask(_ context.Context, kind string, args any) (json.RawMessage
 		}
 		return json.Marshal(spaceAnswer{Root: p.root, Open: p.open})
 	case askPageText:
-		return json.Marshal(textAnswer{Text: p.pageText(args.(pageTextArgs))})
+		a := args.(pageTextArgs)
+		if p.pageText == nil {
+			return json.Marshal(textAnswer{Text: "Page: " + a.Path})
+		}
+		return json.Marshal(textAnswer{Text: p.pageText(a)})
 	case askSelection:
 		return json.Marshal(textAnswer{Text: "e1 rect \"Writer\" box 40,24 160x90"})
 	case askIcons:

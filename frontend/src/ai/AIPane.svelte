@@ -226,10 +226,14 @@
     overflow-y: auto;
   }
 
+  /* A grid, so each item keeps its own height: an opened run pushes
+     what follows down and this scrolls, nothing is squashed to fit. */
   .scroll {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: max-content;
+    align-content: start;
     flex: 1;
-    flex-direction: column;
     gap: var(--space-3);
     min-height: 0;
     overflow-y: auto;

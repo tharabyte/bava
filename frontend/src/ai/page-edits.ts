@@ -282,6 +282,8 @@ export function canvasChanges(history: History, ops: CanvasOp[], sizing: Sizing,
   history.mutate((draft: SceneData) => {
     const taken = new Set(draft.elements.map((e) => e.id));
     const find = (id: string) => draft.elements.find((e) => e.id === id);
+    // Members removed with their group earlier in this change, by member.
+    const wentWith = new Map<string, string>();
     for (const op of ops) {
       switch (op.op) {
         case 'add': {
@@ -351,6 +353,10 @@ export function canvasChanges(history: History, ops: CanvasOp[], sizing: Sizing,
           break;
         case 'remove': {
           const at = draft.elements.findIndex((e) => e.id === op.id);
+          if (at < 0 && wentWith.has(op.id)) {
+            report.applied.push(`${op.id}: already removed with ${wentWith.get(op.id)}`);
+            break;
+          }
           if (at < 0) {
             report.refused.push(`${op.id}: no such element`);
             break;
@@ -366,6 +372,7 @@ export function canvasChanges(history: History, ops: CanvasOp[], sizing: Sizing,
             report.refused.push(`${op.id}: a member is locked; ask the user to unlock it`);
             break;
           }
+          for (const id of leaving) if (id !== op.id) wentWith.set(id, op.id);
           draft.elements = draft.elements.filter((e) => !leaving.has(e.id));
           for (const e of draft.elements) {
             if (e.type === 'group') e.children = e.children.filter((child) => !leaving.has(child));

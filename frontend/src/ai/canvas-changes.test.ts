@@ -65,6 +65,14 @@ describe('canvas changes the AI may make', () => {
     expect(a.frame).toBeUndefined();
   });
 
+  it('a member named after its group was removed is said to be gone with it, not refused', () => {
+    const grouped = run([{ op: 'group', ids: ['a', 'b'] }]);
+    const groupId = grouped.history.current.elements.find((e) => e.type === 'group')!.id;
+    const report = canvasChanges(grouped.history, [{ op: 'remove', id: groupId }, { op: 'remove', id: 'a' }, { op: 'remove', id: 'ghost' }], sizing);
+    expect(report.applied).toEqual([`removed ${groupId} and its 2 members`, `a: already removed with ${groupId}`]);
+    expect(report.refused).toEqual(['ghost: no such element']);
+  });
+
   it('a row renamed away lets its arrow fall back to the whole table, and says so', () => {
     const { byId, report } = run([{ op: 'update', id: 't', set: { rows: 'key uuid\nat time' } }]);
     expect(byId.get('link')!.startRow).toBeUndefined();
@@ -102,6 +110,14 @@ describe('canvas changes refused, saying which and why', () => {
     expect(refusal([{ op: 'update', id: 'a', set: { fill: '#ff0000' } }])[0]).toMatch(/fill must be one of bava's colours/);
     expect(refusal([{ op: 'update', id: 'a', set: { fontSize: 17 } }])[0]).toMatch(/fontSize must be one of 16, 20, 28, 36/);
     expect(refusal([{ op: 'update', id: 'a', set: { strokeWidth: 3 } }])[0]).toMatch(/strokeWidth must be one of 1, 2, 4/);
+  });
+
+  it('a key the kind does not have, naming the keys it does', () => {
+    expect(refusal([{ op: 'add', element: { type: 'text', text: 'Hi', size: 20 } }])).toEqual([
+      'add text: size is not something a text has; a text takes x, y, w, h, angle, fill, stroke, color, strokeWidth, strokeStyle, edges, opacity, fontSize, align, verticalAlign, frame, text',
+    ]);
+    expect(refusal([{ op: 'update', id: 'a', set: { height: 40 } }])[0]).toMatch(/^a: height is not something a rect has; a rect takes x, y, w, h, .*label, type$/);
+    expect(refusal([{ op: 'add', element: { type: 'icon', icon: 'line/bell', size: 2 } }])[0]).toMatch(/^add icon: size is not something an icon has; an icon takes .*icon, label$/);
   });
 
   it('an element that is locked, or not there, and locking itself', () => {

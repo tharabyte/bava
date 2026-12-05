@@ -74,27 +74,37 @@ func (e edit) apply(ctx context.Context, p string, change json.RawMessage) (stri
 		if answer.File == nil {
 			return "", refuse("%s could not be changed.", at.path)
 		}
-		if err := save(at.space, at.path, at.source, *answer.File); err != nil {
+		saved, err := save(at.space, at.path, at.source, *answer.File)
+		if err != nil {
 			return "", err
 		}
+		// The page as the next read gives it: Go writes the scene in its own
+		// order, so the worker's reading from before the save has another
+		// version.
+		text, err := e.closedPageText(ctx, at.path, saved)
+		if err != nil {
+			// Saved all the same: say what was applied, never that it failed.
+			text = fmt.Sprintf("%s was saved but could not be read back; read it with read_page before the next change.\n", at.path)
+		}
+		answer.Text = text
 	}
 	return reportText(answer), nil
 }
 
 // save writes a page not on screen as bava writes a page, only if it still
-// reads as it did when the change began.
-func save(s space.Space, path, before string, file pageFile) error {
+// reads as it did when the change began, and answers the text it wrote.
+func save(s space.Space, path, before string, file pageFile) (string, error) {
 	after, err := format.Write(format.File{Source: file.Source, Scene: file.Scene})
 	if err != nil {
-		return refuse("%s could not be written.", path)
+		return "", refuse("%s could not be written.", path)
 	}
 	if err := s.WriteIfUnchanged(path, before, after); err != nil {
 		if errors.Is(err, space.ErrChanged) {
-			return refuse("%s changed on disk while it was being changed, so nothing was saved. Read it again.", path)
+			return "", refuse("%s changed on disk while it was being changed, so nothing was saved. Read it again.", path)
 		}
-		return refuse("%s could not be saved.", path)
+		return "", refuse("%s could not be saved.", path)
 	}
-	return nil
+	return after, nil
 }
 
 func reportText(answer applyAnswer) string {

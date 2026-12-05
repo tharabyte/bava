@@ -304,3 +304,25 @@ func TestRenderNeverFetchesAnIcon(t *testing.T) {
 		t.Errorf("the icon server was asked %d times", n)
 	}
 }
+
+// A markdown label reaches the canvas as D2 gives it: a text shape holding the
+// markdown as written, marked as markdown, which the canvas makes into plain
+// text. A text shape that is not markdown is not marked.
+func TestLayoutKeepsAMarkdownLabelAsATextShape(t *testing.T) {
+	source := "title: |md\n  # The core loop\n| {near: top-center}\nnote: \"*.go files\" {shape: text}\na -> b\n"
+	result, err := render.Render(context.Background(), source, render.Options{})
+	if err != nil || len(result.Errors) > 0 {
+		t.Fatalf("render: %v %+v", err, result.Errors)
+	}
+	shapes := map[string]render.LayoutShape{}
+	for _, shape := range result.Layout.Shapes {
+		shapes[shape.ID] = shape
+	}
+	// Only the markdown is marked so: plain text keeps every character.
+	if title := shapes["title"]; title.Type != "text" || strings.TrimSpace(title.Label) != "# The core loop" || !title.Markdown {
+		t.Fatalf("the title arrived as %+v", title)
+	}
+	if note := shapes["note"]; note.Type != "text" || note.Label != "*.go files" || note.Markdown {
+		t.Fatalf("the plain text arrived as %+v", note)
+	}
+}

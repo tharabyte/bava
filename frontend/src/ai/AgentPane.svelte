@@ -63,7 +63,7 @@
       {/if}
     </div>
   {/if}
-  <div class="scroll">
+  <div class="scroll" data-agent-scroll>
     {#if !status.on}
       <p class="note">{t('agent.pane.off')}</p>
       <div><button type="button" class="bava-button" onclick={onOpenSettings}>{t('agent.pane.openSettings')}</button></div>
@@ -138,9 +138,13 @@
     gap: var(--space-2);
   }
 
+  /* A grid, so each part keeps its own height: an opened run pushes
+     what follows down and this scrolls, nothing is squashed to fit. */
   .scroll {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: max-content;
+    align-content: start;
     gap: var(--space-3);
     flex: 1;
     min-height: 0;

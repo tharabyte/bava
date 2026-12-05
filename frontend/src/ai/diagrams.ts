@@ -11,6 +11,8 @@ import { placeBeside } from './place';
 export type DiagramTools = {
   fit: (element: SceneElement) => void;
   resolveIcon: (name: string) => string | null;
+  /** A text's size as the canvas draws it. */
+  measureText: (element: SceneElement, text: string) => { width: number; height: number };
 };
 
 /** The change with each drawn layout made into elements, placed beside `existing`. */
@@ -19,7 +21,7 @@ export function expandDiagrams(edit: PageEdit, existing: SceneElement[], tools: 
   let scene = [...existing];
   const canvas = edit.canvas.map((op) => {
     if (op.op !== 'diagram') return op;
-    const made = toElements(op.layout as Layout, { at: { x: 0, y: 0 }, fit: tools.fit, resolveIcon: tools.resolveIcon });
+    const made = toElements(op.layout as Layout, { at: { x: 0, y: 0 }, fit: tools.fit, resolveIcon: tools.resolveIcon, measureText: tools.measureText });
     const placed = placeBeside(scene, made);
     scene = [...scene, ...placed];
     return { op: 'insert' as const, elements: placed };

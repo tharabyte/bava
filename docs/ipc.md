@@ -55,7 +55,7 @@ type Diagnostic = { message: string; from: number; to: number; line: number };
   empty. `from`/`to` are **UTF-16 code units** (`UTF16Pos`), never bytes;
   `line` is **1-indexed**.
 - **`layout`**: each shape's `id`, `type`, `parent`, position, size and
-  label, a `sql_table`'s or `class`'s `rows` as bava writes them ("id int
+  label (`markdown` set when it is markdown as written), a `sql_table`'s or `class`'s `rows` as bava writes them ("id int
   pk", "+ save(): bool"), and its `icon` as written (a name or an address,
   never fetched: the canvas looks it up by name among its own icons); each
   connection's `id`, `src`, `dst`, arrowheads, label, `route`, and

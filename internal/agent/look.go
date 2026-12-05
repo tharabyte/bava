@@ -247,14 +247,24 @@ func (l look) readPage(ctx context.Context, in pathIn) (string, error) {
 		return "", refuse("%s", spaceRefusal(err, in.Path))
 	}
 	path := filepath.ToSlash(filepath.Clean(in.Path))
-	args := pageTextArgs{Path: path}
 	if open == nil || open.Path != path {
-		parsed, err := format.Read(source)
-		if err != nil {
-			return "", refuse("The canvas of %s cannot be read.", path)
-		}
-		args.File = &pageFile{Source: format.Prose(parsed.Source), Scene: parsed.Scene}
+		return l.closedPageText(ctx, path, source)
 	}
+	answer, err := ask[textAnswer](ctx, l.page, askPageText, pageTextArgs{Path: path})
+	if err != nil {
+		return "", err
+	}
+	return answer.Text, nil
+}
+
+// closedPageText reads a page not on screen from its file's text, in the
+// page worker.
+func (l look) closedPageText(ctx context.Context, path, source string) (string, error) {
+	parsed, err := format.Read(source)
+	if err != nil {
+		return "", refuse("The canvas of %s cannot be read.", path)
+	}
+	args := pageTextArgs{Path: path, File: &pageFile{Source: format.Prose(parsed.Source), Scene: parsed.Scene}}
 	answer, err := ask[textAnswer](ctx, l.page, askPageText, args)
 	if err != nil {
 		return "", err

@@ -107,6 +107,44 @@ describe('converting a D2 layout into canvas elements', () => {
   });
 });
 
+// D2's text shapes, markdown among them, are words on the canvas: never a box
+// showing the markdown's marks.
+describe('text and markdown from a D2 diagram', () => {
+  const title = { id: 'title', type: 'text', x: 0, y: 0, w: 300, h: 50, label: '# The core loop', markdown: true };
+  const note = { id: 'note', type: 'text', x: 0, y: 100, w: 300, h: 90, label: 'Groups of **up to 6**, [see the rules](https://example.com)\n\n- `one` day\n- one area\n```go\nx := 1\n```', markdown: true };
+  const plain = { id: 'plain', type: 'text', x: 0, y: 300, w: 120, h: 30, label: '# *.go and snake_case stay' };
+  const measureText = (_e: SceneElement, text: string) => ({ width: Math.max(...text.split('\n').map((l) => l.length)) * 10, height: text.split('\n').length * 20 });
+  const elements = () =>
+    toElements({ shapes: [title, note, plain], connections: [] } as unknown as Layout, { at: { x: 150, y: 165 }, measureText }) as unknown as (SceneElement & { text: string; fontSize?: number; label?: string; measuredWidth: number; measuredHeight: number })[];
+
+  it('makes a text element of each, its words without the marks', () => {
+    const [t, n, p] = elements();
+    expect(t).toMatchObject({ type: 'text', text: 'The core loop', fontSize: 36 });
+    expect(n).toMatchObject({ type: 'text', text: 'Groups of up to 6, see the rules\n\n• one day\n• one area\nx := 1' });
+    expect(n).not.toHaveProperty('fontSize');
+    // Text that is not markdown is drawn as written, every character kept.
+    expect(p).toMatchObject({ type: 'text', text: '# *.go and snake_case stay' });
+    expect(p).not.toHaveProperty('fontSize');
+    for (const e of [t, n, p]) expect(e).not.toHaveProperty('label');
+  });
+
+  it('measures its text as the canvas draws it, centred where D2 put the box', () => {
+    const [t] = elements();
+    expect(t).toMatchObject({ measuredWidth: 130, measuredHeight: 20, w: 130, h: 20 });
+    expect(t.x + t.w / 2).toBe(150);
+    expect(t.y + t.h / 2).toBe(25);
+  });
+
+  it("ends an arrow at the words' box, not at the box D2 drew round them", () => {
+    const box = { id: 'box', type: 'rectangle', x: 400, y: 0, w: 100, h: 50, label: 'Box' };
+    const link = { id: '(title -> box)[0]', src: 'title', dst: 'box', dstArrow: 'triangle', route: [{ x: 300, y: 25 }, { x: 400, y: 25 }] };
+    const made = toElements({ shapes: [title, box], connections: [link] } as unknown as Layout, { at: { x: 250, y: 25 }, measureText }) as unknown as (SceneElement & { points: number[] })[];
+    const words = made.find((e) => e.type === 'text')!;
+    const arrow = made.find((e) => e.type === 'arrow')!;
+    expect(arrow.x + arrow.points[0]).toBeCloseTo(words.x + words.w);
+  });
+});
+
 // D2 features bava cannot place yet (a sequence diagram's lifelines) name
 // endpoints that are not shapes. A half-bound arrow hanging off a participant
 // is worse than no arrow: the user did not draw it and cannot explain it.

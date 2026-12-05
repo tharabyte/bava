@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -78,6 +79,30 @@ func TestApplyToAClosedPageSavesItsNewFile(t *testing.T) {
 	}
 }
 
+// The page reads as the file Go saved, not as the worker held it before
+// saving: Go writes the scene in its own key order, so the worker's text
+// carries a version the next read_page would not give.
+func TestApplyToAClosedPageAnswersThePageAsSaved(t *testing.T) {
+	root := lookSpace(t)
+	var reread []pageTextArgs
+	page := &applyPage{standIn: &standIn{root: root, pageText: func(a pageTextArgs) string {
+		reread = append(reread, a)
+		return "Page: " + a.Path + "\nVersion: as-saved"
+	}}, answer: appended}
+	claims := NewClaims(nil)
+	_ = claims.Take("Designs/Ingest.md")
+	got, err := applyEdit(t, page, claims).apply(context.Background(), "Designs/Ingest.md", json.RawMessage(`{}`))
+	if err != nil {
+		t.Fatalf("apply: %v", err)
+	}
+	if len(reread) != 1 || reread[0].File == nil || !strings.Contains(reread[0].File.Source, "Added by the AI.") || len(reread[0].File.Scene.Elements) != 1 {
+		t.Fatalf("the saved file was not read back: %+v", reread)
+	}
+	if !strings.Contains(got, "Applied: inserted a block after b2.") || !strings.Contains(got, "Version: as-saved") {
+		t.Fatalf("answer: %q", got)
+	}
+}
+
 func TestApplyToTheOpenPageSavesNothingItself(t *testing.T) {
 	root := lookSpace(t)
 	page := &applyPage{standIn: &standIn{root: root, open: &space.OpenPage{Path: "Notes.md"}}, answer: appended}
@@ -127,5 +152,36 @@ func TestApplyLeavesAFileChangedOnDiskMeanwhile(t *testing.T) {
 	data, _ := os.ReadFile(path)
 	if string(data) != "# Rewritten elsewhere\n" {
 		t.Fatalf("the other program's file was overwritten: %q", data)
+	}
+}
+
+// rereadFails is the window answering the change but not the read after it.
+type rereadFails struct{ *applyPage }
+
+func (p rereadFails) Ask(ctx context.Context, kind string, args any) (json.RawMessage, error) {
+	if kind == askPageText {
+		return nil, errors.New("the worker stopped")
+	}
+	return p.applyPage.Ask(ctx, kind, args)
+}
+
+// The change is saved even when reading it back fails: the answer says what
+// was applied, and to read the page again for its version.
+func TestApplySavedButNotReadBackSaysSo(t *testing.T) {
+	root := lookSpace(t)
+	page := &applyPage{standIn: &standIn{root: root}, answer: appended}
+	claims := NewClaims(nil)
+	_ = claims.Take("Designs/Ingest.md")
+	e := edit{look: look{page: rereadFails{page}}, claims: claims}
+	got, err := e.apply(context.Background(), "Designs/Ingest.md", json.RawMessage(`{}`))
+	if err != nil {
+		t.Fatalf("a saved change answered an error: %v", err)
+	}
+	if !strings.Contains(got, "Applied: inserted a block after b2.") || !strings.Contains(got, "read_page") {
+		t.Fatalf("answer: %q", got)
+	}
+	data, _ := os.ReadFile(filepath.Join(root, "Designs", "Ingest.md"))
+	if !strings.Contains(string(data), "Added by the AI.") {
+		t.Fatal("the change was not saved")
 	}
 }

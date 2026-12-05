@@ -77,7 +77,8 @@ export function setProblem(type: string, set: Record<string, unknown>): string |
     if (!keys.has(key)) {
       if (type === 'image') return 'a picture can only be moved, resized or removed';
       if (type === 'stroke') return 'a pen stroke can only be moved, restyled or removed';
-      return `${key} is not something a ${type} has`;
+      const a = /^[aeiou]/.test(type) ? `an ${type}` : `a ${type}`;
+      return `${key} is not something ${a} has; ${a} takes ${[...keys].join(', ')}`;
     }
     const problem = valueProblem(type, key, value);
     if (problem) return problem;

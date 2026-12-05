@@ -408,3 +408,37 @@ for (const theme of THEMES) {
     });
   });
 }
+
+test('an opened run in a chat pushes the summary down and the chat scrolls to it', async ({ page }) => {
+  await openApp(page, 'light');
+  await openSpace(page);
+  await openPage(page, 'Roadmap.md');
+  await connectModel(page);
+  await menu(page, 'view.ai');
+  const box = pane(page).getByRole('textbox');
+  await box.fill('Document the shop project');
+  await box.press('Enter');
+  await expect.poll(async () => (await sends(page)).length).toBe(1);
+  const id = (await sends(page))[0].id;
+  for (let i = 0; i < 60; i++) {
+    await chatEvent(page, { chat: id, kind: 'step', step: { id: `s${i}`, tool: 'read_page', state: 'done', subject: `Page ${i}` } });
+  }
+  for (const name of ['Orders', 'Payments']) {
+    await chatEvent(page, { chat: id, kind: 'step', step: { id: name, tool: 'create_page', state: 'done', subject: name } });
+  }
+  await chatEvent(page, { chat: id, kind: 'done', done: { sent: 1, received: 1, prompt: 1, stopped: false, stepLimit: false, model: 'qwen3:8b' } });
+  const summary = pane(page).locator('[data-agent-summary]');
+  await expect(summary).toBeVisible();
+  const scroll = pane(page).locator('[data-chat-scroll]');
+  await scroll.evaluate((el) => (el.scrollTop = 0));
+  await pane(page).locator('button[aria-expanded]').first().click();
+  await expect(pane(page).locator('button[aria-expanded="true"]')).toHaveCount(1);
+
+  // Every item keeps its height: the summary is whole below the opened run.
+  expect(await scroll.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  expect(await summary.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
+  await summary.scrollIntoViewIfNeeded();
+  const scrollBox = (await scroll.boundingBox())!;
+  const summaryBox = (await summary.boundingBox())!;
+  expect(summaryBox.y + summaryBox.height).toBeLessThanOrEqual(scrollBox.y + scrollBox.height + 1);
+});

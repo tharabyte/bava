@@ -11,6 +11,7 @@
  * mapping is testable against a fixture taken from the real pipeline.
  */
 import { canvasShapeFor } from './shapes';
+import { PROPERTY_OPTIONS } from '../property-options';
 import { tableLayout } from '../table-layout';
 import { tableRows } from '../table-rows';
 import type {
@@ -43,7 +44,43 @@ export type ConvertOptions = {
    * null when there is none; never an address. Without it, icons are left out.
    */
   resolveIcon?: (value: string) => string | null;
+  /** A text's size as the canvas draws it; without it, D2's box is kept. */
+  measureText?: (element: SceneElement, text: string) => { width: number; height: number };
 };
+
+/** bava's text sizes, smallest first: a top heading takes the largest, the next the one below. */
+const TEXT_STEPS = PROPERTY_OPTIONS.fontSize.options.map((option) => option.value as number);
+const HEADING_SIZES: Record<number, number> = { 1: TEXT_STEPS[TEXT_STEPS.length - 1], 2: TEXT_STEPS[TEXT_STEPS.length - 2] };
+
+/**
+ * A D2 text shape's words, as plain text: a markdown label loses its marks
+ * (headings, emphasis, code, links, list bullets), since the canvas draws
+ * text as written. A label that is one heading takes that heading's size.
+ */
+export function plainText(label: string): { text: string; fontSize?: number } {
+  // A code fence's own lines go; the code between them stays, as written.
+  const lines = label
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .filter((line) => !/^\s*(```|~~~)/.test(line));
+  const heading = lines.filter((line) => line.trim() !== '').length === 1 ? /^\s*(#{1,6})\s/.exec(lines.find((line) => line.trim() !== '')!) : null;
+  const words = lines.map((line) =>
+    line
+      .replace(/^\s*#{1,6}\s+/, '')
+      .replace(/^\s*>\s?/, '')
+      .replace(/^(\s*)[-*+]\s+/, '$1• ')
+      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/`([^`]*)`/g, '$1')
+      .replace(/(\*\*|__)(.+?)\1/g, '$2')
+      .replace(/(^|[^\w*])\*(?!\s)([^*]+?)\*(?!\w)/g, '$1$2')
+      .replace(/(^|\W)_(?!\s)([^_]+?)_(?!\w)/g, '$1$2')
+      .replace(/~~(.+?)~~/g, '$1')
+      .trimEnd(),
+  );
+  const text = words.join('\n').replace(/^\n+|\n+$/g, '');
+  const fontSize = heading ? HEADING_SIZES[heading[1].length] : undefined;
+  return fontSize ? { text, fontSize } : { text };
+}
 
 /** A container's icon: in its top-left corner, this size, this far in. */
 export const ICON_IN_FRAME = 24;
@@ -188,6 +225,21 @@ export function toElements(layout: Layout, options: ConvertOptions): SceneElemen
       const element = { id: idFor(shape.id), type: kind, name: shape.label ?? '', rows: shape.rows ?? '', x: shape.x + offset.x, y: shape.y + offset.y, w: shape.w, z };
       return [{ ...element, h: tableLayout(element).height, ...inFrame } as SceneElement];
     }
+    if (shape.type === 'text' && !container) {
+      // Words, not a box: measured as drawn, centred where D2 put its box.
+      const { text, fontSize } = shape.markdown ? plainText(shape.label ?? '') : { text: shape.label ?? '', fontSize: undefined };
+      const element = { id: idFor(shape.id), type: 'text', text, ...(fontSize ? { fontSize } : {}), z, ...inFrame } as SceneElement & { text: string };
+      const size = options.measureText ? options.measureText(element, text) : { width: shape.w, height: shape.h };
+      Object.assign(element, {
+        x: shape.x + offset.x + (shape.w - size.width) / 2,
+        y: shape.y + offset.y + (shape.h - size.height) / 2,
+        w: size.width,
+        h: size.height,
+        measuredWidth: size.width,
+        measuredHeight: size.height,
+      });
+      return [element];
+    }
     const icon = shape.icon && options.resolveIcon ? options.resolveIcon(shape.icon) : null;
     if (icon && !container) {
       // A shape with an icon is that icon, its label under it, centred where D2 put the box.
@@ -235,12 +287,12 @@ export function toElements(layout: Layout, options: ConvertOptions): SceneElemen
     } as SceneElement;
     return [element, corner];
   });
-  for (const element of elements) if (element.type !== 'frame' && element.type !== 'table' && element.type !== 'class') options.fit?.(element);
-  // The squares shapes became, by D2 id, for their arrows' ends.
-  const iconBoxes = new Map<string, Box>();
+  for (const element of elements) if (element.type !== 'frame' && element.type !== 'text' && element.type !== 'table' && element.type !== 'class') options.fit?.(element);
+  // The boxes of shapes that became icons or words, by D2 id, for their arrows' ends.
+  const drawnBoxes = new Map<string, Box>();
   for (const shape of layout.shapes) {
     const element = elements.find((e) => e.id === ids.get(shape.id));
-    if (element?.type === 'icon') iconBoxes.set(shape.id, { x: element.x, y: element.y, w: element.w, h: element.h });
+    if (element?.type === 'icon' || element?.type === 'text') drawnBoxes.set(shape.id, { x: element.x, y: element.y, w: element.w, h: element.h });
   }
   const byId = new Map(layout.shapes.map((shape) => [shape.id, shape]));
 
@@ -255,11 +307,11 @@ export function toElements(layout: Layout, options: ConvertOptions): SceneElemen
     // this canvas can draw.
     const points = (connection.route ?? []).map((point) => ({ x: point.x + offset.x, y: point.y + offset.y }));
     if (points.length < 2) continue;
-    // An end at a shape that became its icon meets the icon, not the box D2 drew round it.
-    const startIcon = iconBoxes.get(connection.src);
-    const endIcon = iconBoxes.get(connection.dst);
-    if (startIcon) points[0] = meetSquare(points[0], points[1], startIcon);
-    if (endIcon) points[points.length - 1] = meetSquare(points[points.length - 1], points[points.length - 2], endIcon);
+    // An end at a shape that became its icon or its words meets them, not the box D2 drew round them.
+    const startBox = drawnBoxes.get(connection.src);
+    const endBox = drawnBoxes.get(connection.dst);
+    if (startBox) points[0] = meetSquare(points[0], points[1], startBox);
+    if (endBox) points[points.length - 1] = meetSquare(points[points.length - 1], points[points.length - 2], endBox);
     const xs = points.map((p) => p.x);
     const ys = points.map((p) => p.y);
     const x = Math.min(...xs);

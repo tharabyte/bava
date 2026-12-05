@@ -18,6 +18,7 @@
     { "do": "agent", "target": "claim_page", "name": "{\"path\":\"First page.md\"}", "text": "Claimed First page.md" },
     { "do": "agent", "target": "read_page", "name": "{\"path\":\"First page.md\"}", "text": "Version:" },
     { "do": "agent", "target": "change_canvas", "name": "{\"path\":\"First page.md\",\"version\":\"${VERSION}\",\"changes\":[{\"op\":\"add\",\"element\":{\"id\":\"walk-note\",\"type\":\"text\",\"text\":\"Sized in the page worker\",\"x\":0,\"y\":900}}]}", "text": "added walk-note" },
+    { "do": "agent", "target": "change_canvas", "name": "{\"path\":\"First page.md\",\"version\":\"${VERSION}\",\"changes\":[{\"op\":\"update\",\"id\":\"walk-note\",\"set\":{\"y\":920}}]}", "text": "changed walk-note" },
     { "do": "agent", "target": "release_page", "name": "{\"path\":\"First page.md\"}", "text": "Released First page.md" },
     { "do": "measure", "target": "Smoke/First page.md", "name": "walk-note" },
     { "do": "menu", "target": "view.ai" },

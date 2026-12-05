@@ -106,7 +106,7 @@ test.describe('the agent changes the open page', () => {
     // The AI region never grows past the window: the run scrolls inside the pane.
     const region = page.locator('.region-ai');
     expect(await region.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
-    const run = page.locator('[data-agent-pane] .scroll');
+    const run = page.locator('[data-agent-scroll]');
     expect(await run.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
 
     // Scrolled to the end, the last step is on screen and the status row has not moved.
@@ -116,6 +116,38 @@ test.describe('the agent changes the open page', () => {
     const lastBox = (await last.boundingBox())!;
     expect(lastBox.y + lastBox.height).toBeLessThanOrEqual(regionBox.y + regionBox.height + 1);
     expect(await status.boundingBox()).toEqual(before);
+  });
+
+  test('an opened run pushes the summary down and the pane scrolls to it', async ({ page }) => {
+    await openApp(page, 'light');
+    await openSpace(page);
+    await openPage(page, 'Roadmap.md');
+    await menu(page, 'view.ai');
+    await emit(page, 'agent:status', { on: true, address: 'http://127.0.0.1:7341/bava', code: 'K7Q2-9XFM-T4WD-3HNP', codeKept: true, connected: 1, editing: false, problem: '' });
+    for (let i = 0; i < 60; i++) {
+      await emit(page, 'agent:step', { id: `s${i}`, tool: 'search', state: 'done', subject: `term ${i}` });
+    }
+    await ask(page, 'claim', { path: 'Roadmap.md', file: null });
+    await claims(page, ['Roadmap.md']);
+    const read = await ask(page, 'pageText', { path: 'Roadmap.md', file: null });
+    const version = versionIn((read.result as { text: string }).text);
+    await ask(page, 'apply', { path: 'Roadmap.md', file: null, edit: { version, document: [{ op: 'insert', after: 'b1', markdown: 'Added by the agent.' }] } });
+    await claims(page, []);
+    const summary = page.locator('[data-agent-summary]');
+    await expect(summary).toBeVisible();
+    const fullHeight = await summary.evaluate((el) => el.scrollHeight);
+
+    // Opened, the run's calls take room: the summary keeps its height below
+    // them, and the run scrolls to reach it.
+    await page.locator('[data-agent-pane] button[aria-expanded]').first().click();
+    await expect(page.locator('[data-agent-pane] button[aria-expanded="true"]')).toHaveCount(1);
+    const run = page.locator('[data-agent-scroll]');
+    expect(await run.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+    expect(await summary.evaluate((el) => el.clientHeight)).toBe(fullHeight);
+    await summary.scrollIntoViewIfNeeded();
+    const runBox = (await run.boundingBox())!;
+    const summaryBox = (await summary.boundingBox())!;
+    expect(summaryBox.y + summaryBox.height).toBeLessThanOrEqual(runBox.y + runBox.height + 1);
   });
 
   test('Stop on the bar ends the claim', async ({ page }) => {
@@ -151,5 +183,21 @@ test.describe('the agent changes a page not on screen', () => {
     const answer = applied.result as { file: { source: string; scene: { elements: { id: string; measuredWidth: number }[] } } };
     expect(answer.file.source).toBe('# Handbook\n\nHow we work, rewritten.\n');
     expect(answer.file.scene.elements[0].measuredWidth).toBeGreaterThan(0);
+  });
+
+  test("a drawn diagram's markdown title becomes words, sized as the canvas draws them", async ({ page }) => {
+    await openApp(page, 'light');
+    await openSpace(page);
+    const file = { source: '# Loop\n', scene: { version: 1, elements: [] } };
+    await claims(page, ['Loop.md']);
+    const title = { id: 'title', type: 'text', x: 0, y: 0, w: 300, h: 50, label: '# The core loop', markdown: true };
+    const applied = await ask(page, 'apply', { path: 'Loop.md', file, edit: { version: '', canvas: [{ op: 'diagram', layout: { shapes: [title], connections: [] } }] } });
+    const answer = applied.result as { file: { scene: { elements: { type: string; text?: string; fontSize?: number; measuredWidth: number; w: number }[] } } };
+    const words = answer.file.scene.elements.find((e) => e.type === 'text')!;
+    expect(words).toMatchObject({ text: 'The core loop', fontSize: 36 });
+    // Measured here, not D2's box.
+    expect(words.measuredWidth).toBeGreaterThan(0);
+    expect(words.measuredWidth).not.toBe(300);
+    expect(words.w).toBe(words.measuredWidth);
   });
 });

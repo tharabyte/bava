@@ -468,7 +468,7 @@
       x: (canvasHostEl?.clientWidth ?? 0) / 2,
       y: (canvasHostEl?.clientHeight ?? 0) / 2,
     });
-    canvasCommands.insertDiagram(toElements(layout, { at: centre, fit: fitArriving, resolveIcon: resolveD2Icon }));
+    canvasCommands.insertDiagram(toElements(layout, { at: centre, fit: fitArriving, resolveIcon: resolveD2Icon, measureText: fitter.measureText }));
     // The engine used becomes the default, so the next dialog opens with it.
     void d2DiagramDialog.inserted();
     d2DiagramOpen = false;
@@ -478,7 +478,7 @@
   /** The diagram in a new frame below the canvas's content, embedded at the page's caret. */
   function insertD2DiagramInPage(layout: typeof d2DiagramClient.state.layout) {
     canvasCommands.insertDiagram(
-      inNewFrame(history.current, toElements(layout, { at: { x: 0, y: 0 }, fit: fitArriving, resolveIcon: resolveD2Icon }), t('frames.diagram')),
+      inNewFrame(history.current, toElements(layout, { at: { x: 0, y: 0 }, fit: fitArriving, resolveIcon: resolveD2Icon, measureText: fitter.measureText }), t('frames.diagram')),
     );
     void d2DiagramDialog.inserted();
     d2DiagramOpen = false;
@@ -4269,7 +4269,7 @@
           const view = docPane?.editorView();
           if (!view) throw new AnswerError(`${path} is not shown yet; try again.`);
           const screened = await screenAgentChange(path, change);
-          const drawn = expandDiagrams(screened.edit, history.current.elements, { fit: fitArriving, resolveIcon: resolveD2Icon });
+          const drawn = expandDiagrams(screened.edit, history.current.elements, { fit: fitArriving, resolveIcon: resolveD2Icon, measureText: fitter.measureText });
           const join = holder.startsWith('chat:') && replyEdits.get(path) === holder;
           const answer = applyToOpen(path, { view, history, pageLocked: docPane?.pageLocked() ?? false }, drawn, fitter, join);
           if (holder.startsWith('chat:') && answer.report.applied.length > 0) replyEdits.set(path, holder);
@@ -4284,7 +4284,7 @@
           const theme = Object.fromEntries(SIZING_VARIABLES.map((name) => [name, readRootVariable(name)]));
           const existing = ((file.scene as { elements?: SceneElement[] }).elements ?? []) as SceneElement[];
           const screened = await screenAgentChange(path, change);
-          const drawn = expandDiagrams(screened.edit, existing, { fit: fitArriving, resolveIcon: resolveD2Icon });
+          const drawn = expandDiagrams(screened.edit, existing, { fit: fitArriving, resolveIcon: resolveD2Icon, measureText: fitter.measureText });
           const answer = await pageWork.apply({ kind: 'apply', path, file, edit: drawn, theme, fonts: pageFonts() });
           answer.report.refused.unshift(...screened.refused);
           answer.report.applied.push(...screened.notes);

@@ -50,3 +50,28 @@ func TestEditToolsAreTheEditMenu(t *testing.T) {
 		t.Fatalf("edit tools: %s", got)
 	}
 }
+
+// An agent learns an element's keys from the description, not by being
+// refused: what each kind takes, and that sizes are bava's to measure.
+func TestChangeCanvasSaysWhatAnElementTakes(t *testing.T) {
+	var about string
+	for _, tool := range EditTools(&standIn{}, NewClaims(nil)) {
+		if tool.Def.Name == "change_canvas" {
+			about = tool.Def.Description
+		}
+	}
+	for _, want := range []string{
+		"a shape (rect, ellipse, diamond, cylinder, hexagon, parallelogram, document, person, cloud) takes label",
+		"text takes text",
+		"icon takes icon",
+		"code takes code and language",
+		"table and class take name and rows",
+		"fill, stroke, color, strokeWidth, strokeStyle, edges, opacity, fontSize, align, verticalAlign",
+		"leave w and h out of text",
+		"group takes children, label, angle and opacity, nothing more",
+	} {
+		if !strings.Contains(about, want) {
+			t.Errorf("change_canvas does not say %q:\n%s", want, about)
+		}
+	}
+}

@@ -35,6 +35,9 @@ type LayoutShape struct {
 	W      float64 `json:"w"`
 	H      float64 `json:"h"`
 	Label  string  `json:"label,omitempty"`
+	// Markdown is set when the label is markdown as written (`|md`), which
+	// the canvas makes into plain text; any other label is as it reads.
+	Markdown bool `json:"markdown,omitempty"`
 	// Rows are a SQL table's columns or a UML class's members as the canvas
 	// writes them, one a line ("id int pk", "+ save(): bool"); empty for any
 	// other shape.
@@ -78,16 +81,17 @@ func layoutOf(diagram *d2target.Diagram, graph *d2graph.Graph) Layout {
 	shapes := make([]LayoutShape, 0, len(diagram.Shapes))
 	for _, shape := range diagram.Shapes {
 		shapes = append(shapes, LayoutShape{
-			ID:     shape.ID,
-			Type:   shape.Type,
-			Parent: parentOf(shape.ID, ids),
-			X:      float64(shape.Pos.X),
-			Y:      float64(shape.Pos.Y),
-			W:      float64(shape.Width),
-			H:      float64(shape.Height),
-			Label:  shape.Label,
-			Rows:   rowsOf(shape),
-			Icon:   iconOf(shape),
+			ID:       shape.ID,
+			Type:     shape.Type,
+			Parent:   parentOf(shape.ID, ids),
+			X:        float64(shape.Pos.X),
+			Y:        float64(shape.Pos.Y),
+			W:        float64(shape.Width),
+			H:        float64(shape.Height),
+			Label:    shape.Label,
+			Markdown: shape.Language == "markdown",
+			Rows:     rowsOf(shape),
+			Icon:     iconOf(shape),
 		})
 	}
 

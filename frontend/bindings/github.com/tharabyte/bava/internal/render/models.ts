@@ -78,6 +78,12 @@ export interface LayoutShape {
     "label"?: string;
 
     /**
+     * Markdown is set when the label is markdown as written (`|md`), which
+     * the canvas makes into plain text; any other label is as it reads.
+     */
+    "markdown"?: boolean;
+
+    /**
      * Rows are a SQL table's columns or a UML class's members as the canvas
      * writes them, one a line ("id int pk", "+ save(): bool"); empty for any
      * other shape.

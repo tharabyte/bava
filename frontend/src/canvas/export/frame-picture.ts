@@ -5,7 +5,7 @@
  */
 import { produce } from 'immer';
 import { reroute } from '../binding';
-import type { SceneData, SceneElement } from '../scene';
+import { isKnown, type SceneData, type SceneElement } from '../scene';
 import type { ExportArea } from './area';
 import { drawnBoundsOf } from '../edit';
 import { toPng, type PngOptions } from './png';
@@ -30,7 +30,7 @@ export function frameArea(read: SceneData, frameId: string): ExportArea | null {
     const drawn = drawnBoundsOf([element]);
     return drawn.x < box.x + box.w && drawn.x + drawn.w > box.x && drawn.y < box.y + box.h && drawn.y + drawn.h > box.y;
   };
-  const elements = scene.elements.filter((element) => element.id !== frameId && element.type !== 'group' && overlaps(element)).sort((a, b) => a.z - b.z);
+  const elements = scene.elements.filter((element) => element.id !== frameId && element.type !== 'group' && isKnown(element) && overlaps(element)).sort((a, b) => a.z - b.z);
   return { elements, box };
 }
 

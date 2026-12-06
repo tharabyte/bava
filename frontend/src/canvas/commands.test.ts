@@ -719,3 +719,122 @@ describe('pasting an arrow bound to a row', () => {
     expect(pasted).not.toHaveProperty('startRow');
   });
 });
+
+// A selected group was deleted, cut, locked or styled as its wrapper only:
+// Delete left both shapes behind, and Cut then Paste doubled them.
+describe('commands on a selected group reach its members', () => {
+  function nested() {
+    const history = createHistory({
+      elements: [
+        { id: 'a', type: 'rect', x: 0, y: 0, w: 10, h: 10, z: 1, fill: 'blue' },
+        { id: 'b', type: 'rect', x: 20, y: 0, w: 10, h: 10, z: 2 },
+        { id: 'inner', type: 'group', x: 0, y: 0, w: 30, h: 10, z: 3, children: ['a', 'b'] },
+        { id: 'c', type: 'ellipse', x: 40, y: 0, w: 10, h: 10, z: 4 },
+        { id: 'outer', type: 'group', x: 0, y: 0, w: 50, h: 10, z: 5, children: ['inner', 'c'] },
+        { id: 'd', type: 'rect', x: 80, y: 0, w: 10, h: 10, z: 6 },
+      ] as never,
+    });
+    const selection = createSelection();
+    const commands = createCanvasCommands({ history, selection });
+    selection.click('outer');
+    return { history, selection, commands };
+  }
+
+  it('Delete removes the members, nested groups too', () => {
+    const { history, commands } = nested();
+    commands.deleteSelection();
+    expect(ids(history.current)).toEqual(['d']);
+  });
+
+  it('Cut then Paste leaves one copy', () => {
+    const { history, commands } = nested();
+    commands.cut();
+    expect(ids(history.current)).toEqual(['d']);
+    commands.pasteElements(commands.copied);
+    expect(history.current.elements).toHaveLength(6);
+  });
+
+  it('Lock locks the members', () => {
+    const { history, commands } = nested();
+    commands.lock();
+    const locked = history.current.elements.filter((e) => (e as { locked?: boolean }).locked).map((e) => e.id).sort();
+    expect(locked).toEqual(['a', 'b', 'c', 'inner', 'outer']);
+  });
+
+  it("Copy Styles takes its first member's", () => {
+    const { history, selection, commands } = nested();
+    commands.copyStyles();
+    selection.click('d');
+    commands.pasteStyles();
+    expect(history.current.elements.find((e) => e.id === 'd')).toMatchObject({ fill: 'blue' });
+  });
+
+  it('Paste Styles reaches its members', () => {
+    const { history, selection, commands } = nested();
+    selection.click('a');
+    commands.copyStyles();
+    selection.click('outer');
+    commands.pasteStyles();
+    expect(history.current.elements.find((e) => e.id === 'c')).toMatchObject({ fill: 'blue' });
+  });
+});
+
+// Locked means nothing removes it by accident: Cut leaves a locked element
+// in a cut frame where it is, out of the frame and off the clipboard.
+describe('cutting a frame that holds a locked element', () => {
+  it('leaves the locked element behind', () => {
+    const history = createHistory({
+      elements: [
+        { id: 'f', type: 'frame', x: 0, y: 0, w: 100, h: 100, z: 1, label: 'Login' },
+        { id: 'a', type: 'rect', x: 10, y: 10, w: 10, h: 10, z: 2, frame: 'f' },
+        { id: 'logo', type: 'rect', x: 30, y: 10, w: 10, h: 10, z: 3, frame: 'f', locked: true },
+      ] as never,
+    });
+    const selection = createSelection();
+    const commands = createCanvasCommands({ history, selection });
+    selection.click('f');
+    commands.cut();
+    expect(history.current.elements.map((e) => e.id)).toEqual(['logo']);
+    expect(history.current.elements[0]).not.toHaveProperty('frame');
+    expect(commands.copied.map((e) => e.id)).toEqual(['f', 'a']);
+  });
+});
+
+describe('a selected frame', () => {
+  function framed() {
+    const history = createHistory({
+      elements: [
+        { id: 'f', type: 'frame', x: 0, y: 0, w: 100, h: 100, z: 1, label: 'Login' },
+        { id: 'a', type: 'rect', x: 10, y: 10, w: 10, h: 10, z: 2, frame: 'f' },
+        { id: 'b', type: 'rect', x: 30, y: 10, w: 10, h: 10, z: 3, frame: 'f' },
+        { id: 'c', type: 'rect', x: 200, y: 0, w: 10, h: 10, z: 4 },
+      ] as never,
+    });
+    const selection = createSelection();
+    const commands = createCanvasCommands({ history, selection });
+    selection.click('f');
+    return { history, commands };
+  }
+
+  // Cut takes what Copy took: the frame and everything in it.
+  it('Cut removes it with its contents, and Paste brings them all back', () => {
+    const { history, commands } = framed();
+    commands.cut();
+    expect(ids(history.current)).toEqual(['c']);
+    commands.pasteElements(commands.copied);
+    expect(history.current.elements).toHaveLength(4);
+  });
+
+  it('Delete keeps its contents, no longer in it', () => {
+    const { history, commands } = framed();
+    commands.deleteSelection();
+    expect(ids(history.current)).toEqual(['a', 'b', 'c']);
+    expect(history.current.elements.some((e) => (e as { frame?: string }).frame)).toBe(false);
+  });
+
+  it('Lock locks the frame alone', () => {
+    const { history, commands } = framed();
+    commands.lock();
+    expect(history.current.elements.filter((e) => (e as { locked?: boolean }).locked).map((e) => e.id)).toEqual(['f']);
+  });
+});

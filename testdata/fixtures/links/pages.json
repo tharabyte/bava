@@ -436,5 +436,15 @@
       "Plan.md",
       "<My notes.md>"
     ]
+  },
+  {
+    "name": "no words",
+    "src": "See [](b.md) here.\n",
+    "links": [
+      "b.md"
+    ],
+    "unshown": [
+      "b.md"
+    ]
   }
 ]

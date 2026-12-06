@@ -6,7 +6,7 @@
  * space between them is empty canvas. Erasing an element takes its outermost
  * group, so a group is never left pointing at a missing child.
  */
-import { isLocked, type ElementId, type SceneData, type SceneElement } from './scene';
+import { isKnown, isLocked, type ElementId, type SceneData, type SceneElement } from './scene';
 import { angleOfElement, toLocal } from './rotate';
 import { drawnPathOf } from './hit';
 
@@ -85,7 +85,7 @@ function touches(e: SceneElement, trailFrom: Point, trailTo: Point, tolerance: n
  */
 export function erasableAlong(scene: SceneData, from: Point, to: Point, tolerance = 3): ElementId[] {
   // A locked element is skipped: the eraser does not edit what cannot be moved.
-  const hit = scene.elements.filter((e) => e.type !== 'group' && !isLocked(e) && touches(e, from, to, tolerance));
+  const hit = scene.elements.filter((e) => e.type !== 'group' && !isLocked(e) && isKnown(e) && touches(e, from, to, tolerance));
   if (from.x === to.x && from.y === to.y) {
     const top = [...hit].sort((a, b) => b.z - a.z)[0];
     return top ? [top.id] : [];
@@ -105,8 +105,10 @@ export function eraseSet(scene: SceneData, marked: Iterable<ElementId>): Set<Ele
   for (const group of groups) group.children.forEach((child) => parentOf.set(child, group.id));
 
   const result = new Set<ElementId>();
+  const unknown = new Set(scene.elements.filter((e) => !isKnown(e)).map((e) => e.id));
   const addWithMembers = (id: ElementId) => {
-    if (result.has(id)) return;
+    // An element of a type this version does not know stays, group or not.
+    if (result.has(id) || unknown.has(id)) return;
     result.add(id);
     groups.find((g) => g.id === id)?.children.forEach(addWithMembers);
   };

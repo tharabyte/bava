@@ -14,7 +14,7 @@ import type { History } from './history';
 import type { Selection, Box } from './selection';
 import type { ToolId } from './tools.svelte';
 import { produce } from 'immer';
-import { createScene, isLocked, type ArrowProps, type ElementId, type SceneData, type SceneElement } from './scene';
+import { createScene, isKnown, isLocked, type ArrowProps, type ElementId, type SceneData, type SceneElement } from './scene';
 import { LABEL_CLEARANCE, labelSpot, middlesAlong, pathOf, positionAlong } from './arrows';
 import { smoothPoints } from './curves';
 import { drawnBoundsOf, duplicate, withDescendants } from './edit';
@@ -397,7 +397,7 @@ export function createPointerHandler(options: PointerHandlerOptions) {
     // space, and an axis-aligned one has no height at all.
     const tolerance = hitTolerance();
     return history.current.elements.filter((e) => {
-      if (isLocked(e)) return false;
+      if (isLocked(e) || !isKnown(e)) return false;
       if (!isLinear(e.type)) return containsPoint(e, point);
       if (nearElement(e, point, tolerance) || insideFilledLine(e, point)) return true;
       // An arrow's label is part of it where it reaches past the line.
@@ -1108,6 +1108,19 @@ export function createPointerHandler(options: PointerHandlerOptions) {
       trailEnd = null;
       trail = [];
       copied = [];
+    },
+
+    /**
+     * Another page opened: whatever was under way on the last one stops and
+     * nothing of it is committed. A line drawn click by click, a drag, a
+     * marquee, the eraser's trail and point editing all belonged to that page.
+     */
+    drop(): void {
+      this.cancel();
+      clicking = null;
+      pointEditing = null;
+      justFinishedClicking = false;
+      endAim = null;
     },
 
     up(point: Point, options: { alt?: boolean; mod?: boolean; shift?: boolean } = {}): ElementId | null {
@@ -2296,6 +2309,8 @@ function raiseAbove(elements: SceneElement[], id: ElementId, targetId: ElementId
   const z = target.z + 1;
   for (const element of elements) if (element.id !== id && element.z >= z) element.z += 1;
   arrow.z = z;
+  // The list is the paint order too: what an export and the file go by.
+  elements.sort((a, b) => a.z - b.z);
 }
 
 /** The highest z in use, so a new element is drawn above everything. */

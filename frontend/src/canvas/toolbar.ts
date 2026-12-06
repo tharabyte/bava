@@ -8,7 +8,7 @@
  */
 import { topLevel } from './edit';
 import { createScene, type ElementId, type SceneData } from './scene';
-import { propertyKeysFor, styleKeysOf, type PropertyKey, type StyleKey } from './style';
+import { propertyKeysFor, styleKeysOf, styleTargets, type PropertyKey, type StyleKey } from './style';
 
 export type ControlGroup = 'colour' | 'stroke' | 'label' | 'arrow' | 'code';
 
@@ -68,8 +68,11 @@ export function toolbarFor(scene: SceneData, ids: ElementId[], context: { drawin
   if (context.drawing) return { visible: true, lineActions: ['finishLine'], controls: [], styles: [], align: false, distribute: false };
   const selected = new Set(ids);
   const elements = scene.elements.filter((e) => selected.has(e.id));
+  // A group offers its members' controls: they are what a choice changes.
+  const targets = new Set(styleTargets(scene, ids));
+  const styled = scene.elements.filter((e) => targets.has(e.id));
   const takes = new Set<string>(
-    elements.flatMap((e) => [...styleKeysOf(e), ...propertyKeysFor(e.type)] as string[]),
+    styled.flatMap((e) => [...styleKeysOf(e), ...propertyKeysFor(e.type)] as string[]),
   );
   // A group selected with its children is one unit, as align treats it.
   const units = topLevel(createScene(scene), elements).length;
@@ -77,7 +80,7 @@ export function toolbarFor(scene: SceneData, ids: ElementId[], context: { drawin
     visible: elements.length > 0,
     lineActions: lineActionsFor(elements, context.editing ?? null),
     controls: ORDERED.filter((control) => takes.has(control.id)).map((control) =>
-      control.id === 'fontSize' && elements.every((e) => e.type === 'code' || !propertyKeysFor(e.type).includes('fontSize'))
+      control.id === 'fontSize' && styled.every((e) => e.type === 'code' || !propertyKeysFor(e.type).includes('fontSize'))
         ? { ...control, variant: 'code' as const }
         : control,
     ),

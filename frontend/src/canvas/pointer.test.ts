@@ -2290,6 +2290,35 @@ describe('drawing a line by clicks', () => {
     expect(tools.active).toBe('select');
   });
 
+  // Another page opened mid-line: the next clicks went on with the old
+  // page's points, and the line landed in the new page.
+  it('drops an unfinished line when another page opens, committing nothing', () => {
+    const { handler, click, history } = tool('line');
+    click(0, 0);
+    click(100, 0);
+    handler.drop();
+    expect(handler.drawingPoints).toBe(false);
+    history.reset({ elements: [] });
+    click(500, 500);
+    click(600, 500);
+    handler.finishPoints();
+    const lines = history.current.elements as unknown as { x: number; points: number[] }[];
+    expect(lines).toHaveLength(1);
+    expect(lines[0].x).toBe(500);
+  });
+
+  it('drops a drag in progress too', () => {
+    const history = createHistory({ elements: [{ id: 'a', type: 'rect', x: 0, y: 0, w: 50, h: 50, z: 1 }] as never });
+    const tools = createTools();
+    const selection = createSelection();
+    const handler = createPointerHandler({ history, selection, tools });
+    handler.down(at(10, 10));
+    handler.move(at(60, 60));
+    handler.drop();
+    expect(handler.up(at(60, 60))).toBeNull();
+    expect((history.current.elements[0] as unknown as { x: number }).x).toBe(0);
+  });
+
   it('finishes when told to (Enter or Escape)', () => {
     const { handler, click, world } = tool('line');
     click(0, 0);
@@ -3424,6 +3453,23 @@ describe('an arrow attached to a shape above it', () => {
     const z = (id: string) => history.current.elements.find((e) => e.id === id)!.z;
     expect(z('arrow')).toBeGreaterThan(z('b'));
     expect(z('arrow')).toBeLessThan(z('top'));
+  });
+  // Its z changed but its place in the list did not: the canvas drew it in
+  // one order and the export, which goes by the list, in another.
+  it('keeps the list in paint order', () => {
+    const { handler, history, selection } = harness('select');
+    history.mutate((scene) => {
+      scene.elements.push(
+        { id: 'arrow', type: 'arrow', x: 0, y: 0, w: 100, h: 0, z: 1, points: [0, 0, 100, 0] } as never,
+        { id: 'b', type: 'rect', x: 200, y: -50, w: 100, h: 100, z: 5 } as never,
+        { id: 'top', type: 'rect', x: 600, y: 0, w: 10, h: 10, z: 6 } as never,
+      );
+    });
+    selection.click('arrow');
+    handler.down(at(100, 0));
+    handler.move(at(196, 0));
+    handler.up(at(196, 0));
+    expect(history.current.elements.map((e) => e.id)).toEqual(['b', 'arrow', 'top']);
   });
 });
 

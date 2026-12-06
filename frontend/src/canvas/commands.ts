@@ -7,9 +7,9 @@
  * snapshot afterwards.
  */
 import { alignMoves, distributeMoves, type Alignment, type Move } from './align';
-import { drawnBoundsOf, duplicate, flip, group, paste, steppedOrder, topLevel, ungroup, withContents } from './edit';
+import { drawnBoundsOf, duplicate, flip, group, paste, steppedOrder, topLevel, ungroup, withContents, withDescendants } from './edit';
 import { tidy } from './resize';
-import { copyStyle, pasteStyle, type CopiedStyle } from './style';
+import { copyStyle, pasteStyle, styleTargets, type CopiedStyle } from './style';
 import { createScene, isLocked, type ElementId, type Scene, type SceneElement } from './scene';
 import { rotatedBounds } from './rotate';
 import { releaseFrames } from './containment';
@@ -70,14 +70,20 @@ export function createCanvasCommands(options: {
     return history.current.elements.filter((e) => selection.has(e.id));
   }
 
-  function deleteSelection(): void {
-    const ids = new Set(selection.ids);
-    if (ids.size === 0) return;
+  /** Removes the elements in one step; what was in a removed frame stays, no longer in it. */
+  function remove(elements: SceneElement[]): void {
+    const ids = new Set(elements.map((e) => e.id));
     history.mutate((draft) => {
       draft.elements = draft.elements.filter((e) => !ids.has(e.id));
       releaseFrames(draft, ids);
     });
     selection.clear();
+  }
+
+  // A group goes with its members; a frame's contents stay.
+  function deleteSelection(): void {
+    if (selection.ids.length === 0) return;
+    remove(withDescendants(createScene(history.current), selected()));
   }
 
   function copy(): boolean {
@@ -175,9 +181,14 @@ export function createCanvasCommands(options: {
     deleteSelection,
     copy,
 
+    /**
+     * Removes what Copy took: a group's members and a frame's contents go
+     * too, except a locked element, which stays where it is, off the clipboard.
+     */
     cut(): boolean {
       if (!copy()) return false;
-      deleteSelection();
+      clipboard = clipboard.filter((element) => !isLocked(element));
+      remove(clipboard);
       return true;
     },
 
@@ -248,8 +259,9 @@ export function createCanvasCommands(options: {
     },
 
     /** Lock the selection: it is no longer selectable, so the selection clears. */
+    // A group's members are locked with it; a frame's contents are not.
     lock(): void {
-      const ids = new Set(selection.ids);
+      const ids = new Set(withDescendants(createScene(history.current), selected()).map((e) => e.id));
       if (ids.size === 0) return;
       history.mutate((draft) => {
         for (const element of draft.elements) {
@@ -269,14 +281,17 @@ export function createCanvasCommands(options: {
       });
     },
 
+    // A group's style is its members': copied from its first, pasted to all.
     copyStyles(): void {
-      const first = selected()[0];
+      const [id] = styleTargets(history.current, selection.ids);
+      const first = history.current.elements.find((e) => e.id === id);
       if (first) copiedStyle = copyStyle(first);
     },
 
     pasteStyles(): void {
-      if (!copiedStyle || selection.ids.length === 0) return;
-      pasteStyle(history, selection.ids, copiedStyle, options.afterPasteStyle);
+      const ids = styleTargets(history.current, selection.ids);
+      if (!copiedStyle || ids.length === 0) return;
+      pasteStyle(history, ids, copiedStyle, options.afterPasteStyle);
     },
 
     align(alignment: Alignment): void {

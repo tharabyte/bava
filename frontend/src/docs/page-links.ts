@@ -125,6 +125,14 @@ function reading(markdown: string): { rest: string; links: Run[] } {
       for (const key of ['icon', 'image'] as const) if (node.attrs[key]) links.push({ kind: 'poster', key, href: node.attrs[key] as string, text: '' });
       return { ...json, attrs: { ...node.attrs, href: '', text: '', written: null, icon: node.attrs.icon ? '' : null, image: node.attrs.image ? '' : null } };
     }
+    // A link with no words is kept as written; its address may change.
+    if (node.type.name === 'keptInline' && (node.attrs.text as string).startsWith('[]')) {
+      const found = pageLinks(node.attrs.text as string);
+      if (found.length === 1 && found[0].kind === 'link') {
+        links.push({ kind: 'link', href: found[0].href, text: '' });
+        return { ...json, attrs: { text: '[]' } };
+      }
+    }
     // A reference definition is kept as written; its address is a link's.
     if (node.type.name === 'kept') {
       const definition = /^(\s*\[(?:[^\]\\]|\\.)*\]:)/.exec(node.attrs.text as string);

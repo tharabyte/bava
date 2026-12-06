@@ -542,10 +542,20 @@ type ImageRead = { src: string; alt: string; title: string | null };
   const link = (md.inline.ruler as unknown as InlineRulerInternals).__rules__.find((r) => r.name === 'link')!.fn;
   md.inline.ruler.at('link', (state, silent) => {
     const start = state.pos;
+    // The text before it is its own token, so what the link pushes can be replaced.
+    if (!silent && state.pending) state.pushPending();
     const before = state.tokens.length;
     if (!link(state, silent)) return false;
     const reading = (state.env as LinkEnv).bavaLinks;
-    const open = silent ? undefined : state.tokens.slice(before).find((t) => t.type === 'link_open');
+    const pushed = state.tokens.slice(before);
+    // A link with no words has nothing to carry its mark: the page keeps it
+    // as written. Read for its links, it is one, so a rename still reaches it.
+    if (!silent && !reading && pushed.length === 2 && pushed[0].type === 'link_open' && pushed[1].type === 'link_close') {
+      state.tokens.length = before;
+      state.push('keptInline', '', 0).content = state.src.slice(start, state.pos);
+      return true;
+    }
+    const open = silent ? undefined : pushed.find((t) => t.type === 'link_open');
     if (open) {
       // By reference (`[x][r]`), its address is a definition's elsewhere on the page.
       const end = state.pos;

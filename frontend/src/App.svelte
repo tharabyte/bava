@@ -20,7 +20,7 @@
   import ContextMenu from './components/ContextMenu.svelte';
   import { contextMenuFor, contextSelection, EMBED_IN_DOCUMENT, overflowMenu, parseOverflowId, rightClickHit, type MenuNode } from './canvas/context-menu';
   import { PASTE_OFFSET, boundsOf, drawnBoundsOf, nudged, topLevel } from './canvas/edit';
-  import { createScene, isLocked } from './canvas/scene';
+  import { createScene, isKnown, isLocked } from './canvas/scene';
   import { carriedWith } from './canvas/containment';
   import { angleOfElement, rotatedBounds } from './canvas/rotate';
   import { findOnCanvas } from './canvas/find';
@@ -106,7 +106,7 @@
   import { PASTED_TEXT_WIDTH, isWrapped, longestLine, pastedText, textSize } from './canvas/paste-text';
   import { growToLabel } from './canvas/label-box';
   import { wrapLines } from './canvas/text-layout';
-  import { applyStyle, brandOf, colourIsIcons, currentStyle, CODE_FONT_SIZE, setProperty, shownProperty, type PropertyKey } from './canvas/style';
+  import { applyStyle, brandOf, colourIsIcons, currentStyle, CODE_FONT_SIZE, setProperty, shownProperty, styleTargets, type PropertyKey } from './canvas/style';
   import SelectionToolbar from './components/SelectionToolbar.svelte';
   import { toolbarFor, type LineAction, type ToolbarControl } from './canvas/toolbar';
   import { closeLine, openLine } from './canvas/closed';
@@ -969,12 +969,14 @@
   let drawingByClicks = $state(false);
   let editingPointsOf = $state<string | null>(null);
   const toolbar = $derived(toolbarFor(published, selectedIds, { drawing: drawingByClicks, editing: editingPointsOf }));
+  // What a style or property choice is written to: a group as its members.
+  const styleIds = $derived(styleTargets(published, selectedIds));
   /** What each property control shows for the selection. */
   const toolbarProperties = $derived(
     Object.fromEntries(
       toolbar.controls
         .filter((control) => control.kind !== 'colour')
-        .map((control) => [control.id, shownProperty(published, selectedIds, control.id as PropertyKey)]),
+        .map((control) => [control.id, shownProperty(published, styleIds, control.id as PropertyKey)]),
     ),
   );
   /**
@@ -1294,6 +1296,14 @@
   // New or Open cannot bring the previous document's shapes back.
   function loadScene(elements: unknown[]) {
     sceneLoads += 1;
+    // A line half drawn, a drag or a marquee belonged to the page before:
+    // dropped, nothing of it committed into this one.
+    pointer.drop();
+    canvas.setMarquee(null);
+    canvas.setSnapGuides([]);
+    canvas.setReadout(null);
+    canvas.setErasing(new Set(), []);
+    canvas.setBindingCandidates([]);
     history.reset({ elements: elements as never });
     selection.clear();
     syncSelection();
@@ -3321,7 +3331,9 @@
   }
 
   /** Fit the view to elements as drawn, a margin round them; nothing to show, nothing moves. */
-  function zoomToShow(elements: SceneElement[]) {
+  function zoomToShow(all: SceneElement[]) {
+    // An element of a type this version does not know is not drawn.
+    const elements = all.filter(isKnown);
     if (elements.length === 0 || !canvasHostEl) return;
     labelEditor?.commit();
     const size = { width: canvasHostEl.clientWidth, height: canvasHostEl.clientHeight };
@@ -3370,7 +3382,8 @@
     copy: () =>
       routeEdit({
         source: () => systemClipboard.setText(focusedSource()?.selectedText() ?? ''),
-        document: () => systemClipboard.setText(docPane?.selectedText() ?? ""),
+        // The page keeps what it copied, so a paste back here is exact.
+        document: () => systemClipboard.setText(docPane?.copySelection(doc.path) ?? ''),
         code: () => systemClipboard.setText(codeEditor?.selectedText() ?? ''),
         field: () => systemClipboard.setText(fieldSelection(document.activeElement)),
         canvas: async () => {
@@ -3385,7 +3398,7 @@
           editor?.replaceSelection('');
         },
         document: async () => {
-          await systemClipboard.setText(docPane?.selectedText() ?? "");
+          await systemClipboard.setText(docPane?.copySelection(doc.path) ?? '');
           docPane?.deleteSelection();
         },
         code: async () => {
@@ -3411,10 +3424,12 @@
           editor?.replaceSelection(text);
         },
         document: async () => {
+          // Chosen before the await: another page can open while the clipboard is read.
+          const page = doc.path;
           const text = await systemClipboard.text();
           // Shapes copied on a canvas have no form in the page.
           if (readCanvasClipboard(text)) notify(t('canvas.shapesPasteOnCanvas'));
-          else if (text) docPane?.paste(text);
+          else if (text) docPane?.paste(text, page);
           else await pasteImage();
         },
         code: async () => codeEditor?.replaceSelection(await systemClipboard.text()),
@@ -4864,19 +4879,19 @@
         <div class="selection-toolbar">
           <SelectionToolbar
             styles={{
-              fill: currentStyle(published, selectedIds, 'fill'),
-              stroke: currentStyle(published, selectedIds, 'stroke'),
-              color: currentStyle(published, selectedIds, 'color'),
+              fill: currentStyle(published, styleIds, 'fill'),
+              stroke: currentStyle(published, styleIds, 'stroke'),
+              color: currentStyle(published, styleIds, 'color'),
             }}
-            brand={brandOf(published, selectedIds)}
-            colorLabel={colourIsIcons(published, selectedIds) ? t('style.iconColor') : undefined}
+            brand={brandOf(published, styleIds)}
+            colorLabel={colourIsIcons(published, styleIds) ? t('style.iconColor') : undefined}
             controls={toolbar.controls}
             properties={toolbarProperties}
             capacity={toolbarCapacity}
             onProperty={(key, value) => {
               // A code block at a new size re-wraps and grows to its code, in
               // the same step.
-              setProperty(history, selectedIds, key, value, key === 'fontSize' ? refit : undefined);
+              setProperty(history, styleIds, key, value, key === 'fontSize' ? refit : undefined);
               // Which sizes it was chosen from: the code ones only for code alone.
               const codeSizes = toolbar.controls.some((control) => control.id === 'fontSize' && control.variant === 'code');
               newElementStyle.remember(key, value, codeSizes ? 'code' : 'text');
@@ -4889,7 +4904,7 @@
             align={toolbar.align}
             distribute={toolbar.distribute}
             onApply={(key, swatch) => {
-              applyStyle(history, selectedIds, key, swatch);
+              applyStyle(history, styleIds, key, swatch);
               newElementStyle.remember(key, swatch);
               commit();
             }}
@@ -5040,11 +5055,11 @@
       // other entry is a command the native menu has too.
       const choice = parseOverflowId(id);
       if (choice?.kind === 'property') {
-        setProperty(history, selectedIds, choice.key, choice.value, choice.key === 'fontSize' ? refit : undefined);
+        setProperty(history, styleIds, choice.key, choice.value, choice.key === 'fontSize' ? refit : undefined);
         const codeSizes = toolbar.controls.some((control) => control.id === 'fontSize' && control.variant === 'code');
         newElementStyle.remember(choice.key, choice.value, codeSizes ? 'code' : 'text');
       } else if (choice?.kind === 'style') {
-        applyStyle(history, selectedIds, choice.key, choice.swatch);
+        applyStyle(history, styleIds, choice.key, choice.swatch);
         newElementStyle.remember(choice.key, choice.swatch);
       } else {
         void dispatcher.dispatch({ id });

@@ -265,6 +265,20 @@ function listItemView(node: Node, view: EditorView, getPos: () => number | undef
 
 export { AI_CHANGE };
 
+/**
+ * What the page last copied: the plain text put on the system clipboard, the
+ * selection itself, and the folder of the page it came from. Pasting that same
+ * text back inserts the selection as it was (paragraphs, marks, links,
+ * escapes), which reading the text as Markdown cannot promise. Kept for the
+ * window, so it reaches another page in the same folder; its links' addresses
+ * are relative to that folder, so elsewhere the text is pasted as text.
+ */
+let copied: { text: string; slice: Slice; folder: string | null } | null = null;
+
+const folderOf = (page: string | null) => (page === null ? null : page.slice(0, page.lastIndexOf('/') + 1));
+// The system clipboard may hand text back with Windows line endings.
+const evened = (text: string) => text.replace(/\r\n?/g, '\n');
+
 export class DocEditor {
   view: EditorView | null = null;
   #front: FrontMatter = emptyFront;
@@ -1375,13 +1389,30 @@ export class DocEditor {
   }
 
   /**
-   * Pastes text: tab-separated rows (spreadsheet cells) as table cells, a
-   * single line as it is, anything longer read as Markdown, so pasted
-   * Markdown arrives formatted and never as the marks themselves.
+   * The selected text for the clipboard, as `selectedText`, keeping the
+   * selection itself for a paste back. `page` is the page's path.
    */
-  paste(text: string): void {
+  copySelection(page: string | null = null): string {
+    const text = this.selectedText();
+    const state = this.view?.state;
+    if (state && !state.selection.empty) copied = { text, slice: state.selection.content(), folder: folderOf(page) };
+    return text;
+  }
+
+  /**
+   * Pastes text into the page at `page`: what a page in its folder copied, as
+   * it was copied; tab-separated
+   * rows (spreadsheet cells) as table cells, a single line as it is, anything
+   * longer read as Markdown, so pasted Markdown arrives formatted and never as
+   * the marks themselves.
+   */
+  paste(text: string, page: string | null = null): void {
     const view = this.view;
     if (!view || this.locked) return;
+    if (copied && evened(text) === evened(copied.text) && copied.folder === folderOf(page) && !inCodeAt(view.state)) {
+      view.dispatch(view.state.tr.replaceSelection(copied.slice).scrollIntoView());
+      return;
+    }
     if (this.#pasteHeadingLink(text)) return;
     if (this.#pasteAddress(text)) return;
     // Cells copied from a spreadsheet arrive as tab-separated rows; in code, a tab is code.

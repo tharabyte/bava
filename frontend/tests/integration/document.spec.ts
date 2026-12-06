@@ -3,6 +3,7 @@ import { box } from '../fixtures/canvas-scenes';
 import { SUBJECTS } from '../fixtures/document-blocks';
 import {
   CANVAS_PAGE,
+  SEEDED_PAGE,
   SPACE,
   canvasHost,
   caretInCell,
@@ -875,4 +876,34 @@ test.describe('pages that cannot be read', () => {
     await expect(page.locator('header .state')).not.toHaveText('unsaved');
     await expect(page.getByRole('toolbar', { name: 'Tools', exact: true })).toHaveCount(0);
   });
+});
+
+// Copy took plain text and Paste read it as Markdown: paragraphs merged, bold
+// and links were lost, and an escaped `1\.` became a list.
+test('cut and pasted back, a page is as it was', async ({ page }) => {
+  type SourceOf = { __bava: { fakes: { harness: { source(root: string, at: string): string } } } };
+  const text = 'Some **bold** and a [link](https://x.com).\n\n1\\. not a list\n\nSecond paragraph.\n';
+  await openSeeded(page, 'light', text);
+  await editor(page).click();
+  await menu(page, 'edit.selectAll');
+  await menu(page, 'edit.cut');
+  await expect(editor(page)).not.toContainText('Second paragraph');
+  await menu(page, 'edit.paste');
+  await expect(editor(page)).toContainText('Second paragraph');
+  await menu(page, 'file.save');
+  await expect(page.locator('header .state')).not.toHaveText('unsaved');
+  const after = await page.evaluate(([root, at]) => (window as unknown as SourceOf).__bava.fakes.harness.source(root, at), [SPACE, SEEDED_PAGE] as const);
+  expect(after).toBe(text);
+});
+
+// ⌘A then ⌘X in a code block's caption selected and emptied the whole page.
+test("Select All and Cut in a code block's caption act on the caption only", async ({ page }) => {
+  await openSeeded(page, 'light', 'Intro words.\n\n<!-- bava: caption="Start the server" -->\n```\nnpm start\n```\n\nOutro words.\n');
+  const caption = editor(page).locator('.code-caption');
+  await caption.click();
+  await menu(page, 'edit.selectAll');
+  await menu(page, 'edit.cut');
+  await expect(caption).toHaveValue('');
+  await expect(editor(page)).toContainText('Intro words.');
+  await expect(editor(page)).toContainText('Outro words.');
 });

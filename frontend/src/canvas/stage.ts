@@ -18,7 +18,7 @@
 import Konva from 'konva';
 import type { SceneData, SceneElement, ElementId } from './scene';
 import type { ArrowProps, StyleProps } from './scene';
-import { isShapeType } from './scene';
+import { isKnown, isShapeType } from './scene';
 import { drawOutline, isOutlineShape, type OutlineShape, type PathSink } from './shapes';
 import { DEFAULT_STROKE_WIDTH, defaultAlign, paintFor, ROUND_SHARE } from './paint';
 import { overflowBox, wrapLines } from './text-layout';
@@ -55,6 +55,11 @@ export type CanvasStageOptions = {
    * turns it off, since the grid is chrome and never part of the image.
    */
   grid?: boolean;
+  /**
+   * Draw what only the editor shows, such as the marker on an arrow end whose
+   * shape is gone. On by default; a picture's stage turns it off.
+   */
+  chrome?: boolean;
 };
 
 /**
@@ -138,6 +143,7 @@ export class CanvasStage {
   /** Beneath the scene: the dot grid. Chrome, never scene data. */
   #gridLayer: Konva.Layer | null = null;
   #grid: boolean;
+  #chrome: boolean;
   /** The grid's tokens, read at mount and on a theme change. */
   #gridStyle = { colour: '', step: 0, dot: 0, minGap: 0 };
   /** Above the scene: the selection outline and its handles. */
@@ -193,6 +199,7 @@ export class CanvasStage {
   constructor(options: CanvasStageOptions = {}) {
     this.#read = options.read ?? readRootVariable;
     this.#grid = options.grid ?? true;
+    this.#chrome = options.chrome ?? true;
   }
 
   #readGrid(read: ReadVariable): void {
@@ -286,6 +293,8 @@ export class CanvasStage {
     let created = false;
 
     for (const element of scene.elements) {
+      // Kept in the file, never drawn: a newer version's type.
+      if (!isKnown(element)) continue;
       seen.add(element.id);
       let entry = this.#entries.get(element.id);
       if (entry && entry.type !== element.type) {
@@ -318,7 +327,12 @@ export class CanvasStage {
     // zIndex call reshuffles the layer's children, so only when order changed.
     const order = scene.elements.map((e) => e.id);
     if (created || order.length !== this.#order.length || order.some((id, i) => id !== this.#order[i])) {
-      scene.elements.forEach((element, index) => this.#entries.get(element.id)?.group.zIndex(index));
+      // Counted among the elements drawn: an unknown type has no node.
+      let index = 0;
+      for (const element of scene.elements) {
+        const entry = this.#entries.get(element.id);
+        if (entry) entry.group.zIndex(index++);
+      }
       this.#order = order;
     }
 
@@ -1779,7 +1793,7 @@ export class CanvasStage {
   #drawDetached(entry: Entry, element: SceneElement, read: ReadVariable): void {
     for (const marker of entry.detached) marker.destroy();
     entry.detached = [];
-    if (element.type !== 'arrow' || !isDetached(element, this.#last)) return;
+    if (!this.#chrome || element.type !== 'arrow' || !isDetached(element, this.#last)) return;
 
     const { start, end } = bindingsOf(element);
     const points = ('points' in element ? element.points : []) as number[];

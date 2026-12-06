@@ -12,7 +12,7 @@
 import { angleOfElement, centreOf, rotatedBounds, rotatePoint, toLocal } from './rotate';
 import { rowAt, rowMiddle } from './table-layout';
 import { isOutlineShape, drawOutline, type PathSink } from './shapes';
-import { isShapeType, type ElementId, type SceneData, type SceneElement } from './scene';
+import { isKnown, isShapeType, type ElementId, type SceneData, type SceneElement } from './scene';
 import { drawnPathOf, pathBounds } from './hit';
 import { tidy } from './resize';
 import { headingOf, routeElbow, sideOf, type ElbowEnd, type Heading } from './elbow';
@@ -453,7 +453,7 @@ export function targetAt(scene: SceneData, point: Point, exclude: ElementId, rea
   const candidates: { element: SceneElement; distance: number }[] = [];
   const ordered = [...scene.elements].sort((a, b) => b.z - a.z);
   for (const element of ordered) {
-    if (element.id === exclude || NEVER_A_TARGET.has(element.type)) continue;
+    if (element.id === exclude || NEVER_A_TARGET.has(element.type) || !isKnown(element)) continue;
     // Cheap first: a point beyond the box grown by the reach cannot be near
     // the outline inside it. This runs on every move while an end is dragged.
     const box = rotatedBounds(element);

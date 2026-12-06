@@ -6,6 +6,7 @@
  * ungrouping is removal of the wrapper rather than an inverse transform.
  */
 import type { ElementId, GroupElement, Scene, SceneData, SceneElement } from './scene';
+import { isKnown } from './scene';
 import { carriedWith } from './containment';
 import type { Box } from './selection';
 import { angleOfElement, centreOf, normalise, rotatePoint, rotatedBounds } from './rotate';
@@ -116,14 +117,21 @@ function pointAtCopies(scene: Scene, copies: SceneElement[], byOriginal: Map<Ele
 }
 
 /**
- * A copied arrow lets go of any shape that was not copied with it (binding,
+ * A copied group lets go of members not copied with it. A copied arrow lets
+ * go of any shape that was not copied with it (binding,
  * anchor and mode): kept, re-aiming would pull the copy
  * back onto the original's shapes. A target already gone stays named, so the
  * copy is detached as its original is.
  */
 function letGoOfOriginals(element: SceneElement, renamed: Map<ElementId, ElementId>, scene: Scene): SceneElement {
-  if (element.type !== 'arrow') return element;
   const copied = new Set(renamed.values());
+  // A copied group holds only what was copied with it: a member left behind
+  // (one of a type this version does not know) stays in its own group alone.
+  if (element.type === 'group') {
+    const children = element.children.filter((child) => copied.has(child));
+    return children.length === element.children.length ? element : { ...element, children };
+  }
+  if (element.type !== 'arrow') return element;
   const loose = { ...element } as SceneElement & Record<string, unknown>;
   let changed = false;
   for (const [key, anchor, mode, row] of [
@@ -153,8 +161,9 @@ function refreshed(scene: Scene, elements: SceneElement[]): SceneElement[] {
  */
 export function withDescendants(scene: Scene, elements: SceneElement[]): SceneElement[] {
   const seen = new Map<ElementId, SceneElement>();
+  // An element of a type this version does not know never comes along.
   const visit = (element: SceneElement | undefined) => {
-    if (!element || seen.has(element.id)) return;
+    if (!element || !isKnown(element) || seen.has(element.id)) return;
     seen.set(element.id, element);
     if (element.type === 'group') element.children.forEach((id) => visit(scene.get(id)));
   };
@@ -176,7 +185,8 @@ export function withContents(scene: Scene, elements: SceneElement[]): SceneEleme
   const queue = [...elements];
   while (queue.length > 0) {
     const element = queue.shift()!;
-    if (seen.has(element.id)) continue;
+    // An element of a type this version does not know never comes along.
+    if (!isKnown(element) || seen.has(element.id)) continue;
     seen.set(element.id, element);
     if (element.type === 'group') {
       for (const id of element.children) {

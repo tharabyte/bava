@@ -208,6 +208,17 @@ const EVERY_TYPE: Record<SceneElement['type'], true> = {
 /** Every element type a scene can hold, at run time. */
 export const ELEMENT_TYPES = Object.keys(EVERY_TYPE) as SceneElement['type'][];
 
+const KNOWN = new Set<string>(ELEMENT_TYPES);
+
+/**
+ * Whether this version knows the element's type. One it does not (a newer
+ * bava's) is kept in the file as it was and is otherwise not there: never
+ * drawn, hit, selected, erased, exported, or carried with its group or frame.
+ */
+export function isKnown(element: { type: string }): boolean {
+  return KNOWN.has(element.type);
+}
+
 /**
  * Omit applied across a union rather than to the union as a whole.
  *

@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadSet } from './icons/sets';
 import { createHistory } from './history';
-import { applyProperty, applyStyle, brandOf, colourIsIcons, copyStyle, currentStyle, pasteStyle, propertyKeysFor, setProperty, shownProperty, styleKeysFor } from './style';
+import { applyProperty, applyStyle, brandOf, colourIsIcons, copyStyle, currentStyle, pasteStyle, propertyKeysFor, setProperty, shownProperty, styleKeysFor, styleTargets } from './style';
 import type { SceneData } from './scene';
 
 const scene = (): SceneData => ({
@@ -425,5 +425,31 @@ describe("an icon's colour", () => {
   it("names the picker for icons when only icons take it", () => {
     expect(colourIsIcons(icons, ['pg', 'db'])).toBe(true);
     expect(colourIsIcons(icons, ['pg', 'box'])).toBe(false);
+  });
+});
+
+// A group draws nothing: its style is its members'. Opacity on the wrapper
+// faded nothing.
+describe('the style of a selected group', () => {
+  const grouped: SceneData = {
+    elements: [
+      { id: 'a', type: 'rect', x: 0, y: 0, w: 10, h: 10, z: 1 },
+      { id: 'b', type: 'rect', x: 20, y: 0, w: 10, h: 10, z: 2 },
+      { id: 'inner', type: 'group', x: 0, y: 0, w: 30, h: 10, z: 3, children: ['a', 'b'] },
+      { id: 't', type: 'text', x: 40, y: 0, w: 10, h: 10, z: 4, text: 'x', measuredWidth: 10, measuredHeight: 10 },
+      { id: 'outer', type: 'group', x: 0, y: 0, w: 50, h: 10, z: 5, children: ['inner', 't'] },
+      { id: 'd', type: 'rect', x: 80, y: 0, w: 10, h: 10, z: 6 },
+    ] as never,
+  };
+
+  it('is written to its members, nested ones too', () => {
+    expect(styleTargets(grouped, ['outer', 'd'])).toEqual(['a', 'b', 't', 'd']);
+  });
+
+  it('fades its members', () => {
+    const history = createHistory(structuredClone(grouped));
+    applyProperty(history, styleTargets(history.current, ['outer']), 'opacity', 40);
+    const faded = history.current.elements.filter((e) => (e as { opacity?: number }).opacity === 40).map((e) => e.id);
+    expect(faded).toEqual(['a', 'b', 't']);
   });
 });

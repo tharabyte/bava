@@ -34,6 +34,13 @@ const keepsMeaning = (markdown: string) => {
 };
 
 describe('text blocks', () => {
+  // A link with no words has nothing to carry its mark, so it vanished on save.
+  it('keeps a link with no words', () => {
+    same('a [](https://x.com) b\n');
+    same('[](page.md)\n');
+    same('See [](<b c.md> "The b").\n');
+  });
+
   it('keeps headings 1 to 6 and paragraphs', () => {
     same('# One\n\n## Two\n\n### Three\n\n#### Four\n\n##### Five\n\n###### Six\n\nA paragraph.\n');
   });

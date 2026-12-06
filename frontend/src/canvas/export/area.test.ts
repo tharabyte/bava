@@ -67,3 +67,17 @@ describe('what an export covers', () => {
     expect(exportArea(shuffled, []).elements.map((e) => e.id)).toEqual(['bottom', 'top']);
   });
 });
+
+// A frame selected alone exported its border and nothing inside it.
+describe('a frame selected for export', () => {
+  it('brings its contents', () => {
+    const framed: SceneData = {
+      elements: [
+        { id: 'f', type: 'frame', x: 0, y: 0, w: 100, h: 100, z: 1, label: 'Login' },
+        { id: 'a', type: 'rect', x: 10, y: 10, w: 10, h: 10, z: 2, frame: 'f' },
+        { id: 'c', type: 'rect', x: 200, y: 0, w: 10, h: 10, z: 3 },
+      ] as SceneElement[],
+    };
+    expect(ids(exportArea(framed, ['f'], { onlySelected: true }))).toEqual(['a', 'f']);
+  });
+});

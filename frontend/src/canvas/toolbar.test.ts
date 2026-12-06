@@ -168,3 +168,20 @@ describe('the options a control offers', () => {
     expect(controlOptions({ id: 'fontSize' }).options.map((o) => o.value)).toEqual([16, 20, 28, 36]);
   });
 });
+
+// A group takes no colour of its own, so its toolbar offered none.
+describe('a selected group in the toolbar', () => {
+  const grouped: SceneData = {
+    elements: [
+      { id: 'a', type: 'rect', x: 0, y: 0, w: 10, h: 10, z: 1 },
+      { id: 'b', type: 'rect', x: 20, y: 0, w: 10, h: 10, z: 2 },
+      { id: 'g', type: 'group', x: 0, y: 0, w: 30, h: 10, z: 3, children: ['a', 'b'] },
+    ] as never,
+  };
+
+  it("offers its members' colours, as one unit", () => {
+    const model = toolbarFor(grouped, ['g']);
+    expect(model.styles).toEqual(expect.arrayContaining(['fill', 'stroke']));
+    expect(model.align).toBe(false);
+  });
+});

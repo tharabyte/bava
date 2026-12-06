@@ -5,8 +5,8 @@
  * group standing for its children, an empty selection, a rotated element's
  * real extent) are testable without a stage or a renderer.
  */
-import { createScene, type ElementId, type SceneData, type SceneElement } from '../scene';
-import { drawnBoundsOf, withDescendants } from '../edit';
+import { createScene, isKnown, type ElementId, type SceneData, type SceneElement } from '../scene';
+import { drawnBoundsOf, withContents } from '../edit';
 import type { Box } from '../selection';
 
 /**
@@ -27,7 +27,7 @@ export type ExportArea = {
  *
  * Only-selected with nothing selected falls back to the whole canvas: an empty
  * picture is never what ticking the box meant. A group contributes its
- * children, since a group draws nothing itself.
+ * children, since a group draws nothing itself, and a frame its contents.
  */
 export function exportArea(
   scene: SceneData,
@@ -37,12 +37,12 @@ export function exportArea(
   const selected = new Set(ids);
   const chosen =
     options.onlySelected && ids.length > 0
-      ? withDescendants(
+      ? withContents(
           createScene(scene),
           scene.elements.filter((e) => selected.has(e.id)),
         )
       : scene.elements;
-  const elements = chosen.filter((e) => e.type !== 'group').sort((a, b) => a.z - b.z);
+  const elements = chosen.filter((e) => e.type !== 'group' && isKnown(e)).sort((a, b) => a.z - b.z);
   if (elements.length === 0) return { elements, box: { x: 0, y: 0, w: 0, h: 0 } };
 
   const bounds = drawnBoundsOf(elements);

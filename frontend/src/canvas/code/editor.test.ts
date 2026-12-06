@@ -124,6 +124,31 @@ describe('typing in a code block', () => {
 
 // Committing a code block writes the code and the height it implies, in one
 // step: its width is the user's and its height follows (docs/file-format.md).
+// Each open waits for its language to load: a second open in that wait
+// left two editors on the canvas, the first one's never committed.
+describe('two opens in quick succession', () => {
+  it('shows only the last', async () => {
+    const editor = tracked(new CodeEditor(host()));
+    const first = vi.fn();
+    const second = vi.fn();
+    const opening = editor.open({ code: 'first', language: 'python', rect: { x: 0, y: 0, width: 10, height: 10 }, onCommit: first });
+    await editor.open({ code: 'second', rect: { x: 0, y: 0, width: 10, height: 10 }, onCommit: second });
+    await opening;
+    expect(document.querySelectorAll('.bava-code-editor')).toHaveLength(1);
+    expect(document.querySelector('.cm-content')!.textContent).toBe('second');
+    expect(first).not.toHaveBeenCalled();
+  });
+
+  it('shows nothing once destroyed while loading', async () => {
+    const editor = tracked(new CodeEditor(host()));
+    const opening = editor.open({ code: 'x', language: 'python', rect: { x: 0, y: 0, width: 10, height: 10 }, onCommit: vi.fn() });
+    editor.destroy();
+    await opening;
+    expect(document.querySelectorAll('.bava-code-editor')).toHaveLength(0);
+    expect(editor.isOpen).toBe(false);
+  });
+});
+
 describe('committing a code block', () => {
   it('writes the code and the new measurement together', () => {
     const history = createHistory({

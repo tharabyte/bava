@@ -10,7 +10,7 @@
  * reached this way.
  */
 import type { ElementId, SceneData } from './scene';
-import { isLocked } from './scene';
+import { isKnown, isLocked } from './scene';
 import { rotatedBounds } from './rotate';
 
 export type Box = { x: number; y: number; w: number; h: number };
@@ -31,7 +31,7 @@ export function createSelection() {
     const start = from < 0 ? (by === 1 ? -1 : count) : from;
     for (let i = 1; i <= count; i += 1) {
       const element = data.elements[(((start + by * i) % count) + count) % count];
-      if (!isLocked(element)) {
+      if (!isLocked(element) && isKnown(element)) {
         ids = [element.id];
         return;
       }
@@ -64,11 +64,11 @@ export function createSelection() {
     // A locked element is not selectable, by marquee or by Select All. A
     // rotated one is caught where it is drawn, not where its stored box is.
     marquee(box: Box, data: SceneData): void {
-      ids = data.elements.filter((e) => !isLocked(e) && intersects(box, rotatedBounds(e))).map((e) => e.id);
+      ids = data.elements.filter((e) => !isLocked(e) && isKnown(e) && intersects(box, rotatedBounds(e))).map((e) => e.id);
     },
 
     selectAll(data: SceneData): void {
-      ids = data.elements.filter((e) => !isLocked(e)).map((e) => e.id);
+      ids = data.elements.filter((e) => !isLocked(e) && isKnown(e)).map((e) => e.id);
     },
 
     clear(): void {

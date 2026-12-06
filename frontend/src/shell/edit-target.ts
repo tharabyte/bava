@@ -20,9 +20,12 @@ export function editTarget(focused: Element | null, context: { canvasVisible: bo
   // Checked before `.cm-editor`, because a code block's editor is one too.
   if (focused?.closest('.bava-code-editor')) return 'code';
   if (focused?.closest('.cm-editor')) return 'source';
+  // A field is a field even inside the page (a code block's caption), so
+  // checked before the page.
+  if (focused?.closest('input, textarea')) return 'field';
   // The page's editor keeps its own history and clipboard handling.
   if (focused?.closest('.bava-doc')) return 'document';
-  if (focused?.closest('input, textarea, [contenteditable]')) return 'field';
+  if (focused?.closest('[contenteditable]')) return 'field';
   // The Files tree: Undo there takes back the AI's last rename or move;
   // with none, and for every other command, it goes where it did before.
   if (context.filesUndo && focused?.closest('.space-tree')) return 'files';

@@ -21,14 +21,21 @@ describe("where a page's links are", () => {
       const links = pageLinks(c.src);
       // Every link the Document shows is found, placed in the page's text.
       expect(links.map((l) => (l.dest ? c.src.slice(l.dest[0], l.dest[1]) : null)), 'found').toEqual(c.links);
-      // Adjacent runs of one link are one mark in the Document, so compare the addresses found.
-      expect([...new Set(links.map((l) => l.href))].sort(), 'as the Document reads them').toEqual([...new Set(shown(c.src))].sort());
+      // Adjacent runs of one link are one mark in the Document, so compare the
+      // addresses found. One with no words is found but kept as written, not shown.
+      const unshown = new Set((c as { unshown?: string[] }).unshown ?? []);
+      const found = links.map((l) => l.href).filter((href) => !unshown.has(href));
+      expect([...new Set(found)].sort(), 'as the Document reads them').toEqual([...new Set(shown(c.src))].sort());
     });
   }
 });
 
 describe('rewriting a page after a rename', () => {
   const moves = [{ from: 'Marketing/Launch plan.md', to: 'Marketing/Q4 launch.md' }];
+
+  it('reaches a link with no words', () => {
+    expect(rewritePageLinks('Roadmap.md', 'See [](Marketing/Launch%20plan.md).\n', moves)?.text).toBe('See [](Marketing/Q4%20launch.md).\n');
+  });
 
   it('changes only the links to what moved, and their words where they are the old name', () => {
     const src = [

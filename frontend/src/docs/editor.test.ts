@@ -310,6 +310,40 @@ describe('edit commands from the menu', () => {
     expect(editor!.markdown()).toBe('## Heading\n\nSome **bold** text.\n\n- one\n- two\n');
   });
 
+  // Copy took plain text and Paste read it as Markdown: paragraphs merged,
+  // bold and links were lost, and an escaped `1\.` became a list.
+  it('pastes what it copied exactly as it was', () => {
+    const page = 'Some **bold** and a [link](https://x.com).\n\n1\\. not a list\n\nSecond paragraph.\n';
+    open(page);
+    editor!.selectAll();
+    const text = editor!.copySelection();
+    open('\n');
+    editor!.paste(text);
+    expect(editor!.markdown()).toBe(page);
+  });
+
+  // Its links' addresses are relative to the page it came from.
+  it('pastes it as text in a page in another folder', () => {
+    open('See [b](b.md).\n\nMore.\n');
+    editor!.selectAll();
+    const text = editor!.copySelection('/s/Notes/a.md');
+    open('\n');
+    editor!.paste(text, '/s/Plans/c.md');
+    expect(editor!.markdown()).not.toContain('](b.md)');
+    open('\n');
+    editor!.paste(text.replaceAll('\n', '\r\n'), '/s/Notes/c.md');
+    expect(editor!.markdown()).toBe('See [b](b.md).\n\nMore.\n');
+  });
+
+  it('pastes other text as before, even after a copy', () => {
+    open('Some **bold**.\n');
+    editor!.selectAll();
+    editor!.copySelection();
+    open('\n');
+    editor!.paste('## Heading\n\nSome *other* text.\n');
+    expect(editor!.markdown()).toBe('## Heading\n\nSome *other* text.\n');
+  });
+
   it('pastes text that opens with --- lines as text, never as a header', () => {
     open('\n');
     editor!.paste('---\ntitle: x\n---\nBody\n');

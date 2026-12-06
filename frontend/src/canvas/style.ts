@@ -6,7 +6,7 @@
  */
 import type { History } from './history';
 import type { ElementId, SceneData, SceneElement } from './scene';
-import { isShapeType } from './scene';
+import { isKnown, isShapeType } from './scene';
 import { anchorFor, BINDING_REACH_MIN, drawnPoints } from './binding';
 import { angleOfElement } from './rotate';
 import { tidy } from './resize';
@@ -15,6 +15,26 @@ import { defaultAlign, defaultVerticalAlign } from './paint';
 import { iconEntry, parseIconName } from './icons/sets';
 
 export type StyleKey = 'fill' | 'stroke' | 'color';
+
+/**
+ * The elements a style or property choice is written to: each selected
+ * element, a group as its members, nested groups too. A group draws nothing,
+ * so its look is its members'.
+ */
+export function styleTargets(scene: SceneData, ids: ElementId[]): ElementId[] {
+  const byId = new Map(scene.elements.map((element) => [element.id, element]));
+  const out: ElementId[] = [];
+  const seen = new Set<ElementId>();
+  const visit = (id: ElementId) => {
+    const element = byId.get(id);
+    if (!element || !isKnown(element) || seen.has(id)) return;
+    seen.add(id);
+    if (element.type === 'group') element.children.forEach(visit);
+    else out.push(id);
+  };
+  ids.forEach(visit);
+  return out;
+}
 
 /** The colour keys an element type takes, per `docs/file-format.md`. */
 export function styleKeysFor(type: string): StyleKey[] {

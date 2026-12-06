@@ -79,6 +79,15 @@ text sizes and the single history are in CLAUDE.md.
   behind. A frame resizes alone. Locked members still go with their frame.
 - **Containment lives on the child** (`frame`), set only when wholly inside.
   Wrapper and children both record it, so a second expansion doubles a move.
+- **Delete and Lock reach a group's members through `withDescendants`**: a
+  frame's contents stay (released) and unlocked. Cut removes what Copy took,
+  but a locked element stays, released and off the clipboard.
+- **Style commands and the toolbar act on `styleTargets`** (`style.ts`): a
+  group's members, never the wrapper.
+- **An unknown `type` is kept and never drawn, hit, selected, erased,
+  found, snapped to, attached to, exported or carried** (`isKnown`,
+  `scene.ts`); the expansions and frame membership skip it, and a copied
+  group lets go of members not copied with it.
 
 ## Arrows and lines
 - **Targets are found front to back by outline** (`targetAt`): a shape hides

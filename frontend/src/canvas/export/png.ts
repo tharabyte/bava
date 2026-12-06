@@ -99,7 +99,7 @@ export async function toPng(area: ExportArea, options: PngOptions): Promise<Blob
     document.body.append(host);
 
     // The dot grid is chrome, never part of the image.
-    const stage = new CanvasStage({ read, grid: false });
+    const stage = new CanvasStage({ read, grid: false, chrome: false });
     try {
       stage.mount(host);
       stage.resize(box.w, box.h);

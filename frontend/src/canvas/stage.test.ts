@@ -760,6 +760,14 @@ describe('an arrow whose target has gone', () => {
     ],
   });
 
+  // An exported picture showed the red markers, which are for the editor.
+  it('draws no marker on a stage made for a picture', () => {
+    const stage = newStage({ read, chrome: false });
+    stage.mount(host());
+    stage.render(bound(false));
+    expect(stage.detachedMarkers()).toHaveLength(0);
+  });
+
   it('marks the loose end, and does not while the target is there', () => {
     const stage = newStage({ read });
     stage.mount(host());

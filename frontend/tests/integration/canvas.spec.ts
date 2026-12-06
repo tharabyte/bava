@@ -7,6 +7,7 @@ import {
   canvasHost,
   openPage,
   savedScene,
+  seedScene,
   clickScene,
   dragScene,
   ends,
@@ -148,6 +149,22 @@ test.describe('drawing', () => {
     const line = ofType(await saved(page), 'line')[0] as Saved & { closed?: boolean; points: number[] };
     expect(line.closed).toBe(true);
     expect(line.points.slice(-2)).toEqual(line.points.slice(0, 2));
+  });
+
+  // An unfinished line went on into the next page opened, and was saved there.
+  test('a line begun by clicks is dropped when another page opens', async ({ page }) => {
+    const other = 'Marketing/Press release.md';
+    await startCanvas(page);
+    await seedScene(page, other, []);
+    await page.keyboard.press('l');
+    await clickScene(page, { x: 100, y: 100 });
+    await clickScene(page, { x: 260, y: 100 });
+    await openPage(page, other);
+    await menu(page, 'view.canvas');
+    await clickScene(page, { x: 300, y: 300 });
+    await page.keyboard.press('Escape');
+    const elements = (await savedScene(page, other))?.elements ?? [];
+    expect(elements.filter((element) => element.type === 'line')).toHaveLength(0);
   });
 
   test('a picked colour carries to the next drawing', async ({ page }) => {
@@ -297,6 +314,16 @@ test.describe('arranging', () => {
 });
 
 test.describe('styles', () => {
+  // A group's toolbar offered no colours, and a choice reached the wrapper only.
+  test('a colour picked for a group reaches its shapes', async ({ page }) => {
+    await startCanvas(page, [box('b1', 100, 100), box('b2', 300, 100), { id: 'g', type: 'group', x: 100, y: 100, w: 320, h: 80, z: 3, children: ['b1', 'b2'] }]);
+    await clickScene(page, { x: 160, y: 140 });
+    await pick(page, 'Fill colour', 'blue');
+    const after = await saved(page);
+    expect(byId(after, 'b1')).toMatchObject({ fill: 'blue' });
+    expect(byId(after, 'b2')).toMatchObject({ fill: 'blue' });
+  });
+
   test('every property set on a shape', async ({ page }) => {
     await startCanvas(page, [box('b1', 100, 100)]);
     await clickScene(page, { x: 160, y: 140 });

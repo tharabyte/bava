@@ -11,7 +11,7 @@ import { tableLayout } from './table-layout';
 import { growToLabel, labelArea } from './label-box';
 import type { History } from './history';
 import type { ElementId, SceneData, SceneElement } from './scene';
-import { isLocked, isShapeType } from './scene';
+import { isKnown, isLocked, isShapeType } from './scene';
 import { angleOfElement, containsPoint, toLocal } from './rotate';
 import { ICON_LABEL_GAP, ICON_LABEL_WIDTH, iconBounds } from './icons/icon-look';
 import { nearElement } from './hit';
@@ -138,7 +138,7 @@ export function commitTable(history: History, id: ElementId, value: string): voi
  */
 export function editableAt(scene: SceneData, point: Point, lineTolerance: number): SceneElement | undefined {
   const hits = scene.elements.filter((e) => {
-    if (isLocked(e)) return false;
+    if (isLocked(e) || !isKnown(e)) return false;
     // An arrow carries a label too, and is typed on where it is drawn: its
     // box is mostly empty space.
     if (e.type === 'arrow') return nearElement(e, point, lineTolerance);

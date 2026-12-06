@@ -105,7 +105,7 @@ Blocks are separated by exactly one blank line.
 | Nested list item | indented by the parent marker's width |
 | Bold, italic | `**bold**`, `*italic*` (`_` becomes `*`) |
 | Strikethrough, inline code | `~~strike~~`, `` `code` `` |
-| Link | `[text](url)`; a reference link is written inline, its definition left in place; `<email>` becomes a link |
+| Link | `[text](url)`; a reference link is written inline, its definition left in place; `<email>` becomes a link; one with no text (`[](url)`) is kept as written, its address still renamed |
 | Underline | `<u>text</u>` |
 | Text colour, highlight | `<span data-color="blue">`, `<span data-highlight="yellow">` |
 | Emoji | the character (`🚀`), never `:rocket:` |
@@ -364,7 +364,10 @@ indent (as spaces) or `>`.
 
 ## The canvas
 
-- **Unknown is preserved.** An unknown `type` is kept verbatim, not drawn.
+- **Unknown is preserved.** An unknown `type` is kept verbatim, not drawn,
+  hit, selected, erased, found, snapped to, attached to or exported, and stays
+  put, its `frame` unchanged, when its group or frame moves, is deleted or is
+  cut. A copy of its group holds only the copied members.
   Unknown keys and values (a swatch, an arrowhead, a size) are kept; unknown
   values draw as the default. An unknown `version` is read best-effort.
 - **Ids** are unique in the file and never change.
@@ -554,8 +557,9 @@ Arrowheads: `none`, `arrow`, `bar`, `triangle`, `triangle-outline`, `circle`,
 
 Copy and Cut on the canvas put an SVG on the system clipboard: the copied
 elements drawn as Copy as SVG draws them, with the elements themselves, as
-the file stores them (contents of a copied group or frame included), right
-after the opening `<svg>` tag:
+the file stores them (contents of a copied group or frame included; Cut
+removes what it copied, but leaves a locked element where it is, off the
+clipboard), right after the opening `<svg>` tag:
 
 ```xml
 <metadata id="bava-canvas">{"version":1,"elements":[...]}</metadata>

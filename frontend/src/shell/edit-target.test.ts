@@ -22,6 +22,13 @@ describe('editTarget', () => {
     expect(editTarget(inside('<div class="ProseMirror bava-doc" contenteditable><p>x</p></div>', 'p'))).toBe('document');
   });
 
+  // A code block's caption is an input inside the page: ⌘A then ⌘X there
+  // selected and emptied the whole page.
+  it('routes to a field inside the page, such as a caption', () => {
+    expect(editTarget(inside('<div class="ProseMirror bava-doc" contenteditable><figure><input class="caption"></figure></div>', 'input'))).toBe('field');
+    expect(editTarget(inside('<div class="ProseMirror bava-doc" contenteditable><textarea></textarea></div>', 'textarea'))).toBe('field');
+  });
+
   // The Files tree takes back the AI's renames and moves; its rename field is
   // still a field.
   it('⌘Z routes to Files when the tree has focus', () => {

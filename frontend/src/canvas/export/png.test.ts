@@ -53,6 +53,25 @@ describe('exporting to PNG', () => {
 
   // The offscreen stage is a Konva stage and a DOM node: leaving one behind on
   // every export would leak a canvas per export.
+  // The red mark on an arrow end whose shape is gone is for the editor.
+  it('draws no marker on a loose arrow end', async () => {
+    const loose: SceneData = {
+      elements: [{ id: 'arrow', type: 'arrow', x: 0, y: 0, w: 100, h: 0, z: 1, points: [0, 0, 100, 0], endBinding: 'gone' } as never],
+    };
+    const render = CanvasStage.prototype.render;
+    let markers = -1;
+    const spy = vi.spyOn(CanvasStage.prototype, 'render').mockImplementation(function (this: CanvasStage, data) {
+      render.call(this, data);
+      markers = this.detachedMarkers().length;
+    });
+    try {
+      await toPng(exportArea(loose, []), { read, scale: 1, encode: encoder().encode });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(markers).toBe(0);
+  });
+
   it('leaves nothing behind, even when the drawing throws', async () => {
     const before = document.body.childElementCount;
     await expect(

@@ -75,6 +75,9 @@ export class CodeEditor {
   #host: HTMLElement;
   #view: EditorView | null = null;
   #commit: (() => void) | null = null;
+  // Counts opens: one whose language arrives after a later open, or after
+  // the editor is destroyed, shows nothing.
+  #opening = 0;
 
   constructor(host: HTMLElement) {
     this.#host = host;
@@ -93,7 +96,9 @@ export class CodeEditor {
     // Anything typed into an editor still open is kept, not dropped.
     this.commit();
 
+    const opening = ++this.#opening;
     const support = await loadLanguageSupport(request.language);
+    if (opening !== this.#opening) return;
     const wrapper = document.createElement('div');
     wrapper.className = 'bava-code-editor';
     // A language the block names on its top edge: the editor starts below the
@@ -224,6 +229,7 @@ export class CodeEditor {
    * is the view torn down.
    */
   destroy(): void {
+    this.#opening += 1;
     this.commit();
     const view = this.#view;
     this.#commit = null;

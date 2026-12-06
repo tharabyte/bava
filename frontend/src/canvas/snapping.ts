@@ -20,6 +20,7 @@ import { drawnBoundsOf } from './edit';
 import type { Handle } from './resize';
 import { angleOfElement, centreOf, rotatePoint, rotatedBounds } from './rotate';
 import type { ElementId, SceneData, SceneElement } from './scene';
+import { isKnown } from './scene';
 import type { Box } from './selection';
 
 type Axis = 'x' | 'y';
@@ -165,7 +166,7 @@ export function snapReferences(scene: SceneData, moving: ElementId[], visible: B
     const found: SceneElement[] = [];
     const seen = new Set<ElementId>();
     const visit = (element: SceneElement | undefined) => {
-      if (!element || seen.has(element.id)) return;
+      if (!element || !isKnown(element) || seen.has(element.id)) return;
       seen.add(element.id);
       if (element.type === 'group') element.children.forEach((id) => visit(byId.get(id)));
       else if (!carried.has(element.id)) found.push(element);
@@ -177,7 +178,7 @@ export function snapReferences(scene: SceneData, moving: ElementId[], visible: B
   const points: Point[] = [];
   const bounds: Box[] = [];
   for (const element of scene.elements) {
-    if (inGroup.has(element.id) || carried.has(element.id)) continue;
+    if (inGroup.has(element.id) || carried.has(element.id) || !isKnown(element)) continue;
     let box: Box;
     let unit: Point[];
     if (element.type === 'group') {

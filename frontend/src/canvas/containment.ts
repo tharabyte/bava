@@ -9,7 +9,7 @@
  * Pure over scene data, so the rules are testable without a stage.
  */
 import { rotatedBounds } from './rotate';
-import { createScene, type ElementId, type SceneData, type SceneElement } from './scene';
+import { createScene, isKnown, type ElementId, type SceneData, type SceneElement } from './scene';
 import { withContents } from './edit';
 
 /** Whether `inner` lies entirely within `outer`, as both are drawn. */
@@ -108,7 +108,8 @@ export function movedIds(before: SceneData, after: SceneData): ElementId[] {
 export function releaseFrames(scene: SceneData, removed: Set<ElementId>): void {
   for (const element of scene.elements) {
     const framed = element as SceneElement & { frame?: string };
-    if (framed.frame !== undefined && removed.has(framed.frame)) delete framed.frame;
+    // One of a type this version does not know is kept as it was.
+    if (framed.frame !== undefined && removed.has(framed.frame) && isKnown(element)) delete framed.frame;
   }
 }
 
@@ -136,5 +137,7 @@ export function reconsidered(before: SceneData, after: SceneData): ElementId[] {
     if (element.type !== 'frame' || !ids.has(element.id)) continue;
     for (const member of framedBy(after, element.id)) ids.add(member.id);
   }
-  return [...ids];
+  // One of a type this version does not know keeps the frame it names.
+  const unknown = new Set(after.elements.filter((element) => !isKnown(element)).map((element) => element.id));
+  return [...ids].filter((id) => !unknown.has(id));
 }

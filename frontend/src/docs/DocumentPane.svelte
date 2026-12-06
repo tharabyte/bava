@@ -351,8 +351,9 @@
   export const redo = () => editor.redo();
   export const selectAll = () => editor.selectAll();
   export const selectedText = () => editor.selectedText();
+  export const copySelection = (page: string | null) => editor.copySelection(page);
   export const deleteSelection = () => editor.deleteSelection();
-  export const paste = (text: string) => editor.paste(text);
+  export const paste = (text: string, page: string | null) => editor.paste(text, page);
 
   /**
    * Opens find, or Find and Replace with the caret in the replace field.

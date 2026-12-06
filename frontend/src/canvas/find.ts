@@ -5,7 +5,7 @@
  * table's or class's name and rows are read; lines and pen strokes have none. Matches run in reading order: top to
  * bottom, then left to right, by each element's box.
  */
-import type { ElementId, SceneElement } from './scene';
+import { isKnown, type ElementId, type SceneElement } from './scene';
 
 function textOf(element: SceneElement): string {
   if (element.type === 'line' || element.type === 'stroke') return '';
@@ -17,7 +17,7 @@ export function findOnCanvas(elements: readonly SceneElement[], query: string): 
   const wanted = query.toLowerCase();
   if (!wanted) return [];
   return elements
-    .filter((element) => textOf(element).toLowerCase().includes(wanted))
+    .filter((element) => isKnown(element) && textOf(element).toLowerCase().includes(wanted))
     .sort((a, b) => a.y - b.y || a.x - b.x)
     .map((element) => element.id);
 }

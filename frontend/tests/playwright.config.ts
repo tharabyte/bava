@@ -1,5 +1,10 @@
 import { defineConfig } from '@playwright/test';
 
+// One part of a run split across machines (`--shard`, on CI) leaves a blob
+// report; tests/merge.config.ts joins the parts into the HTML report and the
+// orphan list once all have run.
+const part = process.argv.some((arg) => arg.startsWith('--shard'));
+
 // The browser tests: visual regression (screenshots only) and integration
 // (behaviour in a real browser, no screenshots). Run through
 // tests/scripts/browser.sh, inside the pinned container, so a screenshot here
@@ -15,7 +20,9 @@ export default defineConfig({
   forbidOnly: true,
   retries: 0,
   // The orphan list: references a full run never compared, to be deleted.
-  reporter: [['list'], ['html', { outputFolder: './.results/report', open: 'never' }], ['./harness/orphans.ts']],
+  reporter: part
+    ? [['list'], ['blob', { outputDir: './.results/blob' }]]
+    : [['list'], ['html', { outputFolder: './.results/report', open: 'never' }], ['./harness/orphans.ts']],
   expect: {
     // Near exact: the default tolerance passes a pixel within a fifth of its
     // colour, enough to hide a changed icon or token. 0.02 passes only the few

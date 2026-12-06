@@ -42,6 +42,12 @@ describe('isFullRun', () => {
     expect(isFullRun(run('-c', 'x.ts', '--project', 'visual', 'integration'))).toBe(true);
   });
 
+  // CI splits the run across machines; the parts are joined once all are in.
+  it('counts the parts of a split run, merged, as full, and one part alone as not', () => {
+    expect(isFullRun(['node', 'playwright', 'merge-reports', '-c', 'tests/merge.config.ts', 'tests/.results/blob'])).toBe(true);
+    expect(isFullRun(run('-c', 'x.ts', '--shard=2/4'))).toBe(false);
+  });
+
   it('does not count a command that is not a test run', () => {
     expect(isFullRun(['node', 'playwright', 'show-report'])).toBe(false);
   });

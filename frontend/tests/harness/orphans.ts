@@ -30,9 +30,13 @@ export function orphans(onDisk: string[], compared: Iterable<string>): string[] 
  * Whether the command line ran every walk: no filter by name, by file, by
  * line, by what failed or changed last time, or by a project other than the
  * visual one. Flags that only change how a walk runs (an update, workers)
- * leave it whole.
+ * leave it whole. Merging a split run's parts counts as full: CI's
+ * `browser report` job merges only once all four parts have reported, each a
+ * whole quarter. Merging fewer, or parts that were filtered, lists references
+ * that are in use.
  */
 export function isFullRun(argv: string[]): boolean {
+  if (argv.includes('merge-reports')) return true;
   const at = argv.indexOf('test');
   if (at < 0) return false;
   const filters = new Set(['-g', '--grep', '--grep-invert', '--last-failed', '--only-changed', '--shard']);

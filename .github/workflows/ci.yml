@@ -9,10 +9,28 @@
 # LF for `*.svg`, so a Windows checkout must still compare byte-for-byte.
 name: ci
 
+# A change to notes alone runs nothing: no test reads them, but for
+# docs/shortcuts.md, which a unit test holds to the menus.
 on:
   push:
     branches: [main]
+    paths:
+      - '**'
+      - '!docs/**'
+      - 'docs/shortcuts.md'
+      - '!.ai/**'
+      - '!.claude/**'
+      - '!README.md'
+      - '!CLAUDE.md'
   pull_request:
+    paths:
+      - '**'
+      - '!docs/**'
+      - 'docs/shortcuts.md'
+      - '!.ai/**'
+      - '!.claude/**'
+      - '!README.md'
+      - '!CLAUDE.md'
   workflow_dispatch:
 
 # A newer push to the same branch makes an in-flight run irrelevant.
@@ -161,22 +179,82 @@ jobs:
   # compared with the approved screenshots in testdata/visual) and integration
   # (behaviour in a real browser). On a failure the results are uploaded for
   # someone to look at.
+  #
+  # Split in four, each part on its own machine, started at once rather than
+  # after the Go tests: it was the longest job by far. `browser report` joins
+  # the parts, and fails on a reference no part compared.
   browser:
-    name: browser
+    name: browser (${{ matrix.part }}/4)
     runs-on: ubuntu-24.04-arm
-    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
 
       - name: npm run browser
-        run: tests/scripts/browser.sh
+        run: tests/scripts/browser.sh --shard=${{ matrix.part }}/4
+
+      - name: keep this part's report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-blob-${{ matrix.part }}
+          path: frontend/tests/.results/blob/
+          # .results is hidden, which the upload skips unless told.
+          include-hidden-files: true
+          if-no-files-found: error
+          # Long enough for a re-run of one failed part days later.
+          retention-days: 7
 
       - name: upload results
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: browser
+          name: browser-${{ matrix.part }}
           path: frontend/tests/.results/
+          include-hidden-files: true
+          retention-days: 14
+
+  browser-report:
+    name: browser report
+    runs-on: ubuntu-latest
+    needs: browser
+    # Joined even when a part failed, so the report shows every failure; not
+    # for a run cancelled by a newer push.
+    if: ${{ !cancelled() }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          go: 'false'
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: browser-blob-*
+          path: frontend/tests/.results/blob
+          merge-multiple: true
+      - name: join the parts
+        working-directory: frontend
+        run: |
+          set -euo pipefail
+          # A missing part would read as references nobody compared.
+          shopt -s nullglob
+          zips=(tests/.results/blob/*.zip)
+          parts=${#zips[@]}
+          if [[ "$parts" != 4 ]]; then echo "::error::$parts of 4 parts reported"; exit 1; fi
+          npx playwright merge-reports -c tests/merge.config.ts tests/.results/blob
+          cat tests/.results/orphans.txt
+          if grep -q '^Unused references, to delete:' tests/.results/orphans.txt; then
+            echo "::error::delete the unused references above, or compare them in a test"; exit 1
+          fi
+      - name: upload the joined report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-report
+          path: frontend/tests/.results/report/
+          include-hidden-files: true
           retention-days: 14
 
   # End-to-end: the real app, built with the e2e driver (-tags e2e), makes a
@@ -516,6 +594,8 @@ jobs:
           path: |
             ~/.var/app/com.tharabyte.bava.Devel/smoke-out/
             ~/.var/app/com.tharabyte.bava.Devel/cache/bava/logs/
+          # Under ~/.var, a hidden folder the upload skips unless told.
+          include-hidden-files: true
           if-no-files-found: warn
           retention-days: 14
 

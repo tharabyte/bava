@@ -46,7 +46,9 @@ under `settings/`.
 - Crop with `shotPane`, `shotDialog`, `shotFloating`, `shotBlock` and
   `shotRegion`; only `start` and `shell`
   picture the whole window. Text selection is hidden (`harness/screenshot.css`).
-- A full run lists references no test compared, to be deleted.
+- A full run lists references no test compared, to be deleted. CI splits the
+  run in four parts, one machine each (`--shard`); the `browser report` job
+  joins their reports (`tests/merge.config.ts`) and makes that list.
 
 ## Goldens
 
@@ -132,8 +134,11 @@ with `flatpak run`; each lays itself out in the app's own folder,
 `~/.var/app/com.tharabyte.bava.Devel`.
 
 What each store walk leaves (results, screenshots, logs) is kept as
-`store-walks-<os>`; the browser tests' results, on a failure, as `browser`.
-Every job's setup but `browser`'s (which runs in its container) is
+`store-walks-<os>`; the browser tests' results, on a failure, as
+`browser-<part>`, and the joined report as `browser-report`.
+A push or pull request that changes only notes (`docs/` but `docs/shortcuts.md`, `.ai/`,
+`.claude/`, `README.md`, `CLAUDE.md`) runs no CI.
+Every job's setup but the browser parts' (which run in their container) is
 `.github/actions/setup`: Linux packages, Go, Node, `npm ci`, the `wails3`
 CLI at the version `go.mod` pins, each job asking for what it needs.
 

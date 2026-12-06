@@ -175,32 +175,19 @@ func (r *Replier) Reply(ctx context.Context, req Request) Result {
 		return r.finish(ctx, req, holder, res)
 	}
 	var text strings.Builder
-	// The tokens as the chunks tell them: each step's, then the whole
-	// reply's at its end.
-	var used provider.Usage
-	prompt := 0
+	var counted tally
 	for chunk := range stream.Stream() {
-		switch chunk.Type {
-		case provider.ChunkText:
-			if chunk.Text != "" {
-				text.WriteString(chunk.Text)
-				r.emit(Event{Chat: req.Chat, Kind: "text", Text: chunk.Text})
-			}
-		case provider.ChunkStepFinish:
-			if source, _ := chunk.Metadata["stepSource"].(string); source == "goai" {
-				used.InputTokens += chunk.Usage.InputTokens
-				used.OutputTokens += chunk.Usage.OutputTokens
-				prompt = chunk.Usage.InputTokens
-			}
-		case provider.ChunkFinish:
-			used = chunk.Usage
+		if chunk.Type == provider.ChunkText && chunk.Text != "" {
+			text.WriteString(chunk.Text)
+			r.emit(Event{Chat: req.Chat, Kind: "text", Text: chunk.Text})
 		}
+		counted.add(chunk)
 	}
 	res.Text = text.String()
 	if ctx.Err() != nil {
 		// Stopped: the stream ends before the library's own loop has, and
 		// its result is still being written, so it is never read.
-		res.Done.Sent, res.Done.Received, res.Done.Prompt = used.InputTokens, used.OutputTokens, prompt
+		res.Done.Sent, res.Done.Received, res.Done.Prompt = counted.used.InputTokens, counted.used.OutputTokens, counted.prompt
 		return r.finish(ctx, req, holder, res)
 	}
 	out := stream.Result()
@@ -296,4 +283,27 @@ func languageModel(client *http.Client, online bool, service, address, name, key
 		return model.OnlineChat(client, service, address, name, key)
 	}
 	return model.Chat(client, address, name)
+}
+
+// tally counts a reply's tokens as its chunks tell them: each step's, then
+// the whole reply's at its end. prompt is the size of the last request whose
+// size is known: a step stopped part way can be reported finished with none.
+type tally struct {
+	used   provider.Usage
+	prompt int
+}
+
+func (c *tally) add(chunk provider.StreamChunk) {
+	switch chunk.Type {
+	case provider.ChunkStepFinish:
+		if source, _ := chunk.Metadata["stepSource"].(string); source == "goai" {
+			c.used.InputTokens += chunk.Usage.InputTokens
+			c.used.OutputTokens += chunk.Usage.OutputTokens
+			if chunk.Usage.InputTokens > 0 {
+				c.prompt = chunk.Usage.InputTokens
+			}
+		}
+	case provider.ChunkFinish:
+		c.used = chunk.Usage
+	}
 }

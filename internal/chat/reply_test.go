@@ -211,6 +211,24 @@ func TestAStoppedReplyKeepsTheTokensOfItsFinishedSteps(t *testing.T) {
 	}
 }
 
+// A stopped step can still be reported finished, with no tokens: it leaves
+// the last request's size as the step before it gave it.
+func TestAStepCutShortLeavesThePromptAsItWas(t *testing.T) {
+	var counted tally
+	step := func(in, out int) provider.StreamChunk {
+		return provider.StreamChunk{
+			Type:     provider.ChunkStepFinish,
+			Usage:    provider.Usage{InputTokens: in, OutputTokens: out},
+			Metadata: map[string]any{"stepSource": "goai"},
+		}
+	}
+	counted.add(step(100, 10))
+	counted.add(step(0, 0))
+	if counted.used.InputTokens != 100 || counted.used.OutputTokens != 10 || counted.prompt != 100 {
+		t.Fatalf("counted %+v", counted)
+	}
+}
+
 func TestUnreachableAppIsAnError(t *testing.T) {
 	srv := httptest.NewServer(nil)
 	address := srv.URL

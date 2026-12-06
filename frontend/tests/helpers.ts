@@ -38,6 +38,9 @@ const NOW = new Date('2026-09-27T12:00:00Z');
 async function loadApp(page: Page, theme: Theme, storage: Record<string, string>, boot: Boot) {
   await page.addInitScript(
     ([seed, chosen, start]) => {
+      // Each load starts with no Space unless one is given: a Space reopened
+      // by launch would read its pages before the test seeds them.
+      if (!('bava.lastSpace' in seed)) localStorage.removeItem('bava.lastSpace');
       for (const [key, value] of Object.entries(seed)) localStorage.setItem(key, value);
       localStorage.setItem('bava.theme', chosen);
       (window as unknown as { __bavaBoot: Boot }).__bavaBoot = start;
@@ -607,15 +610,22 @@ export function saves(page: Page): Promise<number> {
   return page.evaluate(() => (window as unknown as { __bava: { fakes: { harness: { saves: number } } } }).__bava.fakes.harness.saves);
 }
 
+/** How long a save is given to end with the page reading "saved" before it is saved again. */
+const SAVED_WITHIN_MS = 1000;
+
 /**
  * File ▸ Save, then until the save has reached the file: the "saved" label
- * may read so already, before this save starts.
+ * may read so already, before this save starts. A change that lands while
+ * the save is under way leaves the page unsaved, so it is saved again until
+ * a save ends with nothing newer, rather than waiting for autosave.
  */
 export async function saveNow(page: Page) {
-  const before = await saves(page);
-  await menu(page, 'file.save');
-  await expect.poll(() => saves(page)).toBeGreaterThan(before);
-  await expect(page.locator('header .state')).toHaveText('saved');
+  await expect(async () => {
+    const before = await saves(page);
+    await menu(page, 'file.save');
+    await expect.poll(() => saves(page)).toBeGreaterThan(before);
+    await expect(page.locator('header .state')).toHaveText('saved', { timeout: SAVED_WITHIN_MS });
+  }).toPass({ timeout: 10_000 });
 }
 
 /** Saves the page, then the scene as the file now holds it. */

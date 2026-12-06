@@ -224,6 +224,7 @@ that could have gone another way, and says why it went this way.
 | Punctuation shortcuts are handled by the page | Wails on Windows never fires a punctuation accelerator, so the page matches `event.code`. |
 | ⌘O opens a Space; ⇧⌘O opens a file; ⌘N makes a page beside the open one | A Space is the main way in; a new page is named in the tree first. |
 | New Space asks for a name and a place | One dialog makes and opens the folder; a taken name is refused, never merged. |
+| Opening the Space already open changes nothing but showing Files | Reopening it closed the page, losing its undo history, and ended a name being typed in Files. |
 | Open and Save live in the File menu | A desktop user looks for them there. |
 | No menu state for unsaved changes or undo, no Clear Recent, no native About panel | About is an in-app dialog. |
 | About shows no version while nothing stamps one into the build | A placeholder number would be a false claim. |

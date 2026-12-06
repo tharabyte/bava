@@ -162,7 +162,7 @@ job fails when `frontend/bindings` differ from the bound Go. Jobs share their se
 
 **Gates:** all green on the host (go vet, also `GOOS=windows` and `-tags e2e`;
 go test 20 packages, `-race` on the changed ones; 2 golden fixtures; check,
-lint, `npm test` 3,694 passed (1 skipped), build); `npm run browser` 687 tests,
+lint, `npm test` 3,694 passed (1 skipped), build); `npm run browser` 688 tests,
 388 references in `testdata/visual/`; CI end-to-end green, inside each
 package and the Mac sandbox too. `npm run build`'s minifier rejects some CSS the browser
 tests accept (WebKit-only selectors).
@@ -173,8 +173,8 @@ there, in the same change.
 
 **Open problems:**
 - Browser tests see WebKit in a container, not the real webviews.
-- Picture tests in `canvas.spec.ts` (paste with no text, drop, File ▸ Picture) fail about 1 in 5 under a full or repeated run, never alone: the picture is not attached within 5 seconds (the Media list lacks it). Not investigated; read the Media list and the fake `AddMedia` calls first.
-- The `import` walk on macOS failed three times right after File ▸ New Folder (step 5 or 8): the new folder's naming ended with focus on nothing. Suspected: the window losing focus ends the naming. A failed walk now reports focus, the naming and the window's focus by step; read that before fixing.
+- The `import` walk on macOS lost its new folder's name (step 5 or 8): launch reopened the last Space, and the walk's own Open Space of it, still loading, cleared the naming. Opening the Space already open now does nothing; not yet confirmed by a CI walk run. A path spelled differently from the Space's root (possible on Windows) still reopens it.
+- Picture tests in `canvas.spec.ts` failed about 8 in 120 under load: `saveNow` waited on autosave after a change landed mid-save. Fixed (120 of 120 repeated); not yet confirmed on CI.
 - Dark dialogs (`dialogs.spec.ts`, a page's PDF export, renaming in Media) and the folded Files section (`space.spec.ts`) each failed once in a full run and passed alone; so did three canvas tests (`canvas.spec.ts`) while other gates ran beside it.
 - The agent plug counted a session that never introduced itself (fixed: only introduced agents count) and kept counting a session dropped by a new code until its end was heard (fixed: uncounted at once, told once). If `TestPlugTellsWhenAgentsComeAndGo` fails again, its message names every session; read that first.
 - The `agent` walk in the Mac sandbox (`store walks (macos)`) failed once at step 9 and passed on the next run: the connection code never showed after allowing agents, so the plug did not come on in 45 seconds. Not investigated: the failure does not say whether the port was taken or the password safe was slow.
@@ -186,6 +186,8 @@ there, in the same change.
 - `no-literals.test.ts` reads `#faded` as a hex colour, comments included.
 - Svelte snippet names share scope with script variables.
 - A bound method the page can cancel must end with no error once cancelled: the Wails runtime reports an error arriving after a cancel as an unhandled rejection, which shows the unexpected-error dialog. Return a result that says so, as export and import do.
+- A walk's launch reopens the last Space by itself, so a wait for one of its rows passes before the walk's own Open Space has finished. Wait for something only the step itself brings.
+- `saveNow` saves until a save ends with nothing newer: a change landing during a save leaves the page unsaved, and waiting for autosave instead overran polls on a loaded machine.
 - `.gitattributes` forces LF so goldens compare across platforms; never relax it.
 - Under the 7-day guard, `npm audit fix` can move a package back to an older version when the fixed one is too new; read `npm ls` after it.
 - The serializer's state is written only through `write` and `text`: since prosemirror-markdown 1.14 it tracks what came last, and a direct write to `out` breaks every block after it.

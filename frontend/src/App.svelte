@@ -1502,16 +1502,23 @@
   // so a file there reads as waiting, not missing, and loads once allowed.
   const shownPlace = $derived(mediaPlace && folderNeeded ? { ...mediaPlace, waiting: true } : mediaPlace);
 
-  /**
-   * Open a folder as a Space, closing the page first, and reopen its last
-   * page. With `keepPage`, the loose page open now stays open and becomes
-   * the Space's page instead. With `quiet`, a folder that cannot be opened
-   * is only marked missing, without a message.
-   */
   /** Page opens asked so far: a Space that finishes loading after one leaves that page be. */
   let pageOpensAsked = 0;
 
+  /**
+   * Open a folder as a Space, closing the page first, and reopen its last
+   * page. The Space already open is only shown in Files. With `keepPage`,
+   * the loose page open now stays open and becomes the Space's page instead.
+   * With `quiet`, a folder that cannot be opened is only marked missing,
+   * without a message.
+   */
   async function openSpace(dir: string, keepPage = false, quiet = false): Promise<boolean> {
+    if (!keepPage && space.root !== null && dir === space.root) {
+      // The Space already open: nothing closes or reloads, so the page keeps
+      // its undo history and a name being typed in Files is not lost.
+      showFiles();
+      return true;
+    }
     const pagesBefore = pageOpensAsked;
     if (!keepPage) {
       if (doc.isOpen && !(await fileActions.close())) return false;

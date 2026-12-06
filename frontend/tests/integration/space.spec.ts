@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { SPACE, editor, fault, menu, menus, newLineAtEnd, openApp, openPage, openSpace, restPointer, rightClick, sidePane, statusMessage } from '../helpers';
+import { PARENT, SPACE, anotherSpace, editor, fault, menu, menus, newLineAtEnd, openApp, openPage, openSpace, restPointer, rightClick, sidePane, statusMessage } from '../helpers';
 
 const RECENTS = [
   { path: '/Users/you/Documents/Acme Product', kind: 'space', openedAt: Date.UTC(2026, 8, 26) },
@@ -11,6 +11,29 @@ const RECENTS = [
 // folder folded.
 
 test.describe('the side pane at work', () => {
+  // Choosing the Space already open closes nothing: the page keeps its undo
+  // history, and a folder named straight after is still made.
+  test('opening the Space already open leaves it and its page as they are', async ({ page }) => {
+    await openApp(page, 'light');
+    await openPage(page, 'Roadmap.md');
+    await newLineAtEnd(page);
+    await page.keyboard.type('kept here');
+    await menu(page, 'view.files');
+    await expect(sidePane(page).locator('[data-path="Roadmap.md"]')).toBeHidden();
+    await menu(page, 'file.openSpace');
+    // Shown in Files, and nothing else.
+    await expect(sidePane(page).locator('[data-path="Roadmap.md"]')).toBeVisible();
+    await menu(page, 'file.newFolder');
+    const field = page.locator('input.rename').filter({ visible: true });
+    await expect(field).toBeFocused();
+    await field.fill('Inbox');
+    await page.keyboard.press('Enter');
+    await expect(sidePane(page).locator('[data-path="Inbox"]')).toBeVisible();
+    await editor(page).locator('p', { hasText: 'kept here' }).click();
+    await menu(page, 'edit.undo');
+    await expect(editor(page)).not.toContainText('kept here');
+  });
+
   test('the Add menu', async ({ page }) => {
     await openApp(page, 'light');
     await openSpace(page);
@@ -310,17 +333,24 @@ test('a file outside the Space is asked for once, then opens', async ({ page }) 
   expect(files.openedFiles).toEqual(['../Contracts/deal.pdf', '../Contracts/deal.pdf']);
 });
 
-// Opening a Space reopens its last page, unless a page was opened while it
-// loaded: the page chosen then stays as it is, never read again from disk
-// over what was drawn on it meanwhile.
+// Opening another Space reopens its last page, unless a page was opened
+// while it loaded: the page chosen then stays as it is, never read again from
+// disk over what was drawn on it meanwhile.
 test('a page opened while the Space loads is not opened again by it', async ({ page }) => {
   type Counts = { __bava: { fakes: { harness: { spacesOpened: number; pagesOpened: string[] } } } };
   const counts = () => page.evaluate(() => (window as unknown as Counts).__bava.fakes.harness);
-  await openApp(page, 'light');
+  const thesis = `${PARENT}/Thesis`;
+  await openApp(page, 'light', {
+    'bava.recents': JSON.stringify([{ path: thesis, kind: 'space', openedAt: Date.UTC(2026, 8, 20) }]),
+    // The page the other Space would reopen.
+    [`bava.space.lastPage:${thesis}`]: JSON.stringify('Chapter 1.md'),
+  });
+  await anotherSpace(page, 'Thesis');
   await openPage(page, 'Roadmap.md');
   await fault(page, 'slowSpaceOpen', 400);
   const before = (await counts()).spacesOpened;
-  await menu(page, 'file.openSpace');
+  await page.locator('.bava-space-switcher').click();
+  await menus(page).getByRole('menuitem', { name: 'Thesis' }).click();
   // Clicked at once, as a hand can while the Space is still loading.
   await page.locator('[data-path="Team handbook.md"]').dispatchEvent('click');
   await expect(page.locator('header')).toContainText('Team handbook');

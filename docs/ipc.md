@@ -43,8 +43,10 @@ D2 source is not kept, and the canvas never round-trips through Go.
 
 `ctx` is the call's own and hidden from the page. A render has no time limit;
 the page cancels the call (the promise's `cancel()`) when a newer edit
-replaces it or the D2 diagram editor closes, and the render stops with
-`render.ErrCancelled`, which the page drops without a word.
+replaces it or the D2 diagram editor closes, and the render stops. The call
+then ends with an empty result and no error: the runtime reports an error that
+arrives after a cancel as an unhandled rejection, which would show the
+unexpected-error dialog.
 
 | Request | Type | Meaning |
 |---|---|---|

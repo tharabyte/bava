@@ -2,7 +2,6 @@ package app_test
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -36,24 +35,33 @@ func TestServiceRendersValidSource(t *testing.T) {
 }
 
 // A render the page no longer wants stops when its call is cancelled, rather
-// than running on to the end.
+// than running on to the end, and ends without an error: the runtime reports
+// an error that comes back after a cancel as an unhandled one, which shows the
+// user the unexpected-error dialog.
 func TestRenderStopsWhenCancelled(t *testing.T) {
 	var source strings.Builder
 	for i := range 300 {
 		fmt.Fprintf(&source, "n%d -> n%d\n", i%150, (i*7+3)%150)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan error, 1)
+	type ended struct {
+		result render.Result
+		err    error
+	}
+	done := make(chan ended, 1)
 	go func() {
-		_, err := app.NewRenderService().Render(ctx, source.String(), render.Options{})
-		done <- err
+		result, err := app.NewRenderService().Render(ctx, source.String(), render.Options{})
+		done <- ended{result, err}
 	}()
 	time.Sleep(100 * time.Millisecond)
 	cancel()
 	select {
-	case err := <-done:
-		if !errors.Is(err, render.ErrCancelled) {
-			t.Fatalf("a cancelled render returned %v, want ErrCancelled", err)
+	case got := <-done:
+		if got.err != nil {
+			t.Fatalf("a cancelled render returned %v, want no error", got.err)
+		}
+		if got.result.SVG != "" || len(got.result.Errors) != 0 {
+			t.Fatalf("a cancelled render returned a diagram or diagnostics: %d bytes, %d errors", len(got.result.SVG), len(got.result.Errors))
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("the render ran on for 5 s after it was cancelled")

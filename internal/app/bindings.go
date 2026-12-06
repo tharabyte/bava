@@ -8,6 +8,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"time"
 
@@ -30,8 +31,9 @@ func NewRenderService() *RenderService { return &RenderService{} }
 // keeps the last good diagram on screen.
 //
 // ctx is the call's own: the page cancels a render it no longer wants (a
-// newer edit, the editor closed, the page left), and the render stops with
-// render.ErrCancelled.
+// newer edit, the editor closed, the page left), and the render stops. It
+// then ends with an empty result and no error: nobody reads it, and the
+// runtime reports an error arriving after a cancel as an unhandled one.
 func (s *RenderService) Render(ctx context.Context, source string, opts render.Options) (render.Result, error) {
 	started := time.Now()
 	result, err := render.Render(ctx, source, opts)
@@ -45,5 +47,8 @@ func (s *RenderService) Render(ctx context.Context, source string, opts render.O
 		"failed", err != nil,
 		"duration", time.Since(started),
 	)
+	if errors.Is(err, render.ErrCancelled) {
+		return render.Result{}, nil
+	}
 	return result, err
 }

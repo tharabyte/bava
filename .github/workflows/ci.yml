@@ -528,6 +528,8 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           install: 'false'
+          # On Linux the wails3 CLI links against the webview to build.
+          webview: 'true'
           wails: 'true'
       - name: regenerate the bindings
         run: wails3 generate bindings -f '' -clean=true -ts -i

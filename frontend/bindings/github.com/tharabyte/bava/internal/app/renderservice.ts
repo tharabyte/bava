@@ -25,8 +25,9 @@ import * as render$0 from "../render/models.js";
  * keeps the last good diagram on screen.
  * 
  * ctx is the call's own: the page cancels a render it no longer wants (a
- * newer edit, the editor closed, the page left), and the render stops with
- * render.ErrCancelled.
+ * newer edit, the editor closed, the page left), and the render stops. It
+ * then ends with an empty result and no error: nobody reads it, and the
+ * runtime reports an error arriving after a cancel as an unhandled one.
  */
 export function Render(source: string, opts: render$0.Options): $CancellablePromise<render$0.Result> {
     return $Call.ByID(1849746478, source, opts);

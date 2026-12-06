@@ -61,7 +61,8 @@ export function Connect(kind: string, address: string): $CancellablePromise<$mod
 /**
  * ForgetSavedKeys starts the password safe over when its keys no longer
  * open: the old file is kept aside, never deleted, and every online model
- * needs its key entered again. It answers why it could not, or nothing.
+ * needs its key entered again. Keys that still open are left alone. It
+ * answers ProblemKeysStuck when the file could not be set aside, or nothing.
  */
 export function ForgetSavedKeys(): $CancellablePromise<string> {
     return $Call.ByID(2561504723);

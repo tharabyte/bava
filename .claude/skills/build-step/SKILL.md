@@ -185,6 +185,7 @@ there, in the same change.
 - `go build .` drops a `bava` binary in the repo root; build into `bin/`.
 - `no-literals.test.ts` reads `#faded` as a hex colour, comments included.
 - Svelte snippet names share scope with script variables.
+- A bound method the page can cancel must end with no error once cancelled: the Wails runtime reports an error arriving after a cancel as an unhandled rejection, which shows the unexpected-error dialog. Return a result that says so, as export and import do.
 - `.gitattributes` forces LF so goldens compare across platforms; never relax it.
 - Under the 7-day guard, `npm audit fix` can move a package back to an older version when the fixed one is too new; read `npm ls` after it.
 - The serializer's state is written only through `write` and `text`: since prosemirror-markdown 1.14 it tracks what came last, and a direct write to `out` breaks every block after it.

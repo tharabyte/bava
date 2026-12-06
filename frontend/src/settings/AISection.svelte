@@ -282,12 +282,22 @@
               <input class="oinput mono" type="text" spellcheck="false" data-online-address aria-label={t('settings.ai.online.address')} value={form.address} onchange={(e) => (form.address = (e.currentTarget as HTMLInputElement).value)} />
             {/if}
           </div>
+          <!-- Agreed before the key is checked: nothing reaches the service before. -->
+          {#if form.needsConsent && !editing}
+            <div class="consent wide" data-consent>
+              <strong>{t('settings.ai.consent.title')}</strong>
+              <p>{t('settings.ai.consent.p1')}</p>
+              <p>{t('settings.ai.consent.p2')}</p>
+              <p>{t('settings.ai.consent.p3')}</p>
+              <label class="agree"><input type="checkbox" data-consent-box checked={form.agreed} onchange={(e) => (form.agreed = (e.currentTarget as HTMLInputElement).checked)} />{t('settings.ai.consent.box')}</label>
+            </div>
+          {/if}
           {#if !editing}
           <div class="ofield wide">
             <span>{t('settings.ai.online.key')}</span>
             <span class="with">
               <input class="oinput mono" type="password" autocomplete="off" spellcheck="false" data-online-key aria-label={t('settings.ai.online.key')} value={form.key} oninput={(e) => (form.key = (e.currentTarget as HTMLInputElement).value)} />
-              <button type="button" class="bava-button" data-online-check disabled={!form.key || !form.address || form.checking} onclick={() => void form.check()}>{form.checking ? t('settings.ai.online.checking') : t('settings.ai.online.check')}</button>
+              <button type="button" class="bava-button" data-online-check disabled={!form.canCheck} onclick={() => void form.check()}>{form.checking ? t('settings.ai.online.checking') : t('settings.ai.online.check')}</button>
             </span>
           </div>
           {/if}
@@ -308,15 +318,6 @@
       {/if}
       {#if form.problem}<p class="hint problem" role="alert" data-online-problem={form.problem}>{problemText(form.problem)}</p>{/if}
       {#if online.problem}<p class="hint problem" role="alert">{problemText(online.problem)}</p>{/if}
-      {#if form.needsConsent && !editing}
-        <div class="consent" data-consent>
-          <strong>{t('settings.ai.consent.title')}</strong>
-          <p>{t('settings.ai.consent.p1')}</p>
-          <p>{t('settings.ai.consent.p2')}</p>
-          <p>{t('settings.ai.consent.p3')}</p>
-          <label class="agree"><input type="checkbox" data-consent-box checked={form.agreed} onchange={(e) => (form.agreed = (e.currentTarget as HTMLInputElement).checked)} />{t('settings.ai.consent.box')}</label>
-        </div>
-      {/if}
       <div class="row end">
         <button type="button" class="bava-button ghost" onclick={() => online.cancel()}>{t('settings.ai.online.cancel')}</button>
         {#if editing}
@@ -539,7 +540,8 @@
     color: var(--color-text-muted);
   }
 
-  .ofield.wide {
+  .ofield.wide,
+  .consent.wide {
     grid-column: 1 / -1;
   }
 

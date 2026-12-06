@@ -230,3 +230,28 @@ func TestSystemTextHasOutlineDateAndRules(t *testing.T) {
 }
 
 var _ = errors.New
+
+// Editing turned off while a reply runs: its next edit is refused, as the
+// reply asks the settings at each change rather than once.
+func TestAReplysEditsStopOnceEditingIsOff(t *testing.T) {
+	s := &standIn{turns: []turn{
+		{calls: []call{{"change_document", `{"path":"Notes.md"}`}}},
+		{calls: []call{{"change_document", `{"path":"Notes.md"}`}}},
+		{words: []string{"Done."}},
+	}}
+	ran := 0
+	edit := agent.Tool{
+		Def: &mcp.Tool{Name: "change_document", InputSchema: map[string]any{"type": "object"}},
+		Handle: func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			ran++
+			return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "changed"}}}, nil
+		},
+	}
+	req := request(serveStandIn(t, s))
+	req.Editing = true
+	req.Editable = func() bool { return ran == 0 }
+	replier(&events{}, nil, []agent.Tool{edit}, nil).Reply(context.Background(), req)
+	if ran != 1 {
+		t.Fatalf("the edit ran %d times, want once", ran)
+	}
+}

@@ -74,6 +74,27 @@ func TestAddOnlineNeedsConsent(t *testing.T) {
 	}
 }
 
+// Nothing reaches an online service before the user agrees: not even a key
+// to check.
+func TestCheckKeyNeedsConsent(t *testing.T) {
+	called := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { called = true }))
+	defer srv.Close()
+	s, settings := onlineService(t, secrets.NewMemory(), false)
+	if got := s.CheckKey("openai", srv.URL, "sk-x", false); got.Problem != ProblemNoConsent || called {
+		t.Fatalf("checked without consent: %+v, called %v", got, called)
+	}
+	// The box ticked in the form, or consent already given: the check goes.
+	if s.CheckKey("openai", srv.URL, "sk-x", true); !called {
+		t.Fatal("the box was ticked, and nothing was checked")
+	}
+	called = false
+	settings.AIConsent = true
+	if s.CheckKey("openai", srv.URL, "sk-x", false); !called {
+		t.Fatal("consent was given, and nothing was checked")
+	}
+}
+
 func TestKeyGoesToTheSafeOnly(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -162,7 +183,7 @@ func TestCheckKeyAnswersACode(t *testing.T) {
 	}))
 	defer srv.Close()
 	s, _ := onlineService(t, secrets.NewMemory(), true)
-	got := s.CheckKey("openai", srv.URL, "wrong")
+	got := s.CheckKey("openai", srv.URL, "wrong", true)
 	if got.Problem != "badKey" || len(got.Models) != 0 {
 		t.Fatalf("check %+v", got)
 	}
@@ -225,5 +246,35 @@ func TestCheckSavedKeyNeedsConsent(t *testing.T) {
 	settings.AIConsent = false
 	if got := s.CheckSavedKey(added.ID); got.Problem != ProblemNoConsent {
 		t.Fatalf("checked without consent: %+v", got)
+	}
+}
+
+// flakySafe is a password safe that can be away (ErrNoSafe) and come back.
+type flakySafe struct {
+	*secrets.Memory
+	away bool
+}
+
+func (f *flakySafe) Set(name, value string) error {
+	if f.away {
+		return secrets.ErrNoSafe
+	}
+	return f.Memory.Set(name, value)
+}
+
+// A key kept in memory while the safe was away went stale once the safe came
+// back: a new key went to the safe and the old one went on being used.
+func TestKeyChangedOnceTheSafeIsBackIsTheOneUsed(t *testing.T) {
+	safe := &flakySafe{Memory: secrets.NewMemory(), away: true}
+	keys := NewKeys(safe)
+	if kept, _ := keys.Set("m1", "sk-old"); kept {
+		t.Fatal("kept in a safe that is away")
+	}
+	safe.away = false
+	if kept, err := keys.Set("m1", "sk-new"); !kept || err != nil {
+		t.Fatalf("kept %v, err %v", kept, err)
+	}
+	if got, _ := keys.Get("m1"); got != "sk-new" {
+		t.Fatalf("key used %q", got)
 	}
 }

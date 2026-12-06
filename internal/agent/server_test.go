@@ -253,3 +253,47 @@ func TestServerStopRightAfterStartClosesThePort(t *testing.T) {
 		}
 	}
 }
+
+// With an idle limit set, a session that stops calling closes and stops
+// counting as connected. One that keeps calling stays.
+func TestServerClosesAnIdleSession(t *testing.T) {
+	s := NewServer()
+	if s.idle != 0 {
+		t.Fatalf("an idle limit of %v by default; there is none unless the user sets one", s.idle)
+	}
+	s.SetTools([]Tool{pingTool()})
+	s.idle = 300 * time.Millisecond
+	port := freePort(t)
+	if err := s.Start(port, testCode); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = s.Stop() })
+	busy, err := connect(t, port, testCode)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := connect(t, port, testCode); err != nil {
+		t.Fatal(err)
+	}
+	until := func(n int, keep func()) {
+		t.Helper()
+		deadline := time.Now().Add(5 * time.Second)
+		for s.Connected() != n {
+			if time.Now().After(deadline) {
+				t.Fatalf("connected %d, want %d", s.Connected(), n)
+			}
+			keep()
+			time.Sleep(50 * time.Millisecond)
+		}
+	}
+	calling := func() { _, _ = busy.CallTool(context.Background(), &mcp.CallToolParams{Name: "ping"}) }
+	until(2, calling)
+	until(1, calling)
+	for range 10 {
+		calling()
+		time.Sleep(50 * time.Millisecond)
+	}
+	if s.Connected() != 1 {
+		t.Fatalf("the session still calling was closed: %d connected", s.Connected())
+	}
+}

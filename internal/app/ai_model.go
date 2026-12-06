@@ -70,8 +70,13 @@ type CheckResult struct {
 }
 
 // CheckKey asks the service which models key can use, sending the key and
-// nothing else, to address only. The key is not kept.
-func (s *ModelService) CheckKey(service, address, key string) CheckResult {
+// nothing else, to address only. The key is not kept. Nothing is sent
+// before the user agrees: consent given before, or the box ticked in the
+// form now (agreed).
+func (s *ModelService) CheckKey(service, address, key string, agreed bool) CheckResult {
+	if !agreed && !s.settings().AIConsent {
+		return CheckResult{Problem: ProblemNoConsent}
+	}
 	checked, err := model.CheckKey(context.Background(), s.client, service, address, key)
 	var c *model.CodeError
 	if errors.As(err, &c) {
@@ -99,7 +104,7 @@ func (s *ModelService) CheckSavedKey(id string) CheckResult {
 		if err != nil || key == "" {
 			return CheckResult{Problem: ProblemNoKey}
 		}
-		return s.CheckKey(m.Service, m.Address, key)
+		return s.CheckKey(m.Service, m.Address, key, false)
 	}
 	return CheckResult{Problem: ProblemNoKey}
 }

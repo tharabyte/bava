@@ -47,6 +47,10 @@ function loadFonts(fonts: FontFiles): Promise<void> {
       scope.fonts!.add(face);
     }
   })();
+  // A failed load is not kept: the next change tries again.
+  fontsLoading.catch(() => {
+    fontsLoading = null;
+  });
   return fontsLoading;
 }
 

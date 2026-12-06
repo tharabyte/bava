@@ -198,3 +198,86 @@ describe('deleting a chat', () => {
   });
 });
 
+
+// Opening another chat while a reply ran dropped the reply's state: it ran
+// on with no Stop, a paid model still costing.
+describe('switching chats while a reply runs', () => {
+  const text = (chat: string, words: string) => ({ chat, kind: 'text' as const, text: words });
+  const done = (chat: string) => ({ chat, kind: 'done' as const, done: { sent: 1, received: 1, prompt: 1, stopped: false, stepLimit: false } });
+
+  it('keeps it running, live, to come back to', async () => {
+    const fake = io();
+    const pane = createChatPane(fake, deps());
+    pane.composer.text = 'Write it';
+    await pane.send();
+    const replying = pane.chat.id;
+    pane.event(text(replying, 'First '));
+    await pane.openChat('old');
+    // Its words keep arriving while another chat is shown.
+    pane.event(text(replying, 'second.'));
+    expect(pane.chat.id).toBe('old');
+    expect(pane.isReplying(replying)).toBe(true);
+    fake.chats = vi.fn(async () => [{ id: replying, name: 'Write it', page: '', at: 't' }]);
+    await pane.showList();
+    expect(pane.listed[0].busy).toBe(true);
+    await pane.openChat(replying);
+    expect(fake.open).toHaveBeenCalledTimes(1);
+    expect(pane.chat.answering).toBe(true);
+    expect(pane.chat.items.find((i) => i.kind === 'reply')).toMatchObject({ text: 'First second.' });
+    await pane.stop();
+    expect(fake.stop).toHaveBeenCalledWith(replying);
+  });
+
+  it('forgets it once it ends, so reopening reads its file', async () => {
+    const fake = io();
+    const pane = createChatPane(fake, deps());
+    pane.composer.text = 'Write it';
+    await pane.send();
+    const replying = pane.chat.id;
+    await pane.openChat('old');
+    pane.event(done(replying));
+    expect(pane.isReplying(replying)).toBe(false);
+    await pane.openChat(replying);
+    expect(fake.open).toHaveBeenCalledTimes(2);
+  });
+
+  // Another chat opened while Go was still answering the send: the refusal
+  // landed on the chat shown, and the one sent from stayed replying for good.
+  it('a refusal arriving after another chat opened lands on its own chat', async () => {
+    let refuse: (problem: string) => void = () => {};
+    const fake = io({ send: vi.fn(() => new Promise<string>((done) => (refuse = done))) });
+    const pane = createChatPane(fake, deps());
+    pane.composer.text = 'Write it';
+    const sending = pane.send();
+    await vi.waitFor(() => expect(fake.send).toHaveBeenCalled());
+    const sentFrom = pane.chat.id;
+    await pane.openChat('old');
+    refuse('notSetUp');
+    await sending;
+    expect(pane.chat.items.some((i) => i.kind === 'error')).toBe(false);
+    expect(pane.isReplying(sentFrom)).toBe(false);
+  });
+
+  // Its own row clicked in the list while it replies: it stays live, with Stop.
+  it('opening the chat already shown keeps its reply', async () => {
+    const fake = io();
+    const pane = createChatPane(fake, deps());
+    pane.composer.text = 'Write it';
+    await pane.send();
+    const replying = pane.chat.id;
+    await pane.showList();
+    await pane.openChat(replying);
+    expect(fake.open).not.toHaveBeenCalled();
+    expect(pane.chat.answering).toBe(true);
+    expect(pane.isReplying(replying)).toBe(true);
+  });
+
+  it('Retry on an old error card does nothing while that chat replies', async () => {
+    const fake = io();
+    const pane = createChatPane(fake, deps());
+    pane.composer.text = 'Write it';
+    await pane.send();
+    await pane.retry();
+    expect(fake.retry).not.toHaveBeenCalled();
+  });
+});

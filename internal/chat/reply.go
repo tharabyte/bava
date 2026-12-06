@@ -77,8 +77,10 @@ type Request struct {
 	Service string
 	Key     string
 	Editing bool
-	System  string
-	History []provider.Message
+	// Editable says whether editing is still allowed, asked at each change.
+	Editable func() bool
+	System   string
+	History  []provider.Message
 	// Message is the user's message; none when a paused reply continues.
 	Message provider.Message
 	// Extra tools on the menu for this reply, such as the attached
@@ -114,7 +116,11 @@ func (r *Replier) emit(e Event) {
 func (r *Replier) Reply(ctx context.Context, req Request) Result {
 	holder := "chat:" + req.Chat
 	look := append(append([]agent.Tool(nil), r.Look...), req.Extra...)
-	tools := ModelTools(look, r.Edit, req.Editing, holder)
+	edits := r.Edit
+	if req.Editable != nil {
+		edits = StillEditing(edits, req.Editable)
+	}
+	tools := ModelTools(look, edits, req.Editing, holder)
 	known := map[string]bool{}
 	for _, t := range tools {
 		known[t.Name] = true

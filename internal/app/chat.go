@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -67,6 +69,9 @@ type ChatService struct {
 
 	mu      sync.Mutex
 	running map[string]context.CancelFunc
+	// online is each running reply from an online model: its model and Space,
+	// so withdrawing consent or removing the model stops it.
+	online map[string]onlineRun
 	// deleting holds a chat while its file is removed, so no reply starts on it.
 	deleting map[string]bool
 }
@@ -89,9 +94,65 @@ func NewChatService(opts ChatServiceOptions) *ChatService {
 		opts:     opts,
 		replier:  &chat.Replier{Look: opts.Look, Edit: opts.Edit, Claims: opts.Claims, Emit: opts.Emit},
 		running:  map[string]context.CancelFunc{},
+		online:   map[string]onlineRun{},
 		deleting: map[string]bool{},
 	}
 }
+
+type onlineRun struct{ model, space string }
+
+// ChatSettingsHook is what a settings save tells the chat service; a plain
+// function, so the window cannot call it as a bound method.
+func ChatSettingsHook(s *ChatService) func(config.Settings) { return s.settingsChanged }
+
+// settingsChanged acts on settings saved while replies run or hold pages.
+// Editing turned off gives back every page a chat holds (the replies' next
+// changes are refused as they come). Consent withdrawn, or the online model
+// a reply uses removed, stops that reply at once: nothing more is sent.
+func (s *ChatService) settingsChanged(settings config.Settings) {
+	if !settings.AllowAIEdits && s.opts.Claims != nil {
+		for _, c := range s.opts.Claims.List() {
+			if strings.HasPrefix(c.Holder, "chat:") {
+				s.opts.Claims.ReleaseHolder(c.Holder)
+			}
+		}
+	}
+	// Each reply to stop, read with whether it runs in one look: one that
+	// ends meanwhile is cancelled for nothing, never ended twice.
+	type ending struct {
+		space  string
+		cancel context.CancelFunc
+	}
+	s.mu.Lock()
+	stop := map[string]ending{}
+	for id, run := range s.online {
+		if !allowedOnline(settings, run.model) {
+			stop[id] = ending{space: run.space, cancel: s.running[id]}
+		}
+	}
+	s.mu.Unlock()
+	for id, end := range stop {
+		note := chat.Event{Chat: id, Kind: "note", Note: noteOnlineWithdrawn}
+		_ = s.opts.Store.Append(end.space, id, chat.Record{Kind: chat.KindNote, At: s.opts.Now(), Note: note.Note})
+		s.emit(note)
+		if end.cancel != nil {
+			end.cancel()
+		} else {
+			// Paused at its step limit: Stop gives its pages back.
+			s.Stop(id)
+		}
+	}
+}
+
+// allowedOnline is whether online model id may still answer: consent given
+// and the model still set up.
+func allowedOnline(settings config.Settings, id string) bool {
+	return settings.AIConsent && slices.ContainsFunc(settings.OnlineModels, func(m config.OnlineModel) bool { return m.ID == id })
+}
+
+// noteOnlineWithdrawn: a reply stopped because consent was withdrawn or its
+// online model removed.
+const noteOnlineWithdrawn = "onlineWithdrawn"
 
 // Chats is the Space's chats, the most recently used first, each marked
 // busy while it replies or holds pages.
@@ -215,6 +276,9 @@ func (s *ChatService) Stop(id string) {
 		cancel()
 		return
 	}
+	s.mu.Lock()
+	delete(s.online, id)
+	s.mu.Unlock()
 	if s.opts.Claims == nil {
 		s.emit(chat.Event{Chat: id, Kind: "done", Done: &chat.Done{Stopped: true}})
 		return
@@ -246,12 +310,27 @@ func (s *ChatService) start(space, id string, run answer, draft chat.Draft) stri
 		return ProblemBusy
 	}
 	s.running[id] = cancel
+	delete(s.online, id)
+	if target.set.Online {
+		s.online[id] = onlineRun{model: target.model, space: space}
+	}
 	s.mu.Unlock()
 	finish := func() {
+		// A reply paused at its step limit keeps its pages, and stays online:
+		// consent withdrawn still ends it.
+		paused := s.opts.Claims != nil && len(s.opts.Claims.HeldBy("chat:"+id)) > 0
 		s.mu.Lock()
 		delete(s.running, id)
+		if !paused {
+			delete(s.online, id)
+		}
 		s.mu.Unlock()
 		cancel()
+	}
+	// Consent withdrawn while this reply was being counted as online.
+	if target.set.Online && !allowedOnline(s.opts.Settings(), target.model) {
+		finish()
+		return ProblemNoConsent
 	}
 
 	recs, _ := s.opts.Store.Read(space, id)
@@ -277,6 +356,7 @@ func (s *ChatService) start(space, id string, run answer, draft chat.Draft) stri
 	}
 	set := target.set
 	set.Editing = settings.AllowAIEdits
+	set.Editable = func() bool { return s.opts.Settings().AllowAIEdits }
 	set.System = s.system(ctx)
 	set.Extra = prepared.Extra
 	Go(s.opts.Logger, s.opts.EmitError, func() {
@@ -310,6 +390,8 @@ func (s *ChatService) broke(id string) {
 type answering struct {
 	set  chat.Settings
 	sees string
+	// model is the online model's id; empty for the one on this computer.
+	model string
 }
 
 // target is the active model: the one on this computer, or an online one,
@@ -331,8 +413,9 @@ func (s *ChatService) target(settings config.Settings) (answering, string) {
 				return answering{}, ProblemNoKey
 			}
 			return answering{
-				set:  chat.Settings{Online: true, Service: m.Service, Address: m.Address, Model: m.Model, Key: key, Room: m.Room},
-				sees: model.SeesUnknown,
+				set:   chat.Settings{Online: true, Service: m.Service, Address: m.Address, Model: m.Model, Key: key, Room: m.Room},
+				sees:  model.SeesUnknown,
+				model: m.ID,
 			}, ""
 		}
 	}

@@ -155,6 +155,21 @@ func TestSettingsSavedAreTheSettingsRead(t *testing.T) {
 	}
 }
 
+// A saved setting reaches what runs: a chat's reply follows it.
+func TestSavedSettingsAreHeard(t *testing.T) {
+	configIn(t)
+	var heard []config.Settings
+	service := app.NewFileService(app.FileServiceOptions{SettingsSaved: func(s config.Settings) { heard = append(heard, s) }})
+	want := config.Defaults()
+	want.AllowAIEdits = false
+	if msg := service.SaveSettings(want); msg != "" {
+		t.Fatal(msg)
+	}
+	if len(heard) != 1 || heard[0].AllowAIEdits {
+		t.Fatalf("heard %+v", heard)
+	}
+}
+
 func TestSettingsWithNoFileAreTheDefaults(t *testing.T) {
 	configIn(t)
 	if got := app.NewFileService(app.FileServiceOptions{}).Settings(); !reflect.DeepEqual(got, config.Defaults()) {

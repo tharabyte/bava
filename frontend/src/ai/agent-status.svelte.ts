@@ -70,6 +70,8 @@ export function createAgentView() {
   let current = $state.raw<AgentStatus>(AGENT_OFF);
   let steps = $state.raw<Step[]>([]);
   const lines = $derived(linesOf(steps));
+  // Counts the plug's configurations: an answer to an older one is dropped.
+  let asked = 0;
 
   return {
     get current() {
@@ -80,6 +82,12 @@ export function createAgentView() {
     },
     status(next: AgentStatus) {
       current = next;
+    },
+    /** Configures the plug with `ask`; its answer shows only if no newer one was asked since. */
+    async configure(ask: () => Promise<AgentStatus>) {
+      const mine = ++asked;
+      const next = await ask();
+      if (mine === asked) current = next;
     },
     /** A call started or ended: a new line, or its line updated in place. */
     step(next: Step) {

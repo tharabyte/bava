@@ -68,3 +68,19 @@ func TestToolErrorReachesTheModelAsText(t *testing.T) {
 		t.Fatalf("error %v", err)
 	}
 }
+
+// Editing turned off in AI settings while a reply runs: its next change is
+// refused, not made.
+func TestEditToolsRefuseOnceEditingIsOff(t *testing.T) {
+	on := true
+	edit := StillEditing([]agent.Tool{echo("claim_page", false)}, func() bool { return on })
+	tools := ModelTools(nil, edit, true, "chat:1")
+	if _, err := tools[0].Execute(context.Background(), json.RawMessage(`{"path":"Notes.md"}`)); err != nil {
+		t.Fatalf("while editing is on: %v", err)
+	}
+	on = false
+	_, err := tools[0].Execute(context.Background(), json.RawMessage(`{"path":"Notes.md"}`))
+	if err == nil || !strings.Contains(err.Error(), "turned off") {
+		t.Fatalf("after editing was turned off: %v", err)
+	}
+}

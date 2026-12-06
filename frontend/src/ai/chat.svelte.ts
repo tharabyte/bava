@@ -184,6 +184,8 @@ export function createChat() {
         }
       }
       flushTokens();
+      // Replayed steps are history, not this reply's: the next summary starts empty.
+      summary.end();
     },
     /** The user's message, shown at once. */
     sent(message: { text: string; attach: Attachment[] }) {

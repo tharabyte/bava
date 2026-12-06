@@ -415,3 +415,157 @@ func TestAChatBeingDeletedCannotStart(t *testing.T) {
 		t.Fatalf("a chat being deleted started: %q", problem)
 	}
 }
+
+// Editing turned off while a chat holds pages: they are given back at once.
+func TestEditingTurnedOffGivesTheChatsPagesBack(t *testing.T) {
+	h := &heard{}
+	s := chatService(t, "http://127.0.0.1:1", h)
+	claims := s.opts.Claims
+	_ = claims.TakeFor("chat:a", "Notes.md")
+	_ = claims.TakeFor(agent.Agent, "Plan.md")
+	settings := config.Defaults()
+	settings.AllowAIEdits = false
+	s.settingsChanged(settings)
+	if held := claims.Held(); len(held) != 1 || held[0] != "Plan.md" {
+		t.Fatalf("held after editing was turned off: %v", held)
+	}
+}
+
+// Consent withdrawn while an online model replies: the reply stops at once
+// and says why; nothing more is sent.
+func TestConsentWithdrawnStopsAnOnlineReply(t *testing.T) {
+	address, bodies := wordsApp(t, true, "Thinking ", "more")
+	settings := config.Defaults()
+	settings.AIConsent = true
+	settings.OnlineModels = []config.OnlineModel{{ID: "m1", Name: "Work", Service: "openai", Address: address, Model: "gpt-x", Room: 128000}}
+	settings.ActiveModel = "m1"
+	keys := NewKeys(secrets.NewMemory())
+	_, _ = keys.Set("m1", "sk-live")
+	h := &heard{}
+	s := NewChatService(ChatServiceOptions{Store: chat.Store{Dir: t.TempDir()}, Settings: func() config.Settings { return settings }, Keys: keys, Emit: h.emit,
+		Look: []agent.Tool{textTool("list_pages", "Space: S\n")}})
+	id := s.New()
+	if problem := s.Send("/S", id, chat.Draft{Text: "hi"}); problem != "" {
+		t.Fatal(problem)
+	}
+	// Ended before the stand-in closes, even when this test fails.
+	t.Cleanup(func() { s.Stop(id); waitIdle(t, s, id) })
+	h.wait(t, "text")
+	withdrawn := settings
+	withdrawn.AIConsent = false
+	s.settingsChanged(withdrawn)
+	if done := h.wait(t, "done"); !done.Done.Stopped {
+		t.Fatalf("done %+v", done.Done)
+	}
+	notes := h.kind("note")
+	if len(notes) == 0 || notes[len(notes)-1].Note != "onlineWithdrawn" {
+		t.Fatalf("notes %+v", notes)
+	}
+	waitIdle(t, s, id)
+	if len(*bodies) != 1 {
+		t.Fatalf("sent %d requests", len(*bodies))
+	}
+}
+
+// Consent left as it was, or a model on this computer: nothing stops.
+func TestSettingsChangedLeavesALocalReply(t *testing.T) {
+	address, _ := wordsApp(t, true, "Thinking ", "more")
+	h := &heard{}
+	s := chatService(t, address, h)
+	id := s.New()
+	_ = s.Send("/S", id, chat.Draft{Text: "hi"})
+	h.wait(t, "text")
+	settings := config.Defaults()
+	s.settingsChanged(settings)
+	time.Sleep(50 * time.Millisecond)
+	if len(h.kind("done")) != 0 {
+		t.Fatal("a reply from this computer was stopped by a settings change")
+	}
+	s.Stop(id)
+	h.wait(t, "done")
+	waitIdle(t, s, id)
+}
+
+// onlineChats is a chat service answering with online model m1.
+func onlineChats(t *testing.T, address string, h *heard, settings func() config.Settings) *ChatService {
+	t.Helper()
+	keys := NewKeys(secrets.NewMemory())
+	_, _ = keys.Set("m1", "sk-live")
+	return NewChatService(ChatServiceOptions{Store: chat.Store{Dir: t.TempDir()}, Settings: settings, Keys: keys, Emit: h.emit, Claims: agent.NewClaims(nil),
+		Look: []agent.Tool{textTool("list_pages", "Space: S\n")}})
+}
+
+func onlineSettings(address string) config.Settings {
+	settings := config.Defaults()
+	settings.AIConsent = true
+	settings.OnlineModels = []config.OnlineModel{{ID: "m1", Name: "Work", Service: "openai", Address: address, Model: "gpt-x", Room: 128000}}
+	settings.ActiveModel = "m1"
+	return settings
+}
+
+// The online model removed, consent kept: its reply stops too.
+func TestRemovingAnOnlineModelStopsItsReply(t *testing.T) {
+	address, _ := wordsApp(t, true, "Thinking ", "more")
+	settings := onlineSettings(address)
+	h := &heard{}
+	s := onlineChats(t, address, h, func() config.Settings { return settings })
+	id := s.New()
+	if problem := s.Send("/S", id, chat.Draft{Text: "hi"}); problem != "" {
+		t.Fatal(problem)
+	}
+	t.Cleanup(func() { s.Stop(id); waitIdle(t, s, id) })
+	h.wait(t, "text")
+	removed := settings
+	removed.OnlineModels = nil
+	s.settingsChanged(removed)
+	if done := h.wait(t, "done"); !done.Done.Stopped {
+		t.Fatalf("done %+v", done.Done)
+	}
+}
+
+// An online reply paused at its step limit holds its pages: consent
+// withdrawn gives them back and ends it.
+func TestConsentWithdrawnEndsAPausedOnlineReply(t *testing.T) {
+	h := &heard{}
+	settings := onlineSettings("http://127.0.0.1:1")
+	s := onlineChats(t, "http://127.0.0.1:1", h, func() config.Settings { return settings })
+	_ = s.opts.Claims.TakeFor("chat:p", "Notes.md")
+	s.mu.Lock()
+	s.online["p"] = onlineRun{model: "m1", space: t.TempDir()}
+	s.mu.Unlock()
+	withdrawn := settings
+	withdrawn.AIConsent = false
+	s.settingsChanged(withdrawn)
+	if held := s.opts.Claims.Held(); len(held) != 0 {
+		t.Fatalf("still held %v", held)
+	}
+	if done := h.kind("done"); len(done) != 1 || !done[0].Done.Stopped {
+		t.Fatalf("done %+v", done)
+	}
+}
+
+// Consent withdrawn while a message was starting, before the reply was
+// counted as online: it is caught, and nothing is sent.
+func TestConsentWithdrawnAsAReplyStartsSendsNothing(t *testing.T) {
+	address, bodies := wordsApp(t, false, "Hello")
+	settings := onlineSettings(address)
+	reads := 0
+	h := &heard{}
+	s := onlineChats(t, address, h, func() config.Settings {
+		reads++
+		if reads == 1 {
+			return settings
+		}
+		withdrawn := settings
+		withdrawn.AIConsent = false
+		return withdrawn
+	})
+	id := s.New()
+	if problem := s.Send("/S", id, chat.Draft{Text: "hi"}); problem != ProblemNoConsent {
+		t.Fatalf("problem %q", problem)
+	}
+	waitIdle(t, s, id)
+	if len(*bodies) != 0 {
+		t.Fatalf("sent %d requests", len(*bodies))
+	}
+}

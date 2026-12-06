@@ -5,6 +5,8 @@
  * The room is the app's figure for the model, or 4,096 where it says
  * nothing, and the user can set their own.
  */
+import { t } from '../i18n/t';
+
 export type LocalSettings = {
   localApp: string;
   localAddress: string;
@@ -91,7 +93,8 @@ export function createLocalModel(io: ModelIO, store: { readonly local: LocalSett
       problem = '';
       const ask = ++asked;
       const { localApp, localAddress } = store.local;
-      const answer = await io.connect(localApp, localAddress);
+      // A call that fails outright is a failed Connect, never one left running.
+      const answer = await io.connect(localApp, localAddress).catch(() => ({ models: [] as string[], problem: t('settings.ai.local.unfinished') }));
       if (ask !== asked) return;
       if (answer.problem) {
         state = 'failed';

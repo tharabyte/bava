@@ -36,7 +36,7 @@ async function connectModel(page: Page, keepOpen = false) {
 
 
 /** AI settings: an online model added, with the consent ticked the first time. */
-async function addOnline(page: Page, keepOpen = false) {
+async function addOnline(page: Page, keepOpen = false, agree = true) {
   await menu(page, 'app.settings');
   await page.getByRole('tab', { name: 'AI' }).click();
   const dialog = openDialog(page);
@@ -46,11 +46,14 @@ async function addOnline(page: Page, keepOpen = false) {
   await page.locator(".bava-select-item[data-value='anthropic']").click();
   await expect(form.locator('[data-online-address]')).toHaveValue('https://api.anthropic.com');
   await form.locator('[data-online-key]').fill('sk-ant-test-key');
+  // The first model: the box is ticked before anything reaches the service.
+  if (!agree) return { dialog, form, finish: async () => {} };
+  const consent = form.locator('[data-consent-box]');
+  if (await consent.count()) await consent.check();
   await form.locator('[data-online-check]').click();
   await expect(form.locator('.bava-combobox-input')).toHaveValue('claude-sonnet-4-5');
   await form.locator('[data-online-name]').fill('Work account');
   return { dialog, form, finish: async () => {
-    await form.locator('[data-consent-box]').check();
     await form.locator('[data-online-confirm]').click();
     await expect(dialog.locator('[data-online-models]')).toContainText('Work account');
     if (!keepOpen) await page.keyboard.press('Escape');
@@ -221,10 +224,13 @@ for (const theme of THEMES) {
 
     test('settings: adding an online model, with the consent statement', async ({ page }) => {
       await openApp(page, theme);
-      const { dialog, form } = await addOnline(page);
+      const { dialog, form } = await addOnline(page, false, false);
       await expect(form.locator('[data-consent]')).toBeVisible();
+      // Nothing reaches the service before the box is ticked.
+      await expect(form.locator('[data-online-check]')).toBeDisabled();
       await expect(form.locator('[data-online-confirm]')).toBeDisabled();
-      await form.locator('[data-consent]').scrollIntoViewIfNeeded();
+      // The form from its title, the statement and Check key below it.
+      await form.locator('.form-title').evaluate((title) => title.scrollIntoView({ block: 'start' }));
       await restPointer(page);
       await shotDialog(page, shot('settings', 'ai', 'online-add', theme));
       expect(await dialog.locator('[data-online-key]').getAttribute('type')).toBe('password');

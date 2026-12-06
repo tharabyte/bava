@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -333,4 +335,52 @@ func TestClaimsTakenAtOnceTellTheLatestListLast(t *testing.T) {
 	if last := heard[len(heard)-1]; !slices.Equal(last, []string{"A.md", "B.md"}) {
 		t.Fatalf("the window heard %v last, not both pages held", last)
 	}
+}
+
+// On a disk that ignores case, `notes.md` is the page on screen, `Notes.md`:
+// spelt another way it was claimed as another page and written under the
+// live editor.
+func TestClaimPageSpeltAnotherWayIsThePageOnScreen(t *testing.T) {
+	root := lookSpace(t)
+	probe := filepath.Join(root, "Probe")
+	if err := os.WriteFile(probe, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, blind := os.Lstat(filepath.Join(root, "PROBE"))
+	_ = os.Remove(probe)
+	if blind != nil {
+		t.Skip("this disk tells case apart")
+	}
+	page := &claimPage{standIn: &standIn{root: root, open: &space.OpenPage{Path: "Notes.md"}}, locked: map[string]bool{}}
+	claims := NewClaims(nil)
+	run := editSession(t, page, claims)
+
+	got, isErr := run("claim_page", map[string]any{"path": "notes.md"})
+	if isErr || !strings.Contains(got, "Claimed Notes.md") {
+		t.Fatalf("claim_page: %q", got)
+	}
+	if err := claims.Check("Notes.md"); err != nil {
+		t.Fatalf("the page on screen is not the one held: %v", err)
+	}
+	// Asked as the open page: without its file.
+	if len(page.asked) != 1 || page.asked[0].Path != "Notes.md" || page.asked[0].File != nil {
+		t.Fatalf("asked: %+v", page.asked)
+	}
+	// Another holder spelling it a third way collides with the claim.
+	if err := claims.TakeFor("chat:x", mustSpell(t, root, "NOTES.md")); err == nil {
+		t.Fatal("a chat claimed the agent's page spelt another way")
+	}
+	got, _ = run("release_page", map[string]any{"path": "NOTES.MD"})
+	if !strings.Contains(got, "Released Notes.md") {
+		t.Fatalf("release_page: %q", got)
+	}
+}
+
+func mustSpell(t *testing.T, root, p string) string {
+	t.Helper()
+	got, err := space.Space{Root: root}.Spelt(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
 }

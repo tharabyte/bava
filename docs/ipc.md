@@ -336,7 +336,7 @@ The connection code is a credential: it crosses this binding only to be shown an
 
 ### `agent:ask` (Go to frontend)
 
-`{id, kind, args}`: what only the page knows, answered with `Answer(id, …)` within 10 s, else the tool fails. A closed window fails every question in flight at once.
+`{id, kind, args}`: what only the page knows, answered with `Answer(id, …)` within 10 s, else the tool fails. A closed window fails every question in flight at once. An `organise` with `op` `skipped` is a notice, not a question: Go sends it without waiting (its id starts `tell-`) and drops whatever the page answers.
 
 | Kind | Args | Answer |
 |---|---|---|
@@ -361,7 +361,7 @@ The models AI settings set up: a model app on this computer, and online services
 | `UsualAddress(kind)` | where an app of that kind usually listens: `ollama` `http://localhost:11434`, `lmstudio` `http://localhost:1234`, `other` empty |
 | `Connect(kind, address)` | `{models, problem}`: the models the app offers (`GET <address>/v1/models`), or why nothing answered |
 | `Services()` | the online services AI settings offer, `[{id, name, address, format}]`: OpenAI, Anthropic, Google, OpenRouter, Mistral, xAI, DeepSeek, Other; `format` is `common` or `anthropic` |
-| `CheckKey(service, address, key)` | `{models, rooms, problem, cause}`: the models the key can use and each room where the service says, or a code (`badKey`, `quota`, `rateLimit`, `unreachable`, `modelGone`) and the cause with the key taken out. Sends the key and nothing else, to that address only |
+| `CheckKey(service, address, key, agreed)` | `{models, rooms, problem, cause}`: the models the key can use and each room where the service says, or a code (`badKey`, `quota`, `rateLimit`, `unreachable`, `modelGone`) and the cause with the key taken out. Sends the key and nothing else, to that address only; `noConsent`, sending nothing, unless consent was given or `agreed` (the box ticked in the form now) |
 | `CheckSavedKey(id)` | `CheckKey`'s answer for a model already added, with the key the password safe keeps for it, so editing the model never shows the key to the window; `noConsent` before the user agreed, `noKey` when the model or its key is gone |
 | `AddOnline(model, key)` | `{id, kept, problem}`: the key kept in the password safe as `online:<id>` (`kept` false where there is none: it lasts until bava quits); `noConsent` before the user agreed. The window then saves the model, without its key |
 | `RemoveOnline(id)` | why the password safe kept the model's key, or empty once it is deleted |
@@ -386,5 +386,5 @@ A chat with that model (`internal/chat`). The model gets the agent's menu, run a
 
 ### `chat:event` (Go to frontend)
 
-`{chat, kind, …}` as a reply goes: `text` (a piece of the words), `step` (the `agent:step` shape), `note` (`checking`, `diagramBroken`, `summarised`, `pictureLeftOut`, with `args`), `error`, and `done` with `{sent, received, prompt, stopped, stepLimit, paused?, model, failed?, code?, released?}`; `paused` is a reply at its step limit that keeps its pages and waits for `Continue`, `Stop` or a new message (which gives them back); `code` is one of `CheckKey`'s, `refusedPicture`, or `broke` (the reply ended on an internal error: it is logged with an id, its pages are given back), for the window to word, and no key is ever in `failed`.
+`{chat, kind, …}` as a reply goes: `text` (a piece of the words), `step` (the `agent:step` shape), `note` (`checking`, `diagramBroken`, `summarised`, `pictureLeftOut`, `onlineWithdrawn` before a reply stopped because consent was withdrawn or its online model removed, with `args`), `error`, and `done` with `{sent, received, prompt, stopped, stepLimit, paused?, model, failed?, code?, released?}`; `paused` is a reply at its step limit that keeps its pages and waits for `Continue`, `Stop` or a new message (which gives them back); `code` is one of `CheckKey`'s, `refusedPicture`, or `broke` (the reply ended on an internal error: it is logged with an id, its pages are given back), for the window to word, and no key is ever in `failed`.
 

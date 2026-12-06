@@ -28,6 +28,10 @@ func (k *Keys) Set(id, key string) (kept bool, err error) {
 	if k.safe != nil {
 		err := k.safe.Set(keyName(id), key)
 		if err == nil {
+			// A copy kept while the safe was away would win over this one.
+			k.mu.Lock()
+			delete(k.memory, id)
+			k.mu.Unlock()
 			return true, nil
 		}
 		if !errors.Is(err, secrets.ErrNoSafe) {

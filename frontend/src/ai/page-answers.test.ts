@@ -28,6 +28,7 @@ function deps(over: Partial<PageAnswerDeps> = {}): PageAnswerDeps {
         { set: 'line', name: 'cloud', title: 'Cloud', keywords: [] },
       ] as IconEntry[],
     readClosed: vi.fn(async () => 'from the worker'),
+    typingPause: vi.fn(async () => {}),
     claimOpen: vi.fn(async () => false),
     holds: () => true,
     applyOpen: vi.fn(async () => ({ text: 'open', report: { applied: [], refused: [] } })),
@@ -70,6 +71,20 @@ describe('pageAnswers', () => {
     const d = deps({ claimOpen: vi.fn(async () => false) });
     expect(await pageAnswers(d).claim({ path: 'Notes.md', file: null })).toEqual({ locked: false });
     expect(d.claimOpen).toHaveBeenCalledWith('Notes.md');
+  });
+
+  // The user switched pages while their typing pause ran: the lock check and
+  // the save went to the page now open, not the one claimed.
+  it('claim: a page left during the typing pause is not claimed', async () => {
+    let open: typeof OPEN | null = OPEN;
+    const d = deps({
+      open: () => open,
+      typingPause: vi.fn(async () => {
+        open = { ...OPEN, path: 'Other.md' };
+      }),
+    });
+    await expect(pageAnswers(d).claim({ path: 'Notes.md', file: null })).rejects.toThrow('Notes.md is no longer the open page; claim it again.');
+    expect(d.claimOpen).not.toHaveBeenCalled();
   });
 
   it('claim: a closed page says from its file whether it is locked', async () => {

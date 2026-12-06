@@ -111,7 +111,7 @@ func (o edit) entry(ctx context.Context, p string) (space.Space, string, error) 
 	if _, err := os.Stat(abs); err != nil {
 		return s, "", refuse("There is no page or folder %s.", p)
 	}
-	return s, clean, nil
+	return s, spelt(s, clean), nil
 }
 
 // folderOf checks a folder to move into: the top, or one that exists.
@@ -124,6 +124,7 @@ func (o edit) folderOf(s space.Space, folder string) (string, error) {
 		if _, err := s.List(f); err != nil {
 			return "", refuse("There is no folder %s.", folder)
 		}
+		f = spelt(s, f)
 	}
 	return f, nil
 }
@@ -147,8 +148,19 @@ func (o edit) free(ctx context.Context, p string) error {
 
 // skipped tells the window a page was refused, so the summary lists it;
 // the refusal stands whether or not the window hears.
+// The refusal does not wait on it: a window busy moving pages would hold it.
 func (o edit) skipped(ctx context.Context, page, why string) {
-	_, _ = o.page.Ask(ctx, askOrganise, organiseArgs{Op: opSkipped, Path: page, Name: why, Holder: HolderOf(ctx)})
+	args := organiseArgs{Op: opSkipped, Path: page, Name: why, Holder: HolderOf(ctx)}
+	if t, ok := o.page.(telling); ok {
+		t.Tell(askOrganise, args)
+		return
+	}
+	_, _ = o.page.Ask(ctx, askOrganise, args)
+}
+
+// telling is a page that takes a notice without waiting for its answer.
+type telling interface {
+	Tell(kind string, args any)
 }
 
 func (o edit) organise(ctx context.Context, args organiseArgs) (organiseAnswer, error) {

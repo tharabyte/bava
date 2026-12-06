@@ -36,6 +36,7 @@ func (e edit) createPage(ctx context.Context, in createIn) (string, error) {
 		if _, err := s.List(folder); err != nil {
 			return "", refuse("There is no folder %s.", folder)
 		}
+		folder = spelt(s, folder)
 	}
 	taken := func(file string) bool {
 		abs, err := s.Abs(path.Join(folder, file))

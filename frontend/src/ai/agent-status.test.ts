@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createAgentView, stepSentence, type Step, type StepLine } from './agent-status.svelte';
+import { AGENT_OFF, createAgentView, stepSentence, type AgentStatus, type Step, type StepLine } from './agent-status.svelte';
 
 const step = (id: string, tool: string, state: Step['state'], subject = ''): Step => ({ id, tool, state, subject });
 
@@ -60,5 +60,19 @@ describe('the agent view', () => {
     view.clear();
     expect(view.lines).toEqual([]);
     expect(view.current.connected).toBe(2);
+  });
+});
+
+// Two settings changes sent quickly: the older answer, arriving last, must not
+// show a port the plug is no longer on.
+describe('the plug configured twice quickly', () => {
+  it('shows the newest answer only', async () => {
+    const view = createAgentView();
+    let answerFirst: (s: AgentStatus) => void = () => {};
+    const first = view.configure(() => new Promise<AgentStatus>((done) => (answerFirst = done)));
+    await view.configure(async () => ({ ...AGENT_OFF, on: true, address: 'http://127.0.0.1:7342/bava' }));
+    answerFirst({ ...AGENT_OFF, on: true, address: 'http://127.0.0.1:7341/bava' });
+    await first;
+    expect(view.current.address).toBe('http://127.0.0.1:7342/bava');
   });
 });

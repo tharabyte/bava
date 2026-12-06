@@ -1,12 +1,13 @@
 /**
  * The AI pane's chat side: the chat shown, the message box, the Space's
  * chats, and what goes to Go and back. Go answers in `chat:event`, which the
- * window hands to `chat.event`.
+ * window hands to `event`, for the chat it names.
  */
-import { createChat, type Attachment, type ChatRecord, type ShownAttachment } from './chat.svelte';
+import { createChat, type Attachment, type Chat, type ChatEvent, type ChatRecord, type ShownAttachment } from './chat.svelte';
 import type { ChatInfo } from './chat-list';
 import { createComposer } from './composer.svelte';
 import { t } from '../i18n/t';
+import { SvelteMap } from 'svelte/reactivity';
 
 export type ChatDraft = { text: string; open: string; attach: Attachment[] };
 
@@ -47,8 +48,25 @@ export function wordProblem(problem: string): string {
 const pageName = (path: string) => path.replace(/^.*\//, '').replace(/\.md$/i, '');
 
 export function createChatPane(io: ChatIO, deps: { space(): string | null; openPage(): string | null }) {
-  const chat = createChat();
+  // The chat shown. A reply keeps running when another chat is opened: its
+  // chat stays in `live`, hearing its events, until the reply ends.
+  let chat = $state.raw<Chat>(createChat());
+  const live = new SvelteMap<string, Chat>();
   const composer = createComposer();
+
+  /** The chat shown is left for `next`; one still replying is kept live. */
+  function show(next: Chat) {
+    if (chat !== next && chat.id && (chat.answering || chat.paused)) live.set(chat.id, chat);
+    live.delete(next.id);
+    chat = next;
+  }
+
+  const forChat = (id: string): Chat | undefined => (chat.id === id ? chat : live.get(id));
+
+  /** A chat out of view whose reply Go refused, or which ended, is no longer kept. */
+  function settle(c: Chat) {
+    if (c !== chat && !c.answering && !c.paused) live.delete(c.id);
+  }
   let view = $state<PaneView>('chat');
   let list = $state.raw<ChatInfo[]>([]);
 
@@ -66,8 +84,23 @@ export function createChatPane(io: ChatIO, deps: { space(): string | null; openP
   }
 
   return {
-    chat,
+    get chat() {
+      return chat;
+    },
     composer,
+    /** Go's `chat:event`, for whichever chat it is: the one shown or one replying out of view. */
+    event(e: ChatEvent) {
+      const to = forChat(e.chat);
+      to?.event(e);
+      if (to && to !== chat && !to.answering && !to.paused) live.delete(e.chat);
+    },
+    /** The chat holding `id`'s state, shown or replying out of view. */
+    forChat,
+    /** Whether `id`'s reply runs, or waits paused, out of view or shown. */
+    isReplying(id: string): boolean {
+      const found = forChat(id);
+      return Boolean(found && (found.answering || found.paused));
+    },
     get view() {
       return view;
     },
@@ -79,32 +112,39 @@ export function createChatPane(io: ChatIO, deps: { space(): string | null; openP
     },
     /** The list as shown: the open chat busy while it answers or waits paused, as its menu says. */
     get listed(): ChatInfo[] {
-      const open = chat.answering || chat.paused;
-      return open ? list.map((c) => (c.id === chat.id ? { ...c, busy: true } : c)) : list;
+      return list.map((c) => (this.isReplying(c.id) ? { ...c, busy: true } : c));
     },
     async send() {
       const space = deps.space();
       if (!space || !composer.canSend(chat.answering)) return;
       const id = await ensure();
+      // Go answers this chat, whichever is shown by then.
+      const c = chat;
       const draft = composer.draft();
-      chat.sent(draft);
+      c.sent(draft);
       composer.sent();
       const problem = await io.send(space, id, { text: draft.text, open: deps.openPage() ?? '', attach: draft.attach });
-      if (problem) chat.refused(wordProblem(problem));
+      if (problem) c.refused(wordProblem(problem));
+      settle(c);
     },
     async retry() {
       const space = deps.space();
-      if (!space || !chat.id) return;
-      chat.retrying();
-      const problem = await io.retry(space, chat.id, { text: '', open: deps.openPage() ?? '', attach: [] });
-      if (problem) chat.refused(wordProblem(problem));
+      // A reply running in this chat is not broken: nothing to retry.
+      if (!space || !chat.id || chat.answering) return;
+      const c = chat;
+      c.retrying();
+      const problem = await io.retry(space, c.id, { text: '', open: deps.openPage() ?? '', attach: [] });
+      if (problem) c.refused(wordProblem(problem));
+      settle(c);
     },
     async continue() {
       const space = deps.space();
       if (!space || !chat.id || !chat.paused) return;
-      chat.continuing();
-      const problem = await io.continue(space, chat.id);
-      if (problem) chat.continueRefused(wordProblem(problem));
+      const c = chat;
+      c.continuing();
+      const problem = await io.continue(space, c.id);
+      if (problem) c.continueRefused(wordProblem(problem));
+      settle(c);
     },
     async stop() {
       if (chat.id) await io.stop(chat.id);
@@ -117,14 +157,29 @@ export function createChatPane(io: ChatIO, deps: { space(): string | null; openP
     async openChat(id: string) {
       const space = deps.space();
       if (!space) return;
+      // The chat already shown, replying or not, stays as it is.
+      if (id === chat.id) {
+        view = 'chat';
+        return;
+      }
       await leavePaused();
+      const kept = live.get(id);
+      if (kept) {
+        show(kept);
+        view = 'chat';
+        return;
+      }
       const opened = await io.open(space, id);
-      chat.load(id, opened.records ?? [], opened.needsPicking ?? []);
+      const next = createChat();
+      next.load(id, opened.records ?? [], opened.needsPicking ?? []);
+      show(next);
       view = 'chat';
     },
     async newChat() {
       await leavePaused();
-      chat.start(await io.newId());
+      const next = createChat();
+      next.start(await io.newId());
+      show(next);
       view = 'chat';
     },
     async attach(kind: 'folder' | 'file' | 'picture') {
@@ -161,7 +216,9 @@ export function createChatPane(io: ChatIO, deps: { space(): string | null; openP
     async spaceChanged() {
       await leavePaused();
       list = [];
-      chat.start('');
+      const next = createChat();
+      next.start('');
+      show(next);
       view = view === 'agent' ? 'agent' : 'chat';
     },
   };

@@ -34,10 +34,12 @@ export function AddOnline(m: config$0.OnlineModel, key: string): $CancellablePro
 
 /**
  * CheckKey asks the service which models key can use, sending the key and
- * nothing else, to address only. The key is not kept.
+ * nothing else, to address only. The key is not kept. Nothing is sent
+ * before the user agrees: consent given before, or the box ticked in the
+ * form now (agreed).
  */
-export function CheckKey(service: string, address: string, key: string): $CancellablePromise<$models.CheckResult> {
-    return $Call.ByID(1476781034, service, address, key);
+export function CheckKey(service: string, address: string, key: string, agreed: boolean): $CancellablePromise<$models.CheckResult> {
+    return $Call.ByID(1476781034, service, address, key, agreed);
 }
 
 /**

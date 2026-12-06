@@ -30,9 +30,11 @@ export type PageAnswerDeps = {
   /** Every icon of the bundled and custom sets. */
   icons(): Promise<IconEntry[]>;
   readClosed(work: Omit<Extract<Work, { kind: 'read' }>, 'id'>): Promise<string>;
+  /** Resolves once the user's typing pauses. */
+  typingPause(): Promise<void>;
   /**
-   * Claims the open page: waits for a pause in typing, then, unless the page
-   * is locked, makes it read-only and saves it. Resolves with whether it is
+   * Claims the open page, after a pause in typing: unless the page is
+   * locked, makes it read-only and saves it. Resolves with whether it is
    * locked.
    */
   claimOpen(path: string): Promise<boolean>;
@@ -77,8 +79,14 @@ export function pageAnswers(deps: PageAnswerDeps) {
     claim: async (args: unknown) => {
       const { path, file } = args as ClaimArgs;
       if (file) return { locked: frontOf(file.source).front.settings.locked === true };
-      const open = deps.open();
-      if (!open || open.path !== path) throw new AnswerError(`${path} is no longer the open page; claim it again.`);
+      const stillOpen = () => {
+        const open = deps.open();
+        if (!open || open.path !== path) throw new AnswerError(`${path} is no longer the open page; claim it again.`);
+      };
+      stillOpen();
+      await deps.typingPause();
+      // Another page opened during the pause: its lock and its save are not this page's.
+      stillOpen();
       return { locked: await deps.claimOpen(path) };
     },
 

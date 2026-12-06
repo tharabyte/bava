@@ -14,6 +14,26 @@ import (
 	"github.com/tharabyte/bava/internal/agent"
 )
 
+// StillEditing makes each tool refuse once on says editing is no longer
+// allowed: turned off in AI settings while a reply runs, its next change is
+// refused rather than made.
+func StillEditing(tools []agent.Tool, on func() bool) []agent.Tool {
+	out := make([]agent.Tool, len(tools))
+	for i, t := range tools {
+		handle := t.Handle
+		t.Handle = func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			if !on() {
+				return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{
+					Text: "Editing pages was turned off in AI settings. Answer without changing pages.",
+				}}}, nil
+			}
+			return handle(ctx, req)
+		}
+		out[i] = t
+	}
+	return out
+}
+
 // ModelTools is the menu a model gets: the same tools, descriptions,
 // schemas and refusals as the user's agent, run as holder so claims and
 // changes are the reply's own. The tools that change pages are on it only

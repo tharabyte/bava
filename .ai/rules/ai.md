@@ -33,15 +33,26 @@ debounce and goldens.
 
 ## Consent is one general statement
 In AI settings, before the first online model, with an unticked box; no
-company named, nothing asked per message.
+company named, nothing asked per message. Nothing reaches an online service
+before the box is ticked or consent was given, not even a key to check: Go
+refuses `CheckKey` without it.
+
+## A reply reads settings as it goes
+Editing, online models and consent are read at each tool call and model
+turn, never once at the start. Editing turned off: the edit tools refuse and
+the chats' claims are given back; the reply carries on reading. Consent
+withdrawn, or its online model removed: the reply stops at once with a note.
 
 ## The model asks, bava acts
 The model only names tools from bava's fixed menu; bava runs them. It changes
 only a page it has claimed: claiming makes the page read-only for the user
 before the AI reads it, so nothing is merged; a change to an unclaimed or
 locked page is refused. Claims live in memory and end on release, at the end
-of a reply, or on the user's Stop; never on a timer. Nothing is removed for
-good: Trash, never emptied by the AI.
+of a reply, on the user's Stop, or when no agent is left connected; never on
+a timer. An agent session is never closed for being idle. A page is claimed by its path as the
+disk spells it (`Space.Spelt`), so `notes.md` and the open `Notes.md` are one
+claim on a disk that ignores case. Nothing is removed for good: Trash, never
+emptied by the AI.
 
 ## Organising goes through the Files tree's code
 The AI's new folders, renames, moves and Trash are asked of the window

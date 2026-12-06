@@ -88,6 +88,15 @@ describe('a model on this computer', () => {
     expect(m.problem).toContain('nothing answered');
   });
 
+  // The call to Go failing outright left the button on Connecting... for good.
+  it('a Connect that fails outright says why, and can be tried again', async () => {
+    const s = store({ localApp: 'ollama', localAddress: 'http://localhost:11434' });
+    const m = createLocalModel(io({ connect: vi.fn(async () => Promise.reject(new Error('the window lost Go'))) }), s);
+    await m.connect();
+    expect(m.state).toBe('failed');
+    expect(m.problem).toBe('Connect did not finish. Try again.');
+  });
+
   it('is set up once an address and a model are saved', () => {
     expect(createLocalModel(io(), store()).setUp).toBe(false);
     expect(createLocalModel(io(), store({ localApp: 'ollama', localAddress: 'http://localhost:11434', localModel: 'qwen3:8b' })).setUp).toBe(true);

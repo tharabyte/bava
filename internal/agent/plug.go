@@ -67,6 +67,9 @@ type PlugOptions struct {
 	Step func(Step)
 	// Changed hears the status change (an agent connecting or going).
 	Changed func(Status)
+	// Claims are given back the agent's pages once no agent is connected:
+	// nothing else would end them.
+	Claims *Claims
 }
 
 // Plug runs the server as AI settings say: on or off, on which port, with
@@ -74,6 +77,9 @@ type PlugOptions struct {
 type Plug struct {
 	opts   PlugOptions
 	server *Server
+	// configuring puts each Configure in turn: two at once each started a
+	// listener, and only one was ever closed.
+	configuring sync.Mutex
 
 	mu       sync.Mutex
 	on       bool
@@ -94,6 +100,9 @@ func NewPlug(opts PlugOptions) *Plug {
 	}
 	p.server.Guard(p.guard)
 	p.server.OnSessions(func() {
+		if p.opts.Claims != nil && p.server.Connected() == 0 {
+			p.opts.Claims.ReleaseHolder(Agent)
+		}
 		if p.opts.Changed != nil {
 			p.opts.Changed(p.Status())
 		}
@@ -104,6 +113,8 @@ func NewPlug(opts PlugOptions) *Plug {
 // Configure turns the plug on or off, on port, offering the tools that
 // change pages only when editing.
 func (p *Plug) Configure(allow bool, port int, editing bool) Status {
+	p.configuring.Lock()
+	defer p.configuring.Unlock()
 	p.mu.Lock()
 	wasOn, oldPort := p.on, p.port
 	p.editing = editing

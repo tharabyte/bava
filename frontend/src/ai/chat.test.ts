@@ -135,6 +135,24 @@ describe('a chat in the pane', () => {
     }
   });
 
+  // Reopened, an old chat's past pages went into the next reply's summary.
+  it('reopened, its past replies add nothing to the next summary', () => {
+    const chat = createChat();
+    const at = '2026-11-29T10:00:00Z';
+    chat.load('c1', [
+      { v: 1, kind: 'user', at, text: 'Make two' },
+      { v: 1, kind: 'step', at, step: { id: 'a', tool: 'create_page', state: 'done', subject: 'Old one' } },
+      { v: 1, kind: 'step', at, step: { id: 'b', tool: 'create_page', state: 'done', subject: 'Old two' } },
+      { v: 1, kind: 'reply', at, text: 'Made.', done: { sent: 1, received: 1, prompt: 1, stopped: false, stepLimit: false } },
+    ] as ChatRecord[], []);
+    chat.sent({ text: 'One more', attach: [] });
+    chat.event(ev({ kind: 'step', step: { id: 'n', tool: 'create_page', state: 'done', subject: 'New' } }));
+    chat.event(ev({ kind: 'done', done: { sent: 1, received: 1, prompt: 1, stopped: false, stepLimit: false } }));
+    const summaries = chat.items.filter((i) => i.kind === 'summary');
+    expect(summaries).toHaveLength(1);
+    if (summaries[0]?.kind === 'summary') expect(summaries[0].summary.created.map((r) => r.name)).toEqual(['New']);
+  });
+
   it('an old chat’s folder needs picking', () => {
     const records: ChatRecord[] = [
       { v: 1, kind: 'user', at: '2026-11-29T10:00:00Z', text: 'What does it do?', attach: [{ kind: 'folder', name: 'orders-service', path: '/src/orders-service' }] },

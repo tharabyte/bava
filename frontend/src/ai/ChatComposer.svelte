@@ -90,6 +90,8 @@
           return;
         }
       }
+      // Every chip fits: the row shows them all, and the list of them closes.
+      moreOpen = false;
     });
   });
 

@@ -104,9 +104,10 @@ func main() {
 	})
 	// The plug a user's own agent connects to, off until AI settings turn it on.
 	plug := agent.NewPlug(agent.PlugOptions{
-		Safe: secrets.System(),
-		Look: agent.LookTools(asker),
-		Edit: agent.EditTools(asker, claims),
+		Safe:   secrets.System(),
+		Look:   agent.LookTools(asker),
+		Edit:   agent.EditTools(asker, claims),
+		Claims: claims,
 		Step: func(step agent.Step) {
 			if w := current.Load(); w != nil {
 				w.Event.Emit(app.AgentStepEvent, step)
@@ -171,6 +172,7 @@ func main() {
 			ChooseFiles:    answers.chooseFiles,
 			ChooseSave:     answers.chooseSave,
 			Access:         grants,
+			SettingsSaved:  app.ChatSettingsHook(chats),
 		})),
 		application.NewService(app.NewSpaceService(app.SpaceServiceOptions{
 			Reveal: func(path string, selectFile bool) error {

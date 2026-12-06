@@ -6,6 +6,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -285,6 +286,70 @@ func TestPlugCountsOnlyAgentsThatIntroducedThemselves(t *testing.T) {
 			t.Fatalf("told %d connected with one agent introduced (%q)", s.Connected, p.Sessions())
 		case <-deadline:
 			t.Fatalf("never told 1 connected (now %d: %q)", p.Status().Connected, p.Sessions())
+		}
+	}
+}
+
+// With no agent left, the pages the agent claimed are given back: nothing
+// else would end them.
+func TestPlugGivesBackTheAgentsPagesWhenNoAgentIsLeft(t *testing.T) {
+	claims := NewClaims(nil)
+	changed := make(chan Status, 8)
+	p := NewPlug(PlugOptions{Safe: secrets.NewMemory(), Claims: claims, Changed: func(s Status) {
+		select {
+		case changed <- s:
+		default:
+		}
+	}})
+	t.Cleanup(func() { p.Configure(false, 0, false) })
+	status := p.Configure(true, freePort(t), true)
+	session := plugSession(t, status, nil)
+	_ = claims.Take("Notes.md")
+	_ = claims.TakeFor("chat:a", "Plan.md")
+	deadline := time.Now().Add(5 * time.Second)
+	for p.Status().Connected != 1 {
+		if time.Now().After(deadline) {
+			t.Fatal("never connected")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if held := claims.Held(); len(held) != 2 {
+		t.Fatalf("held while connected: %v", held)
+	}
+	_ = session.Close()
+	for !slices.Equal(claims.Held(), []string{"Plan.md"}) {
+		if time.Now().After(deadline) {
+			t.Fatalf("held with no agent left: %v", claims.Held())
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// Two port changes at once left a listener nobody would close.
+func TestPlugPortChangesAtOnceLeaveOneListener(t *testing.T) {
+	p := newPlug(t, nil, nil)
+	held := func(port int) bool {
+		ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+		if err != nil {
+			return true
+		}
+		_ = ln.Close()
+		return false
+	}
+	for range 20 {
+		a, b := freePort(t), freePort(t)
+		var wg sync.WaitGroup
+		wg.Add(2)
+		go func() { defer wg.Done(); p.Configure(true, a, false) }()
+		go func() { defer wg.Done(); p.Configure(true, b, false) }()
+		wg.Wait()
+		on := p.Status()
+		other := a
+		if strings.HasSuffix(on.Address, fmt.Sprintf(":%d/bava", a)) {
+			other = b
+		}
+		if held(other) {
+			t.Fatalf("both ports held; the plug says %s", on.Address)
 		}
 	}
 }

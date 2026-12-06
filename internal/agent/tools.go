@@ -65,6 +65,15 @@ func EditTools(page asking, claims *Claims) []Tool {
 	}, append(changeTools(e), OrganiseTools(page, claims)...)...)
 }
 
+// spelt is p as the Space's folders hold it, so a page spelt another way on
+// a disk that ignores case is one page to the claims and the page on screen.
+func spelt(s space.Space, p string) string {
+	if got, err := s.Spelt(p); err == nil {
+		return got
+	}
+	return filepath.ToSlash(filepath.Clean(p))
+}
+
 // pageAt is a page of the open Space, as the Space allows it.
 type pageAt struct {
 	space  space.Space
@@ -88,7 +97,7 @@ func (l look) pagePath(ctx context.Context, p string) (pageAt, error) {
 	if err != nil {
 		return pageAt{}, refuse("%s", spaceRefusal(err, p))
 	}
-	at := pageAt{space: s, path: filepath.ToSlash(filepath.Clean(p)), source: source}
+	at := pageAt{space: s, path: spelt(s, p), source: source}
 	if open != nil && open.Path == at.path {
 		return at, nil
 	}
@@ -146,6 +155,9 @@ func heldRefusal(path string, held *HeldError) error {
 
 func (e edit) releasePage(ctx context.Context, in pathIn) (string, error) {
 	path := filepath.ToSlash(filepath.Clean(in.Path))
+	if s, _, err := e.space(ctx); err == nil {
+		path = spelt(s, in.Path)
+	}
 	if !e.claims.ReleaseFor(HolderOf(ctx), path) {
 		return fmt.Sprintf("%s was not claimed.", path), nil
 	}

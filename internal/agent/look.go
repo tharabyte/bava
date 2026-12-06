@@ -246,7 +246,7 @@ func (l look) readPage(ctx context.Context, in pathIn) (string, error) {
 	if err != nil {
 		return "", refuse("%s", spaceRefusal(err, in.Path))
 	}
-	path := filepath.ToSlash(filepath.Clean(in.Path))
+	path := spelt(s, in.Path)
 	if open == nil || open.Path != path {
 		return l.closedPageText(ctx, path, source)
 	}

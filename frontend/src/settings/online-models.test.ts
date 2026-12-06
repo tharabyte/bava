@@ -74,6 +74,37 @@ describe('online models in AI settings', () => {
     expect(s.active).toBe('local');
   });
 
+  // The key edited while it was being checked: the check's answer is dropped,
+  // and the form stayed on Checking... for good.
+  it('a key edited mid-check leaves Checking', async () => {
+    let answer: (a: { models: string[]; rooms: Record<string, number>; problem: string; cause: string }) => void = () => {};
+    const m = createOnlineModels(io({ checkKey: vi.fn(() => new Promise<{ models: string[]; rooms: Record<string, number>; problem: string; cause: string }>((done) => (answer = done))) }), store({ consent: true }));
+    await m.startAdding();
+    m.form.pickService('anthropic');
+    m.form.key = 'sk-x';
+    const checking = m.form.check();
+    expect(m.form.checking).toBe(true);
+    m.form.key = 'sk-y';
+    answer({ models: ['claude-x'], rooms: {}, problem: '', cause: '' });
+    await checking;
+    expect(m.form.checking).toBe(false);
+    expect(m.form.models).toEqual([]);
+  });
+
+  // Nothing reaches an online service before the user agrees.
+  it('checks a key only once the box is ticked, or consent was given', async () => {
+    const fake = io();
+    const m = createOnlineModels(fake, store({ consent: false }));
+    await m.startAdding();
+    m.form.pickService('anthropic');
+    m.form.key = 'sk-x';
+    await m.form.check();
+    expect(fake.checkKey).not.toHaveBeenCalled();
+    m.form.agreed = true;
+    await m.form.check();
+    expect(fake.checkKey).toHaveBeenCalledWith('anthropic', 'https://api.anthropic.com', 'sk-x', true);
+  });
+
   it('picking a service fills its address', async () => {
     const m = createOnlineModels(io(), store());
     await m.startAdding();
@@ -89,9 +120,10 @@ describe('online models in AI settings', () => {
     await m.startAdding();
     m.form.pickService('openai');
     m.form.key = 'sk-x';
+    m.form.agreed = true;
     expect(fake.checkKey).not.toHaveBeenCalled();
     await m.form.check();
-    expect(fake.checkKey).toHaveBeenCalledWith('openai', 'https://api.openai.com/v1', 'sk-x');
+    expect(fake.checkKey).toHaveBeenCalledWith('openai', 'https://api.openai.com/v1', 'sk-x', true);
     expect(m.form.models).toEqual(['claude-x', 'claude-y']);
     expect(m.form.model).toBe('claude-x');
   });
@@ -103,7 +135,9 @@ describe('online models in AI settings', () => {
     m.form.pickService('anthropic');
     m.form.key = 'sk-x';
     m.form.name = 'Work account';
+    m.form.agreed = true;
     await m.form.check();
+    m.form.agreed = false;
     expect(m.form.needsConsent).toBe(true);
     expect(m.form.canAdd).toBe(false);
     m.form.agreed = true;

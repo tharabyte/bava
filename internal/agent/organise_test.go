@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -235,4 +236,51 @@ func onlySkipped(asked []organiseArgs) bool {
 		}
 	}
 	return true
+}
+
+// A refusal waited for the window to answer its notice, up to two minutes
+// when the window was busy moving pages. The notice needs no answer.
+func TestARefusalAnswersAtOnceWhileTheWindowIsBusy(t *testing.T) {
+	// The window answers where the Space is, and nothing else.
+	root := lookSpace(t)
+	var told []Ask
+	var mu sync.Mutex
+	var asker *Asker
+	asker = NewAsker(func(a Ask) bool {
+		if a.Kind == askSpace {
+			go func() { raw, _ := json.Marshal(spaceAnswer{Root: root}); asker.Answer(a.ID, string(raw), "") }()
+			return true
+		}
+		mu.Lock()
+		told = append(told, a)
+		mu.Unlock()
+		return true
+	}, time.Minute)
+	claims := NewClaims(nil)
+	_ = claims.TakeFor("chat:1", "Notes.md")
+	var rename Tool
+	for _, tool := range OrganiseTools(asker, claims) {
+		if tool.Def.Name == "rename" {
+			rename = tool
+		}
+	}
+	raw, _ := json.Marshal(map[string]any{"path": "Notes.md", "name": "x"})
+	done := make(chan struct{})
+	go func() {
+		_, _ = rename.Handle(context.Background(), &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: "rename", Arguments: raw}})
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the refusal waited for the window")
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(told) != 1 || told[0].Args.(organiseArgs).Op != opSkipped {
+		t.Fatalf("told %+v", told)
+	}
+	if asker.waitingCount() != 0 {
+		t.Fatal("the notice is still waiting for an answer")
+	}
 }

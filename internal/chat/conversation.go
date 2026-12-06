@@ -41,8 +41,11 @@ type Settings struct {
 	Key     string
 	Room    int
 	Editing bool
-	System  string
-	Extra   []agent.Tool
+	// Editable says whether editing is still allowed, asked at each change;
+	// nil leaves Editing as it was when the reply began.
+	Editable func() bool
+	System   string
+	Extra    []agent.Tool
 }
 
 func (c *Conversation) now() time.Time {
@@ -78,7 +81,7 @@ func (c *Conversation) Send(ctx context.Context, out Outgoing, set Settings) (Re
 	}
 	message := provider.Message{Role: provider.RoleUser, Content: append([]provider.Part{{Type: provider.PartText, Text: userText(user)}}, out.Parts...)}
 	res := r.Reply(ctx, Request{
-		Chat: c.ID, Address: set.Address, Model: set.Model, Online: set.Online, Service: set.Service, Key: set.Key, Editing: set.Editing, System: set.System,
+		Chat: c.ID, Address: set.Address, Model: set.Model, Online: set.Online, Service: set.Service, Key: set.Key, Editing: set.Editing, Editable: set.Editable, System: set.System,
 		History: History(recs), Message: message, Extra: set.Extra,
 	})
 	return res, c.keepReply(res)
@@ -134,7 +137,7 @@ func (c *Conversation) Retry(ctx context.Context, set Settings, parts []provider
 	r := c.replier()
 	message := provider.Message{Role: provider.RoleUser, Content: append([]provider.Part{{Type: provider.PartText, Text: userText(recs[last])}}, parts...)}
 	res := r.Reply(ctx, Request{
-		Chat: c.ID, Address: set.Address, Model: set.Model, Online: set.Online, Service: set.Service, Key: set.Key, Editing: set.Editing, System: set.System,
+		Chat: c.ID, Address: set.Address, Model: set.Model, Online: set.Online, Service: set.Service, Key: set.Key, Editing: set.Editing, Editable: set.Editable, System: set.System,
 		History: historyBefore(recs, last), Message: message, Extra: set.Extra,
 	})
 	return res, c.keepReply(res)
@@ -166,7 +169,7 @@ func (c *Conversation) Continue(ctx context.Context, set Settings) (Result, erro
 		}
 	}
 	res := r.Reply(ctx, Request{
-		Chat: c.ID, Address: set.Address, Model: set.Model, Online: set.Online, Service: set.Service, Key: set.Key, Editing: set.Editing, System: set.System,
+		Chat: c.ID, Address: set.Address, Model: set.Model, Online: set.Online, Service: set.Service, Key: set.Key, Editing: set.Editing, Editable: set.Editable, System: set.System,
 		History: History(recs), Message: message, Extra: set.Extra,
 	})
 	return res, c.keepReply(res)

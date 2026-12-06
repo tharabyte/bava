@@ -8,6 +8,8 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+
+	"golang.org/x/text/unicode/norm"
 )
 
 // Dir is the hidden folder a Space keeps its own data in.
@@ -175,6 +177,44 @@ func (s Space) resolve(p string) (string, error) {
 		}
 	}
 	return rel, nil
+}
+
+// Spelt is p, cleaned, with each name as its folder holds it. On a disk
+// that opens a name in any case, `notes.md` and `Notes.md` are one page, and
+// whatever compares pages by path (claims, the page on screen) must see one
+// name. A name the folder does not hold stays as given.
+func (s Space) Spelt(p string) (string, error) {
+	rel, err := clean(p)
+	if err != nil || rel == "" {
+		return rel, err
+	}
+	parts := strings.Split(rel, "/")
+	for i := range parts {
+		dir := s.abs(strings.Join(parts[:i], "/"))
+		if _, err := os.Lstat(filepath.Join(dir, parts[i])); err != nil {
+			break
+		}
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			break
+		}
+		exact := false
+		folded := ""
+		for _, e := range entries {
+			if e.Name() == parts[i] {
+				exact = true
+				break
+			}
+			// Case and Unicode form both ignored, as the Mac's disk ignores them.
+			if folded == "" && strings.EqualFold(norm.NFC.String(e.Name()), norm.NFC.String(parts[i])) {
+				folded = e.Name()
+			}
+		}
+		if !exact && folded != "" {
+			parts[i] = folded
+		}
+	}
+	return strings.Join(parts, "/"), nil
 }
 
 // replaces reports whether moving from onto to would replace another file:

@@ -87,6 +87,9 @@ test.describe('settings changed', () => {
     await form.locator('.bava-select-trigger').first().click();
     await page.locator(".bava-select-item[data-value='openai']").click();
     await form.locator('[data-online-key]').fill('many');
+    // Nothing reaches the service before the box is ticked.
+    await expect(form.locator('[data-online-check]')).toBeDisabled();
+    await form.locator('[data-consent-box]').check();
     await form.locator('[data-online-check]').click();
     const field = form.locator('.bava-combobox-input');
     await expect(field).toHaveValue('model-01');

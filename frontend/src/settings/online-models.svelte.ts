@@ -15,7 +15,8 @@ export type CheckResult = { models: string[] | null; rooms: Record<string, numbe
 /** Go's ModelService, as settings need it. */
 export type OnlineIO = {
   services(): Promise<Service[]>;
-  checkKey(service: string, address: string, key: string): Promise<CheckResult>;
+  /** `agreed`: the consent box is ticked in the form now. */
+  checkKey(service: string, address: string, key: string, agreed: boolean): Promise<CheckResult>;
   add(model: OnlineModel, key: string): Promise<{ id: string; kept: boolean; problem: string }>;
   /** Why the safe kept the key, or ''. */
   remove(id: string): Promise<string>;
@@ -54,8 +55,10 @@ function createForm(services: () => Service[], consented: () => boolean, io: Onl
   // A check answered after the key or the address changed is dropped.
   let asked = 0;
 
+  // A check under way is dropped with what it would have answered.
   const forget = () => {
     asked += 1;
+    checking = false;
     models = [];
     model = '';
     problem = '';
@@ -110,6 +113,10 @@ function createForm(services: () => Service[], consented: () => boolean, io: Onl
     get checking() {
       return checking;
     },
+    /** Check key can go: a key and an address, and the user has agreed. */
+    get canCheck() {
+      return key !== '' && address !== '' && !checking && (consented() || agreed);
+    },
     /** The consent statement shows the first time only. */
     get needsConsent() {
       return !consented();
@@ -127,10 +134,11 @@ function createForm(services: () => Service[], consented: () => boolean, io: Onl
       forget();
     },
     async check() {
-      if (!key || !address) return;
+      // Nothing reaches an online service before the user agrees.
+      if (!this.canCheck) return;
       const ask = ++asked;
       checking = true;
-      const answer = await io.checkKey(service, address, key);
+      const answer = await io.checkKey(service, address, key, agreed);
       if (ask !== asked) return;
       checking = false;
       problem = answer.problem;

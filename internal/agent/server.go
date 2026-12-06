@@ -38,6 +38,8 @@ type Server struct {
 	introduced map[*mcp.ServerSession]bool
 	// telling puts each count heard in turn, read as it is told.
 	telling sync.Mutex
+	// idle closes a session after this long without a call; zero, never.
+	idle time.Duration
 
 	mu    sync.Mutex
 	code  string
@@ -142,7 +144,7 @@ func (s *Server) Start(port int, code string) error {
 		}
 		return fmt.Errorf("port %d: %w", port, err)
 	}
-	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return s.mcp }, nil)
+	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return s.mcp }, &mcp.StreamableHTTPOptions{SessionTimeout: s.idle})
 	guarded := auth.RequireBearerToken(s.verify, &auth.RequireBearerTokenOptions{AllowMissingExpiration: true})(handler)
 	mux := http.NewServeMux()
 	mux.Handle(Path, guarded)

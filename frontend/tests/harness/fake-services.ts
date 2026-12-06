@@ -1069,7 +1069,7 @@ export function createFakes(first: FakeSpace = seedSpace()) {
           { id: 'other', name: 'Other', address: '', format: 'common' },
         ];
       },
-      async CheckKey(_service: string, _address: string, key: string) {
+      async CheckKey(_service: string, _address: string, key: string, _agreed = false) {
         if (key === 'bad') return { models: [], rooms: {}, problem: 'badKey', cause: 'the service answered 401' };
         // A key some services answer with a long list of models.
         if (key === 'many') return { models: Array.from({ length: 60 }, (_, i) => `model-${String(i + 1).padStart(2, '0')}`), rooms: {}, problem: '', cause: '' };

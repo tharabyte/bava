@@ -82,6 +82,16 @@ func (a *Asker) Ask(ctx context.Context, kind string, args any) (json.RawMessage
 	}
 }
 
+// Tell sends the page a notice that needs no answer, and does not wait:
+// whatever the page answers is dropped.
+func (a *Asker) Tell(kind string, args any) {
+	a.mu.Lock()
+	a.next++
+	id := "tell-" + strconv.FormatUint(a.next, 10)
+	a.mu.Unlock()
+	a.emit(Ask{ID: id, Kind: kind, Args: args})
+}
+
 // wait is how long a question of this kind waits for its answer.
 func (a *Asker) wait(kind string) time.Duration {
 	if kind == askOrganise {

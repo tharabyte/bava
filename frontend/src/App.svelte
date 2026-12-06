@@ -563,8 +563,8 @@
   const onlineModels = createOnlineModels(
     {
       services: async () => ((await ModelService.Services()) ?? []) as Service[],
-      checkKey: async (service, address, key) => {
-        const r = await ModelService.CheckKey(service, address, key);
+      checkKey: async (service, address, key, agreed) => {
+        const r = await ModelService.CheckKey(service, address, key, agreed);
         return { models: r.models ?? [], rooms: (r.rooms ?? {}) as Record<string, number>, problem: r.problem, cause: r.cause };
       },
       add: (model, key) => ModelService.AddOnline(model, key),
@@ -688,7 +688,7 @@
   /** A change applied for the AI: counted in the summary of whoever made it. */
   function recordChange(holder: string, path: string, report: { applied: string[]; refused: string[] }) {
     if (holder === 'agent') roundSummary.record(path, report);
-    else if (holder === `chat:${chatPane.chat.id}`) chatPane.chat.changed(path, report);
+    else if (holder.startsWith('chat:')) chatPane.forChat(holder.slice('chat:'.length))?.changed(path, report);
   }
 
   /** View ▸ Ask AI About Selection: the pane open, the selection attached, the cursor in the box. */
@@ -755,8 +755,9 @@
   /** The plug follows AI settings: allowed or not, its port, whether the AI may edit. */
   async function configureAgent() {
     try {
-      const status = await AgentService.Configure(settingsState.allowAgents, settingsState.agentPort, settingsState.allowAIEdits);
-      agentView.status(status as AgentStatus);
+      await agentView.configure(
+        async () => (await AgentService.Configure(settingsState.allowAgents, settingsState.agentPort, settingsState.allowAIEdits)) as AgentStatus,
+      );
     } catch (error) {
       void report(error, 'agent-configure');
     }
@@ -4278,7 +4279,7 @@
     // A chat's reply: its words, steps, notes and end.
     const offChat = Events.On('chat:event', (event) => {
       const e = event.data as ChatEvent;
-      chatPane.chat.event(e);
+      chatPane.event(e);
       if (e.kind === 'done' && space.root) void space.refresh();
     });
     // A page the agent created arrives claimed: the tree is read again to show it.
@@ -4321,7 +4322,7 @@
           }));
           const holder = args.holder ?? 'agent';
           if (holder === 'agent') roundSummary.organised(args, answer);
-          else if (holder === `chat:${chatPane.chat.id}`) chatPane.chat.organised(args, answer);
+          else if (holder.startsWith('chat:')) chatPane.forChat(holder.slice('chat:'.length))?.organised(args, answer);
           return answer;
         },
         // Claiming the open page: the user's words saved first, then read-only.
@@ -4356,8 +4357,8 @@
           if (answer.file) recordChange(holder, path, answer.report);
           return answer;
         },
+        typingPause: () => waitForPause(() => lastEditAt, TYPING_PAUSE),
         claimOpen: async (path) => {
-          await waitForPause(() => lastEditAt, TYPING_PAUSE);
           if (docPane?.pageLocked()) return true;
           claims.holdNow(path);
           if (doc.dirty) await save();

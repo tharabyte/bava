@@ -34,6 +34,9 @@ type FileServiceOptions struct {
 	// one: the smoke test build takes its answers from the scenario. Nil
 	// shows the native picker.
 	ChooseFiles func(kind string) ([]string, error)
+	// SettingsSaved hears the settings once written, so what runs (a chat's
+	// reply) follows them. Nil tells no one.
+	SettingsSaved func(config.Settings)
 	// ChooseSave answers the save dialog instead of showing the native one,
 	// as ChooseFiles does the media picker. Nil shows the native dialog.
 	ChooseSave func(suggestedName string) (string, error)
@@ -183,6 +186,9 @@ func (s *FileService) SaveSettings(settings config.Settings) string {
 	}
 	if err := config.SaveTo(path, settings); err != nil {
 		return err.Error()
+	}
+	if s.options.SettingsSaved != nil {
+		s.options.SettingsSaved(settings)
 	}
 	return ""
 }

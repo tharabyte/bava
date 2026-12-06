@@ -13,6 +13,7 @@
   import Tooltip from '../components/Tooltip.svelte';
   import type { MenuNode } from '../canvas/context-menu';
   import { t } from '../i18n/t';
+  import { paneMenu } from './pane-menu';
   import AISetup from './AISetup.svelte';
   import ChatComposer from './ChatComposer.svelte';
   import ChatError from './ChatError.svelte';
@@ -61,26 +62,13 @@
     return first?.kind === 'user' ? first.text.split('\n')[0] : t('chat.newTitle');
   });
 
-  const menu: MenuNode[] = $derived([
-    ...(mode === 'agent' ? [{ kind: 'item' as const, id: 'chat', label: t('chat.menu.chat'), keys: '' }] : []),
-    ...(mode !== 'agent' ? [{ kind: 'item' as const, id: 'agent', label: t('chat.menu.agent'), keys: '' }] : []),
-    { kind: 'separator' as const },
-    { kind: 'item' as const, id: 'settings', label: t('chat.menu.settings'), keys: '' },
-    // A chat with messages can be deleted, once it is not replying or holding pages.
-    ...(mode === 'chat' && pane.chat.id && pane.chat.items.length > 0
-      ? [
-          { kind: 'separator' as const },
-          {
-            kind: 'item' as const,
-            id: 'delete',
-            label: t('chat.delete'),
-            keys: '',
-            disabled: pane.chat.answering || pane.chat.paused,
-            ...(pane.chat.answering || pane.chat.paused ? { note: t('chat.delete.busy') } : {}),
-          },
-        ]
-      : []),
-  ]);
+  const menu = $derived(
+    paneMenu({
+      mode,
+      canChat: model !== '',
+      chat: pane.chat.id ? { messages: pane.chat.items.length > 0, busy: pane.chat.answering || pane.chat.paused } : null,
+    }),
+  );
 
   // A reply arriving keeps the newest words in view.
   $effect(() => {

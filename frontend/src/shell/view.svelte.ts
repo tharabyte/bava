@@ -7,14 +7,12 @@
  *
  * All of it is per-viewer convenience, stored in localStorage behind guards.
  */
+import { browserStorage, type BrowserStorage } from './browser-storage';
 export const VIEW_STATE_KEY = 'bava.view';
 
 export type ViewMode = 'document' | 'both' | 'canvas';
 
-export type ViewStorage = {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-};
+export type ViewStorage = BrowserStorage;
 
 type Persisted = {
   mode: ViewMode;
@@ -69,7 +67,7 @@ function parse(raw: string | null): Persisted {
 }
 
 export function createViewState(options: { storage?: ViewStorage } = {}) {
-  const storage = options.storage ?? safeLocalStorage();
+  const storage = options.storage ?? browserStorage();
 
   let state = $state.raw<Persisted>(read());
 
@@ -138,10 +136,3 @@ export function createViewState(options: { storage?: ViewStorage } = {}) {
 }
 
 export type ViewState = ReturnType<typeof createViewState>;
-
-function safeLocalStorage(): ViewStorage {
-  return {
-    getItem: (key) => globalThis.localStorage.getItem(key),
-    setItem: (key, value) => globalThis.localStorage.setItem(key, value),
-  };
-}

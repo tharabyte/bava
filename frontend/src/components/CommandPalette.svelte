@@ -15,6 +15,7 @@
   import { pressAway } from './press-away';
   import { t } from '../i18n/t';
   import type { PaletteGroup } from '../shell/palette';
+  import { composing } from '../shell/keys';
 
   type Props = {
     query: string;
@@ -50,6 +51,8 @@
   });
 
   function keydown(event: KeyboardEvent) {
+    // Keys an input method is composing with are its own.
+    if (composing(event)) return;
     if (event.key === 'Escape') {
       event.preventDefault();
       onClose();

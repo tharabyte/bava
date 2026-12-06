@@ -7,7 +7,7 @@
     { "do": "menu", "target": "file.openSpace" },
     { "do": "wait", "target": "[data-path='First page.md']" },
     { "do": "menu", "target": "file.newFolder" },
-    { "do": "wait", "target": "input.rename" },
+    { "do": "wait", "target": "input.rename:focus" },
     { "do": "type", "text": "Imported" },
     { "do": "key", "text": "Enter" },
     { "do": "wait", "target": "[data-path='Imported']" },

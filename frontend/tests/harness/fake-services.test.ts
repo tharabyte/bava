@@ -7,7 +7,7 @@ import { seedSpace } from '../fixtures/space';
 // call with no fake behind it would fail at a screen, far from its cause.
 describe('the stand-in Go side', () => {
   const fakes = createFakes(seedSpace());
-  const services = ['ExportService', 'FileService', 'LogService', 'MenuService', 'RenderService', 'SpaceService'] as const;
+  const services = Object.keys(real).filter((k) => k.endsWith('Service')) as (keyof typeof real & keyof typeof fakes)[];
 
   it.each(services)('%s has a fake for every bound method', (service) => {
     const methods = Object.keys(real[service]).filter((name) => typeof (real[service] as Record<string, unknown>)[name] === 'function');

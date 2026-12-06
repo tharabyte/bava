@@ -4,10 +4,12 @@ import type { RenderResult } from './render.svelte';
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
-  const promise = new Promise<T>((r) => {
+  let reject!: (cause: unknown) => void;
+  const promise = new Promise<T>((r, j) => {
     resolve = r;
+    reject = j;
   });
-  return { promise, resolve };
+  return { promise, resolve, reject };
 }
 
 const ok = (svg: string): RenderResult => ({ svg, errors: [] });
@@ -255,7 +257,7 @@ describe('render client layout options', () => {
     const client = createRenderClient({ send, engine: 'tala' });
     client.request('a -> b', { engine: 'dagre', direction: 'right' });
     await vi.advanceTimersByTimeAsync(DEBOUNCE_MS);
-    expect(send).toHaveBeenCalledWith('a -> b', 'dagre', 'right');
+    expect(send).toHaveBeenCalledWith('a -> b', 'dagre', 'right', expect.any(AbortSignal));
   });
 
   it('falls back to its own engine and no direction', async () => {
@@ -263,6 +265,59 @@ describe('render client layout options', () => {
     const client = createRenderClient({ send, engine: 'elk' });
     client.request('a');
     await vi.advanceTimersByTimeAsync(DEBOUNCE_MS);
-    expect(send).toHaveBeenCalledWith('a', 'elk', '');
+    expect(send).toHaveBeenCalledWith('a', 'elk', '', expect.any(AbortSignal));
+  });
+
+  // A render nobody wants any more stops in Go, rather than running on and
+  // keeping the computer busy.
+  it('a newer edit cancels the render still running', async () => {
+    const first = deferred<RenderResult>();
+    const signals: AbortSignal[] = [];
+    const send = vi.fn((_s: string, _e: string, _d: string, signal: AbortSignal) => {
+      signals.push(signal);
+      return signals.length === 1 ? first.promise : Promise.resolve(ok('<svg>second</svg>'));
+    });
+    const client = createRenderClient({ send });
+    client.request('first');
+    await vi.advanceTimersByTimeAsync(DEBOUNCE_MS);
+    expect(signals[0].aborted).toBe(false);
+    client.request('second');
+    expect(signals[0].aborted).toBe(true);
+    await vi.advanceTimersByTimeAsync(DEBOUNCE_MS);
+    expect(client.state.svg).toBe('<svg>second</svg>');
+    expect(client.state.failure).toBeNull();
+  });
+
+  it('cancel() stops the running render and the one queued, and says nothing', async () => {
+    const first = deferred<RenderResult>();
+    const signals: AbortSignal[] = [];
+    const send = vi.fn((_s: string, _e: string, _d: string, signal: AbortSignal) => {
+      signals.push(signal);
+      signal.addEventListener('abort', () => first.reject(new Error('cancelled')));
+      return first.promise;
+    });
+    const client = createRenderClient({ send });
+    client.request('first');
+    await vi.advanceTimersByTimeAsync(DEBOUNCE_MS);
+    client.request('queued');
+    client.cancel();
+    await vi.advanceTimersByTimeAsync(DEBOUNCE_MS);
+    expect(signals[0].aborted).toBe(true);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(client.state.failure).toBeNull();
+    expect(client.state.pending).toBe(false);
+  });
+
+  // The typing pause is a setting, read when each render is asked for.
+  it('reads the debounce when a render is requested', async () => {
+    let ms = 250;
+    const send = vi.fn().mockResolvedValue(ok('<svg/>'));
+    const client = createRenderClient({ send, debounceMs: () => ms });
+    ms = 1000;
+    client.request('a');
+    await vi.advanceTimersByTimeAsync(300);
+    expect(send).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(700);
+    expect(send).toHaveBeenCalledTimes(1);
   });
 });

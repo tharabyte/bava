@@ -18,7 +18,7 @@ import (
 	"unsafe"
 )
 
-// bookmarks keep the Mac App Store sandbox's grants as security-scoped
+// bookmarks keep the Mac sandbox's grants as security-scoped
 // bookmarks, and start access to each when it is restored, for the rest of
 // the launch.
 type bookmarks struct{}

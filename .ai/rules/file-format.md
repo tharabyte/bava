@@ -27,8 +27,10 @@ Unknown keys and block types are kept on read and written back unchanged.
 
 ## Space data lives in `.bava`, never a page
 `.bava/` holds `space.json` (order, default page width), `trash/`,
-`attachments/` and `templates/`; a page's text and canvas stay in its `.md`. Every Space change
-goes through `internal/space`, which refuses paths outside or hidden.
+`attachments/` and `templates/`; a page's text and canvas stay in its `.md`.
+Every change to a Space's tree or `.bava/` goes through `internal/space`, which
+refuses paths outside or hidden; page saves and exports go through
+`internal/store`'s atomic save.
 
 ## A rename rewrites other pages, byte for byte
 Moving a page rewrites links to it everywhere, changing only the address (and

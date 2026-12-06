@@ -88,6 +88,9 @@ Never a raw `z-index`; one portal root, at `--z-portal`.
 - Everything that floats closes on a press outside (Ark's, or `pressAway` in
   `components/press-away.ts`); the Find bar stays until closed. A new floating
   piece gets a row in `frontend/tests/integration/components.spec.ts`.
+- A keydown that acts on Enter or Escape returns first when
+  `composing(event)` (`shell/keys.ts`): while an input method composes, those
+  keys pick or drop its candidate, and WebKit marks some only by key code 229.
 - Add a component: check this inventory and Ark first, then add its row here.
 
 ## Inventory
@@ -179,7 +182,7 @@ Toast, ToggleGroup. Build when a screen needs.
 | `TagFilter` | Files tag filter |
 | `TagsDialog` | Manage tags |
 | `TemplateBar` | Above a template being edited |
-| `AccessBar` | Above a page on its own whose folder a store's sandbox has not allowed; Allow access |
+| `AccessBar` | Above a page on its own whose folder a sandbox has not allowed; Allow access |
 | `TemplatesDialog` | The Space's templates |
 | `Toggle` | On/off; disabled rather than hidden (Switch) |
 | `ToolIcon` | Lucide plus `DRAWN_ICONS` in `tool-icons.ts` |
@@ -188,6 +191,15 @@ Toast, ToggleGroup. Build when a screen needs.
 | `TrashDialog` | Restore, delete, empty |
 | `ViewSwitcher` | `Document │ Both │ Canvas` over `Segments` |
 | `ZipContents` | Zip export preview tree |
+
+## Strings
+- Every user-facing string is a key in `frontend/src/i18n/messages.ts`, read
+  through `t()` (`i18n/t.ts`); no literal text in components. An unknown key
+  fails to compile.
+- Every key is referenced (`i18n/keys-used.test.ts`). A key built from a value
+  names its prefix in a template (`` `swatch.${name}` ``) or by concatenation
+  (`'ai.error.' + code`), and the value is a quoted string somewhere in the
+  page's code or Go's.
 
 ## Brand
 - The panda is paper on ink, always (`--color-mark`, `--color-mark-tile`):

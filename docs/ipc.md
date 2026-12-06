@@ -3,18 +3,24 @@
 The Go services the frontend calls, registered in `main.go`: `RenderService`,
 `FileService`, `SpaceService`, `ExportService`, `IconService`,
 `MenuService`, `LogService`, `QuitService`, `AgentService`, `ModelService`
-and `ChatService`. Generated bindings land in
-`frontend/bindings/github.com/tharabyte/bava/internal/app/`. Keep the surface
-small: every method must survive a Wails upgrade.
+and `ChatService`. The generated bindings are committed in
+`frontend/bindings/github.com/tharabyte/bava/internal/app/`: after any change
+to a bound Go method or type, regenerate them with
+`wails3 generate bindings -f '' -clean=true -ts -i` and keep the result. CI
+regenerates them and fails when they differ from what is committed. Argument
+names below are the bindings'. Keep the surface small: every method must
+survive a Wails upgrade.
 
 **Errors are data** throughout: a problem the user can act on (missing file,
 permission, malformed block, bad D2) comes back in the result's `error`. A
 returned Go `error` means the request itself was malformed. Cancelling a
 dialog returns an empty path, not an error.
 
-**Every path the user picks or drops is kept** for a store's sandbox
-(`internal/access`), so bava can reach it again; `SpaceService.Reachable`
-says whether a path opens now.
+**Every path the user picks or drops is kept** for a sandbox
+(`internal/access`): Flatpak's, or the Mac sandbox (not shipped; kept so a
+sandboxed build still works). So bava can reach it again;
+`SpaceService.Reachable` says whether a path opens now. `ChatService.Pick`
+is the exception: its picks are readable only until bava quits.
 
 **Long tasks are stopped by name.** `Import`, `ExportZip` and `SpacePDF`
 take a `run`, a random name the frontend gives the task, so it stays unique
@@ -28,12 +34,17 @@ the task really ended.
 ## RenderService
 
 ```go
-func (s *RenderService) Render(source string, opts render.Options) (render.Result, error)
+func (s *RenderService) Render(ctx context.Context, source string, opts render.Options) (render.Result, error)
 ```
 
 Serves D2 diagram only: a preview SVG and the `layout` the frontend
 converts into shapes and arrows (`frontend/src/canvas/import/convert.ts`). The
 D2 source is not kept, and the canvas never round-trips through Go.
+
+`ctx` is the call's own and hidden from the page. A render has no time limit;
+the page cancels the call (the promise's `cancel()`) when a newer edit
+replaces it or the D2 diagram editor closes, and the render stops with
+`render.ErrCancelled`, which the page drops without a word.
 
 | Request | Type | Meaning |
 |---|---|---|
@@ -75,7 +86,7 @@ Reads and writes files; parsing is `internal/format`'s.
 
 | Method | Returns |
 |---|---|
-| `Open(path)` | `OpenResult`: prose (the file without its canvas block), scene, stamp, error, canvasError. `error` is set only when the file could not be opened. A malformed canvas block sets `canvasError` instead and still returns the prose; the page opens read-only, as saving would replace that block. Allows the page's folder for `/bava-file/` |
+| `Open(path)` | `OpenResult`: path, source (the prose: the file without its canvas block), scene, stamp, error, canvasError. `error` is set only when the file could not be opened. A malformed canvas block sets `canvasError` instead and still returns the prose; the page opens read-only, as saving would replace that block. Allows the page's folder for `/bava-file/` |
 | `Save(path, source, scene)` | `SaveResult`: path, new stamp, error |
 | `ChangedOnDisk(path, stamp)` | bool |
 | `ChooseFileToOpen()` | `DialogResult`: a path, empty when cancelled |
@@ -83,8 +94,8 @@ Reads and writes files; parsing is `internal/format`'s.
 | `Settings()` | `config.Settings`, defaults when unreadable. `arrowBinding` and `midpointSnap` default on (absent reads as on), `objectSnap` off |
 | `SaveSettings(settings)` | error string, empty on success |
 | `ChooseMedia(kind)` | `PathsResult`: images (`image`), videos (`video`), any files (`file`), or pages and zips to import (`import`) from the native dialog, several at once; none when cancelled |
-| `FileDetails(root, path)` | `FileDetailsResult`: whether a file in an opened folder exists, its size and date modified (for a file card). A file outside (`../…` or a full path) reads only once the user chose it; until then `outside` is true and nothing is read |
-| `OpenFile(root, path)` | error string, empty on success: opens the file in its own app; a program, script or folder is revealed in its folder instead, so a click never runs code. A file outside the opened folder, not chosen yet, is asked for once through the system's dialog at its place; cancelling opens nothing |
+| `FileDetails(root, rel)` | `FileDetailsResult`: whether a file in an opened folder exists, its size and date modified (for a file card). A file outside (`../…` or a full path) reads only once the user chose it; until then `outside` is true and nothing is read |
+| `OpenFile(root, rel)` | error string, empty on success: opens the file in its own app; a program, script or folder is revealed in its folder instead, so a click never runs code. A file outside the opened folder, not chosen yet, is asked for once through the system's dialog at its place; cancelling opens nothing |
 | `ClipboardImage()` | the clipboard image as base64 PNG, empty when none (the webview pastes text only) |
 
 - **A scene crosses whole.** `format.Scene` and `format.Element` do their own
@@ -99,6 +110,12 @@ Reads and writes files; parsing is `internal/format`'s.
 How far a long task has got: `{ task, done, total }`, `task` naming it
 (`import`, `zip`). Sent after each item, so the last says `done` equals
 `total`. Several tasks never run at once from one window.
+
+### `space:fileSetAside` (Go to frontend)
+
+A Space's `space.json` could not be read, so the write that needed it kept it
+aside and started afresh: `{ root, name }`, the Space and the copy's name in
+its `.bava`. The window showing that Space says so in its status bar.
 
 ### `files:dropped` (Go to frontend)
 
@@ -118,7 +135,7 @@ meeting all of these is a 404:
 - `path` is relative, `/`-separated, has no `\` or `:`, stays inside `root`,
   passes through no link, and is opened through `os.OpenRoot`.
 - No hidden part, except `.bava/attachments/<file>`.
-- Extension is an image (`.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.svg`) or
+- Extension is an image (`.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.svg`, `.ico`) or
   a video (`.mp4`, `.webm`, `.mov`), served with that type.
 
 Every response carries `X-Content-Type-Options: nosniff` and a sandboxing
@@ -150,6 +167,7 @@ A Space on disk (`docs/file-format.md`, "Spaces"), changed through one
 | `Trash(root)` | `TrashList`: items (`id`, `path`, `kind`, `deletedAt`, `size`) and total size |
 | `ChooseFolder(title, near)` | `DialogResult`: native folder picker (can make a folder), opening at `near` or the nearest folder above it still there; empty when cancelled |
 | `Reachable(paths)` | `[]bool`: whether bava may reach each path now |
+| `Forget(path)` | nothing: drops the folder grant kept for `path` as the user removes it from the recent list; inside a sandbox a later launch cannot reach it until it is picked again. Nothing kept is not a failure |
 | `Reveal(root, path)` | `Problem` (`error`, `code`), empty on success: the Space folder, or an item selected in it (an attachment as `.bava/attachments/<name>`; other hidden paths refused); `revealUnavailable` with no file manager |
 
 `Apply` operations (`op.kind`, with its fields):
@@ -157,7 +175,7 @@ A Space on disk (`docs/file-format.md`, "Spaces"), changed through one
 | Kind | Fields and effect |
 |---|---|
 | `createPage`, `createFolder`, `rename`, `duplicate`, `trash`, `restore`, `deleteForever`, `emptyTrash`, `renameSpace`, `setPageWidth` | as named: `createPage` and `createFolder` take `folder` and `name`; `rename` takes `path` and `name`; `duplicate` and `trash` take `path`; `restore` and `deleteForever` take the Trash item's `id`; `renameSpace` takes `name`; `setPageWidth` takes `width`; `emptyTrash` takes nothing |
-| `move` | `folder`, `index` (-1 for the end) |
+| `move` | `path` moved into `folder` at `index` (-1 for the end) |
 | `relink` | `edits`: each page's `path`, `before`, `after`; a page is written only if it still reads as `before`; `missed` lists the rest |
 | `attach`, `attachData` | `source` (any file, by its whole path; a relative one is refused) copied into `.bava/attachments`, or `data` (base64) saved as `name` or `Pasted image <date> <time>.png` |
 | `renameAttachment`, `trashAttachment` | `attachment` renamed to `name` (extension kept), or to the Trash (back with `restore`) |
@@ -189,8 +207,8 @@ open file, its stamp or history.
 | Method | Returns |
 |---|---|
 | `Save(path, contentsBase64)` | error string, empty on success. Base64 because the JSON bridge would send bytes as a number array. Written through `store.Save` (temp file renamed into place); a missing folder is an error |
-| `PagePDF(root, request, out)` | `Problem`: prints a page to a PDF at `out`. Codes: `notOpened` (folder not opened this session), `unavailable` (no printing here), `setup` (paper or margins unprintable), `nothing` (neither Document nor Canvas), `failed` (`error` says how) |
-| `SpacePDF(root, run, request, out)` | `SpacePDFResult` (`error`, `code`, `page`): a folder or the Space as one PDF, contents first. `PagePDF`'s codes, plus `page` when a page failed (`page` names it; nothing written). `SpaceService.Cancel(run)` stops it between pages and writes nothing, `code` `cancelled` |
+| `PagePDF(root, req, out)` | `Problem`: prints a page to a PDF at `out`. Codes: `notOpened` (folder not opened this session), `unavailable` (no printing here), `setup` (paper or margins unprintable), `nothing` (neither Document nor Canvas), `failed` (`error` says how) |
+| `SpacePDF(root, run, req, out)` | `SpacePDFResult` (`error`, `code`, `page`): a folder or the Space as one PDF, contents first. `PagePDF`'s codes, plus `page` when a page failed (`page` names it; nothing written). `SpaceService.Cancel(run)` stops it between pages and writes nothing, `code` `cancelled` |
 
 - **Page request:** `setup` (`internal/pdfprint` page setup); `document` (the
   page's HTML, styles, `widthPx`, 0 for full width); `canvas` (SVG, `width`,
@@ -263,7 +281,7 @@ without a handler or the reverse. Unknown ids are ignored.
 | `hasSelection` | enables Group, Ungroup, Arrange, Flip, Duplicate, Align, Distribute, Copy Styles, Copy as, Export Selection, Lock and Zoom to Selection |
 | `canPasteStyles` | with `hasSelection`, enables Paste Styles |
 | `hasLocked` | enables Unlock All |
-| `hasDocument` | enables Export |
+| `hasDocument` | enables File ▸ Export ▸ Canvas |
 | `showsCanvas` | with `hasDocument`, enables the Canvas insert items: Diagram ▸ D2 Diagram, SQL Table and UML Class, Picture and Icon |
 | `hasSpace` | enables New Folder, Trash, Space Settings and Import |
 | `objectSnap` | ticks Canvas ▸ Snap to Objects |
@@ -325,12 +343,10 @@ The page's side of the agent plug: an MCP server on `127.0.0.1` (`internal/agent
 
 | Method | Returns |
 |---|---|
-| `Configure(allowAgents, port, allowEdits)` | `{on, address, code, codeKept, connected, editing, problem}`; the page calls it at launch and on each change to AI settings. `problem` is `portInUse` (another program holds the port), `start` (it could not be opened otherwise) or empty; a safe that cannot be read gives a code for this run only (`codeKept` false). Edits off release every claim; agents off, the agent's |
+| `Configure(allowAgents, port, allowEdits, idleMinutes)` | `{on, address, code, codeKept, connected, editing, problem}`; the page calls it at launch and on each change to AI settings. `idleMinutes` (0: never) closes an agent session that makes no call for that long; a new port or idle time re-opens the plug, and the agents connected connect again on their next call. `problem` is `portInUse` (another program holds the port), `start` (it could not be opened otherwise) or empty; a safe that cannot be read gives a code for this run only (`codeKept` false). Edits off release every claim; agents off, the agent's |
 | `NewCode()` | the status, with a fresh connection code kept in the password safe; agents using the old one are dropped |
-| `Status()` | the status now |
 | `Answer(id, result, failure)` | nothing: the page's answer to `agent:ask`, `result` as JSON or `failure` saying why; a late answer is dropped |
 | `StopClaim(page)` | nothing: the user's Stop; the changes made stay, the page refuses more this round |
-| `Claims()` | `[{page, holder}]`: the pages the AI holds now, and who holds each |
 
 The connection code is a credential: it crosses this binding only to be shown and copied, and is never logged.
 
@@ -358,15 +374,16 @@ The models AI settings set up: a model app on this computer, and online services
 
 | Method | Returns |
 |---|---|
-| `UsualAddress(kind)` | where an app of that kind usually listens: `ollama` `http://localhost:11434`, `lmstudio` `http://localhost:1234`, `other` empty |
-| `Connect(kind, address)` | `{models, problem}`: the models the app offers (`GET <address>/v1/models`), or why nothing answered |
+| `Connect(kind, address)` | `{models, problem}`: the models the app offers (`GET <address>/v1/models`), or why nothing answered. `Connect`, `Read` and `CheckKey` each wait at most `modelWaitSeconds` from AI settings |
 | `Services()` | the online services AI settings offer, `[{id, name, address, format}]`: OpenAI, Anthropic, Google, OpenRouter, Mistral, xAI, DeepSeek, Other; `format` is `common` or `anthropic` |
 | `CheckKey(service, address, key, agreed)` | `{models, rooms, problem, cause}`: the models the key can use and each room where the service says, or a code (`badKey`, `quota`, `rateLimit`, `unreachable`, `modelGone`) and the cause with the key taken out. Sends the key and nothing else, to that address only; `noConsent`, sending nothing, unless consent was given or `agreed` (the box ticked in the form now) |
-| `CheckSavedKey(id)` | `CheckKey`'s answer for a model already added, with the key the password safe keeps for it, so editing the model never shows the key to the window; `noConsent` before the user agreed, `noKey` when the model or its key is gone |
-| `AddOnline(model, key)` | `{id, kept, problem}`: the key kept in the password safe as `online:<id>` (`kept` false where there is none: it lasts until bava quits); `noConsent` before the user agreed. The window then saves the model, without its key |
+| `CheckSavedKey(id)` | `CheckKey`'s answer for a model already added, with the key the password safe keeps for it, so editing the model never shows the key to the window; `noConsent` before the user agreed, `noKey` when the model or its key is gone, `keysLost` while the saved keys no longer open |
+| `AddOnline(m, key)` | `{id, kept, problem}`: the key kept in the password safe as `online:<id>` (`kept` false where there is none: it lasts until bava quits); `noConsent` before the user agreed. The window then saves the model, without its key |
 | `RemoveOnline(id)` | why the password safe kept the model's key, or empty once it is deleted |
 | `Withdraw()` | why the password safe kept a key, or empty once every online model's key is deleted; only then does the window clear the models and the consent |
-| `Read(kind, address, model)` | `{room, roomTold, sees}`: the room the app runs the model with and whether it sees pictures (`yes`, `no`, `unknown`), where the app says (Ollama `/api/ps` and `/api/show`, LM Studio `/api/v0/models`, llama.cpp `/props`); else 4,096 and `unknown` |
+| `SavedKeys()` | `keysLost` while the password safe's keys no longer open on this system (on Flathub, the Secret portal's secret changed or the sealed file is damaged), else empty; the window asks at launch and as settings open |
+| `ForgetSavedKeys()` | `keysStuck` when the old file could not be set aside, or empty once the safe starts over (keys that still open are left alone): the old sealed file is kept as `keys.sealed.unopenable-<time>`, never deleted, and every online model needs removing and adding again with its key |
+| `Read(kind, address, name)` | `{room, roomTold, sees}`: the room the app runs the model `name` with and whether it sees pictures (`yes`, `no`, `unknown`), where the app says (Ollama `/api/ps` and `/api/show`, LM Studio `/api/v0/models`, llama.cpp `/props`); else 4,096 and `unknown` |
 
 ## ChatService
 
@@ -377,8 +394,8 @@ A chat with that model (`internal/chat`). The model gets the agent's menu, run a
 | `Chats(space)` | `[{id, name, page, at, busy}]`, the most recently used first; `busy` while the chat replies or holds pages |
 | `New()` | a fresh chat id; nothing is written until its first message |
 | `Open(space, id)` | `{records, needsPicking}`: the chat's lines, and the folders and files it attached that must be picked again before they can be read |
-| `Send(space, id, draft)` | why it could not start (`notSetUp`, `noSpace`, `noChatsFolder`, `busy`, `noConsent`, `noKey`, `pickAgain:<name>`), or empty; the reply then arrives as `chat:event`. `draft` is `{text, open, attach}`: the words, the page on screen, and `[{kind, name, path?}]` (`page`, `selection`, `folder`, `file`, `picture`) |
-| `Retry(space, id, draft)` | the same, answering the chat's last message again |
+| `Send(space, id, draft)` | why it could not start (`notSetUp`, `noSpace`, `noChatsFolder`, `busy`, `noConsent`, `noKey`, `keysLost`; for an attachment `pickAgain:<name>`, `tooLarge:<name>` (a picture over 10 MB) or `unreadable:<name>`, each worded by the window), or empty; the reply then arrives as `chat:event`. `draft` is `{text, open, attach}`: the words, the page on screen, and `[{kind, name, path?, text?}]` (`page`, `selection`, `folder`, `file`, `picture`; `text` is a selection as sent) |
+| `Retry(space, id, draft)` | the same, attachment codes included, answering the chat's last message again |
 | `Continue(space, id)` | the same, carrying on a reply paused at its step limit for 20 more steps from the chat as it stands; no message is sent. A chat near three quarters of its room is summarised first, the whole job if need be, and the model is then told to carry on from the summary. When the last reply did not pause, an `error` event says so and nothing is sent |
 | `Stop(id)` | nothing: the reply ends; what it did stays. A reply paused at its step limit ends here: its pages are given back and `done` comes with `stopped` |
 | `Delete(space, id)` | `busy` while the chat replies, holds pages (Stop it first, which gives them back) or is being deleted; `noSpace`, `noChatsFolder`; `notDeleted` when its file could not be removed (the log says the kind of failure, never the path); else empty. A chat with no file yet is not an error, and a reply cannot start on a chat being deleted |

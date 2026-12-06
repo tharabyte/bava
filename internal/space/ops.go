@@ -177,17 +177,43 @@ func (s Space) Duplicate(p string) (string, error) {
 		return "", fmt.Errorf("duplicate: %w", err)
 	}
 	dir, name := parent(rel), path.Base(rel)
-	copyName := FreeName(name, onDisk(s.abs(dir)))
-	target := join(dir, copyName)
-	if err := os.WriteFile(s.abs(target), content, 0o644); err != nil {
+	copyName, err := s.writeCopy(dir, name, content)
+	if err != nil {
 		return "", fmt.Errorf("duplicate: %w", err)
 	}
+	target := join(dir, copyName)
 	return target, s.update(func(f *File) error {
 		order := remove(s.arranged(f, dir), copyName)
 		at := indexOf(order, name) + 1
 		f.Order[dir] = insert(order, copyName, at)
 		return nil
 	})
+}
+
+// writeCopy writes content beside name in dir under the first free numbered
+// name, made only if no file holds it, so copies made at once never write over
+// one another; it answers the name taken.
+func (s Space) writeCopy(dir, name string, content []byte) (string, error) {
+	for {
+		copyName := FreeName(name, onDisk(s.abs(dir)))
+		created, err := os.OpenFile(s.abs(join(dir, copyName)), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+		if errors.Is(err, os.ErrExist) {
+			// Taken since it was found free: look again.
+			continue
+		}
+		if err != nil {
+			return "", err
+		}
+		_, werr := created.Write(content)
+		if cerr := created.Close(); werr == nil {
+			werr = cerr
+		}
+		if werr != nil {
+			_ = os.Remove(s.abs(join(dir, copyName)))
+			return "", werr
+		}
+		return copyName, nil
+	}
 }
 
 // RenameSpace renames the Space's folder and returns the Space at its new

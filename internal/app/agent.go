@@ -1,6 +1,10 @@
 package app
 
-import "github.com/tharabyte/bava/internal/agent"
+import (
+	"time"
+
+	"github.com/tharabyte/bava/internal/agent"
+)
 
 // Events the agent plug sends the page.
 const (
@@ -45,11 +49,6 @@ func (s *AgentService) StopClaim(page string) {
 	s.claims.Stop(page)
 }
 
-// Claims is the pages the AI holds now, and who holds each.
-func (s *AgentService) Claims() []agent.Claim {
-	return s.claims.List()
-}
-
 // Answer is the page's answer to the question with that id (agent:ask):
 // result as JSON, or failure saying why it could not answer. A late answer
 // is dropped.
@@ -58,8 +57,9 @@ func (s *AgentService) Answer(id, result, failure string) {
 }
 
 // Configure follows AI settings: agents allowed or not, on which port,
-// and whether the AI may edit pages.
-func (s *AgentService) Configure(allowAgents bool, port int, allowEdits bool) agent.Status {
+// whether the AI may edit pages, and after how many minutes without a call
+// an agent is let go (0: never).
+func (s *AgentService) Configure(allowAgents bool, port int, allowEdits bool, idleMinutes int) agent.Status {
 	// Turning edits off gives every page back to the user; turning agents
 	// off, the pages the agent held.
 	if !allowEdits {
@@ -67,16 +67,11 @@ func (s *AgentService) Configure(allowAgents bool, port int, allowEdits bool) ag
 	} else if !allowAgents {
 		s.claims.ReleaseHolder(agent.Agent)
 	}
-	return s.plug.Configure(allowAgents, port, allowEdits)
+	return s.plug.Configure(allowAgents, port, allowEdits, time.Duration(max(idleMinutes, 0))*time.Minute)
 }
 
 // NewCode makes a fresh connection code; agents using the old one must
 // connect again.
 func (s *AgentService) NewCode() agent.Status {
 	return s.plug.NewCode()
-}
-
-// Status is the plug now.
-func (s *AgentService) Status() agent.Status {
-	return s.plug.Status()
 }

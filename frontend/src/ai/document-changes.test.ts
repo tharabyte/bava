@@ -67,7 +67,7 @@ describe('what loads from the web is kept or removed, never added', () => {
     expect(captioned.report.refused).toEqual([]);
     expect(captioned.text).toContain('caption="Our logo"');
     const swapped = run([{ op: 'replace', block: 'b3', markdown: '![Logo](.bava/attachments/other.png)' }]);
-    expect(swapped.report.refused[0]).toMatch(/b3: a image is never added or changed/);
+    expect(swapped.report.refused[0]).toMatch(/b3: an image is never added or changed/);
   });
 
   it('refuses a literal colour', () => {

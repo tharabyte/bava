@@ -2,7 +2,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { TextSelection, type Command } from 'prosemirror-state';
 import { CellSelection } from 'prosemirror-tables';
-import { Slice } from 'prosemirror-model';
+import { DOMParser, DOMSerializer, Slice } from 'prosemirror-model';
+import { schema } from './schema';
+import { parsePage, writePage } from './markdown';
 import { DocEditor } from './editor';
 import { openEditor } from './test-editor';
 import { runItem, SLASH_ITEMS } from './slash';
@@ -481,3 +483,28 @@ describe('the table menu, next to merged cells and after a right-click', () => {
   });
 });
 
+
+describe('a table pasted from elsewhere', () => {
+  const pasted = (html: string) => {
+    const dom = new window.DOMParser().parseFromString(html, 'text/html');
+    return DOMParser.fromSchema(schema).parse(dom.body);
+  };
+
+  // Another app's alignments and colours bava cannot write are dropped, so the
+  // page reopens with the table, not a block of kept HTML.
+  it('a pasted table with foreign cell attributes reopens as a table', () => {
+    const doc = pasted('<table><tr><th colspan="2" align="justify" data-background="#f00">a</th></tr><tr><td align="CENTER">b</td><td data-background="red">c</td></tr></table>');
+    const reopened = parsePage(writePage(doc, parsePage("").front)).doc;
+    expect(reopened.firstChild!.type.name).toBe('table');
+    const [head, left, right] = [reopened.firstChild!.child(0).child(0), reopened.firstChild!.child(1).child(0), reopened.firstChild!.child(1).child(1)];
+    expect(head.attrs).toMatchObject({ colspan: 2, align: null, background: null });
+    expect(left.attrs.align).toBe('center');
+    expect(right.attrs.background).toBe('red');
+  });
+
+  it('a cell colour survives copy and paste inside bava', () => {
+    const doc = pasted('<table><tr><td data-background="red">a</td><td>b</td></tr></table>');
+    const html = new window.XMLSerializer().serializeToString(DOMSerializer.fromSchema(schema).serializeFragment(doc.content));
+    expect(pasted(html).firstChild!.child(0).child(0).attrs.background).toBe('red');
+  });
+});

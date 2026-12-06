@@ -25,7 +25,7 @@ func TestDefaultsWhenTheFileIsAbsent(t *testing.T) {
 func TestSettingsRoundTripThroughDisk(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
 	want := config.Settings{DebounceMS: 400, LayoutEngine: "dagre", Autosave: config.AutosaveAfterDelay, AutosaveDelayMS: 2500, PageWidth: "narrow",
-		AllowAgents: true, AgentPort: 7400, AllowAIEdits: true, LocalRoom: config.DefaultLocalRoom, LocalSees: "unknown", ActiveModel: config.LocalModelID}
+		AllowAgents: true, AgentPort: 7400, AgentIdleMinutes: 30, ModelWaitSeconds: 60, AllowAIEdits: true, LocalRoom: config.DefaultLocalRoom, LocalSees: "unknown", ActiveModel: config.LocalModelID}
 
 	if err := config.SaveTo(path, want); err != nil {
 		t.Fatalf("SaveTo: %v", err)
@@ -356,5 +356,33 @@ func TestOnlineModelsRoundTripWithoutKeys(t *testing.T) {
 	got, _ = config.LoadFrom(path)
 	if got.ActiveModel != config.LocalModelID || got.OnlineModels[0].Room != 128000 {
 		t.Fatalf("sanitised %+v", got)
+	}
+}
+
+// An agent is never let go for being idle unless the user picks a time, and a
+// model app is given 10 seconds to answer; values outside the ranges fall back.
+func TestLimitsDefaultAndOutOfRange(t *testing.T) {
+	d := config.Defaults()
+	if d.AgentIdleMinutes != 0 || d.ModelWaitSeconds != config.DefaultModelWaitSeconds || config.DefaultModelWaitSeconds != 10 {
+		t.Fatalf("defaults: idle %d, wait %d; want 0 and 10", d.AgentIdleMinutes, d.ModelWaitSeconds)
+	}
+	path := filepath.Join(t.TempDir(), "settings.json")
+	for _, c := range []struct {
+		file       string
+		idle, wait int
+	}{
+		{`{}`, 0, 10},
+		{`{"agentIdleMinutes": -5, "modelWaitSeconds": 0}`, 0, 10},
+		{`{"agentIdleMinutes": 2000, "modelWaitSeconds": 9999}`, 0, 10},
+		{`{"agentIdleMinutes": 45, "modelWaitSeconds": 45}`, 45, 45},
+		{`{"agentIdleMinutes": 1440, "modelWaitSeconds": 600}`, 1440, 600},
+	} {
+		if err := os.WriteFile(path, []byte(c.file), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		settings, _ := config.LoadFrom(path)
+		if settings.AgentIdleMinutes != c.idle || settings.ModelWaitSeconds != c.wait {
+			t.Errorf("%s: idle %d, wait %d; want %d and %d", c.file, settings.AgentIdleMinutes, settings.ModelWaitSeconds, c.idle, c.wait)
+		}
 	}
 }

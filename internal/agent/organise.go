@@ -108,6 +108,11 @@ func (o edit) entry(ctx context.Context, p string) (space.Space, string, error) 
 	if err != nil {
 		return s, "", refuse("%s is outside the Space.", p)
 	}
+	for _, part := range space.LongNames(s.Root, clean) {
+		if strings.HasPrefix(part, ".") {
+			return s, "", refuse("%s is not a page or folder of the Space.", p)
+		}
+	}
 	if _, err := os.Stat(abs); err != nil {
 		return s, "", refuse("There is no page or folder %s.", p)
 	}

@@ -22,15 +22,23 @@ export function normalise(value: unknown): { kind: string; stack: string } {
 }
 
 /**
- * Frame lines only. V8 puts "Name: message" on the first line of a stack;
- * WebKit does not. Any line carrying the message is dropped either way.
+ * Frame lines only: V8's `    at …` and WebKit's `name@url:line:col`. V8
+ * puts "Name: message" first, and a message can span lines; no line but a
+ * frame is kept, nor any frame quoting a line of the message.
  */
 function framesOnly(stack: string, message: string): string {
+  const quoted = message
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
   return stack
-    .split('\n')
-    .filter((line) => !(message && line.includes(message)))
+    .split(/\r?\n/)
+    .filter((line) => FRAME.test(line) && !quoted.some((part) => line.includes(part)))
     .join('\n');
 }
+
+/** A stack frame line as V8 or WebKit writes it. */
+const FRAME = /^\s+at\s|(?:^|@)\S*:\d+:\d+\)?$|@\[native code\]$|^\[native code\]$/;
 
 export type Report = (error: unknown, source: string) => Promise<void>;
 

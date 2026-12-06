@@ -40,11 +40,14 @@ type FileServiceOptions struct {
 	// ChooseSave answers the save dialog instead of showing the native one,
 	// as ChooseFiles does the media picker. Nil shows the native dialog.
 	ChooseSave func(suggestedName string) (string, error)
+	// ChooseOpen answers the open dialog instead of showing the native one,
+	// as ChooseSave does the save dialog. Nil shows the native dialog.
+	ChooseOpen func() (string, error)
 	// Open opens a file in its own app; nil uses the platform's.
 	Open func(path string) error
 	// Reveal shows a file in its folder; nil uses the platform's file manager.
 	Reveal func(path string) error
-	// Access keeps what the user picks, for a store's sandbox; nil keeps
+	// Access keeps what the user picks, for a sandbox; nil keeps
 	// nothing.
 	Access *access.Store
 	// ChooseFile answers the dialog asking for a file outside the opened
@@ -198,6 +201,14 @@ func (s *FileService) SaveSettings(settings config.Settings) string {
 // Cancelling is not an error: an empty path means the user changed their mind,
 // which is a normal outcome and not something to report as a failure.
 func (s *FileService) ChooseFileToOpen() DialogResult {
+	if s.options.ChooseOpen != nil {
+		path, err := s.options.ChooseOpen()
+		if err != nil {
+			return DialogResult{Error: err.Error()}
+		}
+		allow(s.options.Access, path)
+		return DialogResult{Path: path}
+	}
 	dialog := application.Get().Dialog.OpenFile()
 	dialog.SetTitle("Open")
 	dialog.CanChooseFiles(true)

@@ -59,6 +59,15 @@ export function Connect(kind: string, address: string): $CancellablePromise<$mod
 }
 
 /**
+ * ForgetSavedKeys starts the password safe over when its keys no longer
+ * open: the old file is kept aside, never deleted, and every online model
+ * needs its key entered again. It answers why it could not, or nothing.
+ */
+export function ForgetSavedKeys(): $CancellablePromise<string> {
+    return $Call.ByID(2561504723);
+}
+
+/**
  * Read is what the app says about model: its room and whether it sees
  * pictures.
  */
@@ -75,17 +84,18 @@ export function RemoveOnline(id: string): $CancellablePromise<string> {
 }
 
 /**
+ * SavedKeys answers ProblemKeysLost while the saved keys no longer open, and
+ * nothing otherwise.
+ */
+export function SavedKeys(): $CancellablePromise<string> {
+    return $Call.ByID(173750756);
+}
+
+/**
  * Services are the online services AI settings offer, in order.
  */
 export function Services(): $CancellablePromise<model$0.Service[] | null> {
     return $Call.ByID(2899262665);
-}
-
-/**
- * UsualAddress is where an app of that kind listens unless changed.
- */
-export function UsualAddress(kind: string): $CancellablePromise<string> {
-    return $Call.ByID(2036006707, kind);
 }
 
 /**

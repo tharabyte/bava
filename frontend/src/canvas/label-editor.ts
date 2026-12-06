@@ -18,6 +18,7 @@ import { nearElement } from './hit';
 import type { TextPaint } from './paint';
 
 import type { Point } from './viewport';
+import { composing } from '../shell/keys';
 
 /**
  * Set or clear a shape's label, as one undo step. `need`, when given, is the
@@ -311,7 +312,7 @@ export class LabelEditor {
     field.addEventListener('keydown', (event) => {
       // Escape, or Cmd/Ctrl+Enter, commits; plain Enter is a new line. Enter
       // that confirms a character being composed (an input method) is not.
-      if (event.isComposing) {
+      if (composing(event)) {
         event.stopPropagation();
         return;
       }

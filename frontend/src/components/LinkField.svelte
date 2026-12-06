@@ -10,6 +10,7 @@
   import Portal from './Portal.svelte';
   import { pressAway } from './press-away';
   import { t } from '../i18n/t';
+  import { composing } from '../shell/keys';
 
   type Props = {
     /**
@@ -78,12 +79,14 @@
       {placeholder}
       aria-label={placeholder}
       onkeydown={(event) => {
+        // Keys an input method is composing with are its own.
+        if (composing(event)) return;
         if (event.key === 'Escape') {
           event.preventDefault();
           onCancel();
         }
         // Applied here as well as by the form: a key sent by a script submits nothing.
-        if (event.key === 'Enter' && !event.isComposing) {
+        if (event.key === 'Enter') {
           event.preventDefault();
           onApply(href);
         }

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -84,6 +85,7 @@ type Plug struct {
 	mu       sync.Mutex
 	on       bool
 	port     int
+	idle     time.Duration
 	editing  bool
 	code     string
 	kept     bool
@@ -111,12 +113,14 @@ func NewPlug(opts PlugOptions) *Plug {
 }
 
 // Configure turns the plug on or off, on port, offering the tools that
-// change pages only when editing.
-func (p *Plug) Configure(allow bool, port int, editing bool) Status {
+// change pages only when editing, and letting an agent go after idle without
+// a call (zero: never). A new port or idle time re-opens the plug, dropping
+// the agents connected; they connect again on their next call.
+func (p *Plug) Configure(allow bool, port int, editing bool, idle time.Duration) Status {
 	p.configuring.Lock()
 	defer p.configuring.Unlock()
 	p.mu.Lock()
-	wasOn, oldPort := p.on, p.port
+	wasOn, oldPort, oldIdle := p.on, p.port, p.idle
 	p.editing = editing
 	p.mu.Unlock()
 	p.server.SetTools(p.menu(editing))
@@ -128,7 +132,7 @@ func (p *Plug) Configure(allow bool, port int, editing bool) Status {
 		p.mu.Unlock()
 		return p.Status()
 	}
-	if wasOn && oldPort == port {
+	if wasOn && oldPort == port && oldIdle == idle {
 		return p.Status()
 	}
 	code, err := LoadCode(p.opts.Safe)
@@ -143,9 +147,9 @@ func (p *Plug) Configure(allow bool, port int, editing bool) Status {
 			return p.Status()
 		}
 	}
-	startErr := p.server.Start(port, code)
+	startErr := p.server.Start(port, code, idle)
 	p.mu.Lock()
-	p.port, p.code, p.kept = port, code, kept
+	p.port, p.idle, p.code, p.kept = port, idle, code, kept
 	p.on, p.problem = startErr == nil, ""
 	if errors.Is(startErr, ErrPortInUse) {
 		p.problem = ProblemPortInUse

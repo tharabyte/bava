@@ -175,23 +175,44 @@ func (r *Replier) Reply(ctx context.Context, req Request) Result {
 		return r.finish(ctx, req, holder, res)
 	}
 	var text strings.Builder
+	// The tokens as the chunks tell them: each step's, then the whole
+	// reply's at its end.
+	var used provider.Usage
+	prompt := 0
 	for chunk := range stream.Stream() {
-		if chunk.Type == provider.ChunkText && chunk.Text != "" {
-			text.WriteString(chunk.Text)
-			r.emit(Event{Chat: req.Chat, Kind: "text", Text: chunk.Text})
+		switch chunk.Type {
+		case provider.ChunkText:
+			if chunk.Text != "" {
+				text.WriteString(chunk.Text)
+				r.emit(Event{Chat: req.Chat, Kind: "text", Text: chunk.Text})
+			}
+		case provider.ChunkStepFinish:
+			if source, _ := chunk.Metadata["stepSource"].(string); source == "goai" {
+				used.InputTokens += chunk.Usage.InputTokens
+				used.OutputTokens += chunk.Usage.OutputTokens
+				prompt = chunk.Usage.InputTokens
+			}
+		case provider.ChunkFinish:
+			used = chunk.Usage
 		}
 	}
-	out := stream.Result()
 	res.Text = text.String()
+	if ctx.Err() != nil {
+		// Stopped: the stream ends before the library's own loop has, and
+		// its result is still being written, so it is never read.
+		res.Done.Sent, res.Done.Received, res.Done.Prompt = used.InputTokens, used.OutputTokens, prompt
+		return r.finish(ctx, req, holder, res)
+	}
+	out := stream.Result()
 	res.Done.Sent, res.Done.Received = out.TotalUsage.InputTokens, out.TotalUsage.OutputTokens
 	if n := len(out.Steps); n > 0 {
 		res.Done.Prompt = out.Steps[n-1].Usage.InputTokens
 	}
 	res.Done.StepLimit = out.StepsExhausted
-	if err := stream.Err(); err != nil && ctx.Err() == nil {
+	if err := stream.Err(); err != nil {
 		res.Done.Code, res.Done.Failed = failure(err, req.Key)
 	}
-	if ctx.Err() == nil && res.Done.Failed == "" {
+	if res.Done.Failed == "" {
 		res.Messages = out.ResponseMessages
 	}
 	return r.finish(ctx, req, holder, res)

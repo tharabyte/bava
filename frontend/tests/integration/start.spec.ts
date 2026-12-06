@@ -32,6 +32,9 @@ test.describe('removing a Space from the list', () => {
     await dialog.getByRole('button', { name: 'Remove' }).click();
     await expect(recentNames(page)).toHaveText(['Acme Product']);
     expect(await kept(page, 'bava.recents')).not.toContain('Thesis');
+    // Its folder grant goes too, so a sandboxed bava cannot reach it unasked.
+    const forgotten = () => page.evaluate(() => (window as unknown as { __bava: { fakes: { harness: { forgotten: string[] } } } }).__bava.fakes.harness.forgotten);
+    await expect.poll(forgotten).toEqual([THESIS]);
   });
 
   test('from the start screen by keys: Tab reaches the remove button after its row, Cancel keeps the Space', async ({ page }) => {
@@ -99,7 +102,7 @@ test('a last Space whose folder is gone is marked on the start screen, without a
   await expect(statusBar(page)).not.toContainText('not a Space');
 });
 
-// A store's sandbox can forget a Space; the start screen offers to find it
+// A sandbox can forget a Space; the start screen offers to find it
 // again, opening the folder dialog where it last was.
 test('a recent Space bava cannot reach is found again from the start screen', async ({ page }) => {
   await openApp(page, 'light', { 'bava.recents': JSON.stringify(RECENTS) }, { lost: [SPACE] });
@@ -111,7 +114,7 @@ test('a recent Space bava cannot reach is found again from the start screen', as
   expect(near).toEqual([SPACE]);
 });
 
-// A page opened on its own, in a store's sandbox: its pictures need its
+// A page opened on its own, in a sandbox: its pictures need its
 // folder, which the user allows from a bar above the page.
 test('a page on its own asks for its folder when it shows pictures from it', async ({ page }) => {
   await openApp(page, 'light', {}, { lost: [PARENT] });

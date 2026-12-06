@@ -120,7 +120,7 @@ test.describe('the agent changes the open page', () => {
     expect(await status.boundingBox()).toEqual(before);
   });
 
-  test('an opened run pushes the summary down and the pane scrolls to it', async ({ page }) => {
+  test('an opened run pushes the summary down, whole, below the calls', async ({ page }) => {
     await openApp(page, 'light');
     await openSpace(page);
     await openPage(page, 'Roadmap.md');
@@ -140,7 +140,7 @@ test.describe('the agent changes the open page', () => {
     const fullHeight = await summary.evaluate((el) => el.scrollHeight);
 
     // Opened, the run's calls take room: the summary keeps its height below
-    // them, and the run scrolls to reach it.
+    // them, and scrolled to, it shows whole.
     await page.locator('[data-agent-pane] button[aria-expanded]').first().click();
     await expect(page.locator('[data-agent-pane] button[aria-expanded="true"]')).toHaveCount(1);
     const run = page.locator('[data-agent-scroll]');
@@ -258,3 +258,28 @@ test.describe('the agent changes a page not on screen', () => {
     expect(words.w).toBe(words.measuredWidth);
   });
 });
+
+  test('Open AI settings lands on AI', async ({ page }) => {
+    await openApp(page, 'light');
+    await openSpace(page);
+    await menu(page, 'view.ai');
+    await page.locator('[data-ai-pane]').getByRole('button', { name: 'Open AI settings' }).first().click();
+    await expect(page.getByRole('tab', { name: 'AI' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('⌘Z in Files takes back the AI’s move', async ({ page }) => {
+    await openApp(page, 'light');
+    await openSpace(page);
+    await menu(page, 'view.ai');
+    await emit(page, 'agent:status', { on: true, address: 'http://127.0.0.1:7341/bava', code: 'K7Q2-9XFM-T4WD-3HNP', codeKept: true, connected: 1, editing: false, problem: '' });
+    await page.evaluate(() =>
+      (window as unknown as AgentHarness).__bava.fakes.harness.agentAsk('organise', { op: 'move', path: 'Roadmap.md', name: '', folder: 'Engineering', holder: 'agent' }),
+    );
+    const top = page.locator('.space-tree [data-path="Roadmap.md"]');
+    await expect(top).toHaveCount(0);
+    // With the Files tree focused, as after clicking a row in it.
+    await page.locator('.space-tree [data-path="Team handbook.md"]').click();
+    await expect.poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('.space-tree')))).toBe(true);
+    await menu(page, 'edit.undo');
+    await expect(top).toBeVisible();
+  });

@@ -1,10 +1,16 @@
 package app_test
 
 import (
+	"encoding/json"
 	"testing"
+	"time"
 
+	"github.com/tharabyte/bava/internal/agent"
 	"github.com/tharabyte/bava/internal/app"
+	"github.com/tharabyte/bava/internal/chat"
 	"github.com/tharabyte/bava/internal/export"
+	"github.com/tharabyte/bava/internal/icons"
+	"github.com/tharabyte/bava/internal/model"
 	"github.com/tharabyte/bava/internal/pdfprint"
 	"github.com/tharabyte/bava/internal/space"
 	"github.com/tharabyte/bava/internal/testutil"
@@ -45,6 +51,7 @@ func TestServiceTypesKeepTheirJSONKeys(t *testing.T) {
 		{"ImportPlanResult", app.ImportPlanResult{}, []string{"code", "error", "plan"}},
 		{"ImportResult", app.ImportResult{}, []string{"code", "error", "result"}},
 		{"Progress", app.Progress{}, []string{"done", "task", "total"}},
+		{"SpaceFileSetAside", app.SpaceFileSetAside{}, []string{"name", "root"}},
 		{"space.ImportPlan", space.ImportPlan{}, []string{"bytes", "entries", "files", "into", "origins", "pages", "renames", "skipped", "templates"}},
 		{"space.ImportEntry", space.ImportEntry{}, []string{"entry", "from", "kind", "origin", "size", "to"}},
 		{"space.ImportOrigin", space.ImportOrigin{}, []string{"path", "root"}},
@@ -59,6 +66,38 @@ func TestServiceTypesKeepTheirJSONKeys(t *testing.T) {
 		{"SpacePDFResult", app.SpacePDFResult{}, []string{"code", "error", "page"}},
 		{"pdfprint.PageSetup", pdfprint.PageSetup{}, []string{"background", "heightMM", "landscape", "margins", "paper", "widthMM"}},
 		{"pdfprint.Margins", pdfprint.Margins{}, []string{"bottom", "left", "right", "top"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			testutil.AssertJSONKeys(t, tc.value, tc.keys...)
+		})
+	}
+}
+
+// Filled, so a key left out when empty is pinned too: the window reads
+// each of these.
+func TestAIAndIconTypesKeepTheirJSONKeys(t *testing.T) {
+	step := &agent.Step{ID: "s1", Tool: "read_page", State: "done", Subject: "Plan.md"}
+	done := &chat.Done{Sent: 1, Received: 2, Prompt: 3, Stopped: true, StepLimit: true, Paused: true, Failed: "x", Released: []string{"a"}, Model: "m", Code: "c"}
+	cases := []struct {
+		name  string
+		value any
+		keys  []string
+	}{
+		{"CheckResult", app.CheckResult{Models: []string{"m"}, Rooms: map[string]int{"m": 1}, Problem: "p", Cause: "c"}, []string{"cause", "models", "problem", "rooms"}},
+		{"OnlineAdded", app.OnlineAdded{ID: "m1", Kept: true, Problem: "p"}, []string{"id", "kept", "problem"}},
+		{"IconsResult", app.IconsResult{Icons: []icons.Icon{{Name: "n"}}, Error: "e"}, []string{"error", "icons"}},
+		{"AddResult", app.AddResult{Added: []string{"a"}, Problems: []string{"p"}, Error: "e"}, []string{"added", "error", "problems"}},
+		{"icons.Icon", icons.Icon{Name: "n", SVG: "<svg/>", DarkSVG: "<svg/>"}, []string{"darkSvg", "name", "svg"}},
+		{"agent.Status", agent.Status{On: true, Address: "a", Code: "c", CodeKept: true, Connected: 1, Editing: true, Problem: "p"}, []string{"address", "code", "codeKept", "connected", "editing", "on", "problem"}},
+		{"agent.Step", *step, []string{"id", "state", "subject", "tool"}},
+		{"agent.Claim", agent.Claim{Page: "Plan.md", Holder: "agent"}, []string{"holder", "page"}},
+		{"model.Service", model.Service{ID: "openai", Name: "OpenAI", Address: "a", Format: "f"}, []string{"address", "format", "id", "name"}},
+		{"chat.Record", chat.Record{
+			V: 1, Kind: "reply", At: time.Unix(0, 0).UTC(), Text: "t", Page: "Plan.md",
+			Attach: []chat.Attachment{{Kind: "page", Name: "Plan"}}, Step: step, Note: "n",
+			Args: []string{"a"}, Done: done, Messages: json.RawMessage(`[]`), Upto: 1,
+		}, []string{"args", "at", "attach", "done", "kind", "messages", "note", "page", "step", "text", "upto", "v"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

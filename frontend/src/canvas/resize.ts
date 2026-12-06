@@ -98,7 +98,7 @@ export function scaleInto<T extends Box & { points?: number[]; type?: string }>(
   // Text keeps its stored measurement, which must describe its box: it moves
   // with the group but is not stretched. A code block does scale: its width is
   // the user's, and the caller sets its height from its wrapped code
-  // (`docs/file-format.md`, "Code blocks").
+  // (`docs/file-format.md`, "Frames and code").
   if (element.type === 'text') {
     return { ...element, x: tidy(to.x + (element.x - from.x) * sx), y: tidy(to.y + (element.y - from.y) * sy) };
   }

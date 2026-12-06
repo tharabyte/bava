@@ -44,7 +44,7 @@ func TestAcceleratorsAreUniquePerPlatform(t *testing.T) {
 			}
 			label := item.ID
 			if item.Kind == menu.KindRole {
-				accelerator = menu.RoleAccelerators[item.Role]
+				accelerator = menu.RoleAccelerator(item.Role, platform)
 				label = "role " + item.Role
 			}
 			if accelerator == "" {
@@ -362,5 +362,21 @@ func TestEveryWhenIsAStateThePageReports(t *testing.T) {
 	}
 	if seen == 0 {
 		t.Error("no item says when it can run")
+	}
+}
+
+// Wails binds Full Screen to F11 off macOS: the clash check must count that
+// key, not the Mac's.
+func TestFullScreenKeyOffMacIsF11(t *testing.T) {
+	if got := menu.RoleAccelerator("ToggleFullscreen", "darwin"); got != "Ctrl+Command+F" {
+		t.Errorf("darwin: %q", got)
+	}
+	for _, platform := range []string{"windows", "linux"} {
+		if got := menu.RoleAccelerator("ToggleFullscreen", platform); got != "F11" {
+			t.Errorf("%s: %q, want F11", platform, got)
+		}
+	}
+	if got := menu.RoleAccelerator("Quit", "windows"); got != "CmdOrCtrl+q" {
+		t.Errorf("Quit on windows: %q", got)
 	}
 }

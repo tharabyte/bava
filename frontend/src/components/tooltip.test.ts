@@ -4,7 +4,7 @@ import { render } from '../test/render';
 import TooltipHarness from './__fixtures__/TooltipHarness.svelte';
 
 // Ark opens tooltips from real pointer events and from focus; binding `open`
-// alone does not position them (design-system.md, measured behaviours).
+// alone does not position them (.ai/rules/design-system.md, "Ark UI").
 describe('Tooltip', () => {
   function setup() {
     const { target } = render(TooltipHarness, { label: 'Rectangle', keys: 'R' });

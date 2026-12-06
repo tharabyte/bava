@@ -29,8 +29,8 @@ func TestAgentStepCallsAToolAsAnAgentWould(t *testing.T) {
 	}
 	port := ln.Addr().(*net.TCPAddr).Port
 	ln.Close()
-	plug.Configure(true, port, false)
-	t.Cleanup(func() { plug.Configure(false, 0, false) })
+	plug.Configure(true, port, false, 0)
+	t.Cleanup(func() { plug.Configure(false, 0, false, 0) })
 
 	s := e2e.NewService(e2e.Options{Quit: func(int) {}, Agent: func() (string, string) {
 		status := plug.Status()
@@ -73,8 +73,8 @@ func TestAgentStepCarriesTheLastVersionRead(t *testing.T) {
 	}
 	port := ln.Addr().(*net.TCPAddr).Port
 	ln.Close()
-	plug.Configure(true, port, false)
-	t.Cleanup(func() { plug.Configure(false, 0, false) })
+	plug.Configure(true, port, false, 0)
+	t.Cleanup(func() { plug.Configure(false, 0, false, 0) })
 	s := e2e.NewService(e2e.Options{Quit: func(int) {}, Agent: func() (string, string) {
 		status := plug.Status()
 		return status.Address, status.Code
@@ -108,8 +108,8 @@ func TestAgentStepsShareOneConnection(t *testing.T) {
 	}
 	port := ln.Addr().(*net.TCPAddr).Port
 	ln.Close()
-	plug.Configure(true, port, false)
-	t.Cleanup(func() { plug.Configure(false, 0, false) })
+	plug.Configure(true, port, false, 0)
+	t.Cleanup(func() { plug.Configure(false, 0, false, 0) })
 	s := e2e.NewService(e2e.Options{Quit: func(int) {}, Agent: func() (string, string) {
 		status := plug.Status()
 		return status.Address, status.Code

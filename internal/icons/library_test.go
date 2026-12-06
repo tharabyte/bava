@@ -275,3 +275,34 @@ func TestLibraryFilesEndInLowerCaseSvg(t *testing.T) {
 		t.Errorf("listed %v", got)
 	}
 }
+
+// Two icons with one file name, from two folders, both arrive, each with the
+// dark copy from its own folder.
+func TestAddKeepsBothIconsWithTheSameName(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "icons")
+	a, b := t.TempDir(), t.TempDir()
+	library := icons.Open(dir)
+	added, problems, err := library.Add([]string{
+		write(t, a, "logo.svg", square), write(t, a, "logo.dark.svg", darkSquare),
+		write(t, b, "logo.svg", darkSquare),
+	})
+	if err != nil || len(problems) != 0 {
+		t.Fatalf("Add: %v, %v", problems, err)
+	}
+	if !slices.Equal(added, []string{"logo", "logo-2"}) {
+		t.Fatalf("added %v, want logo and logo-2", added)
+	}
+	read := func(name string) string {
+		raw, _ := os.ReadFile(filepath.Join(dir, name))
+		return string(raw)
+	}
+	if !strings.Contains(read("logo.svg"), "#0F766E") || !strings.Contains(read("logo-2.svg"), "#5EEAD4") {
+		t.Errorf("logo.svg %q, logo-2.svg %q: want each folder's own", read("logo.svg"), read("logo-2.svg"))
+	}
+	if !strings.Contains(read("logo.dark.svg"), "#5EEAD4") {
+		t.Errorf("the first folder's dark copy is not with its icon")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "logo-2.dark.svg")); err == nil {
+		t.Errorf("the second icon was given the first one's dark copy")
+	}
+}

@@ -60,6 +60,11 @@ text sizes and the single history are in CLAUDE.md.
   `pointInFrame`, `deltaInFrame`, `placeResized`).
 - **Selection chrome is decided once** (`selection-chrome.ts`): the stage draws
   and the pointer presses the same handles.
+- **A gesture keeps the tool it started with** (`Drag.tool`): a tool chosen
+  mid-drag waits for the release; `move`, `up` and `changeFor` read the drag's
+  tool, never `tools.active`.
+- **An end lets go through `letGoEnd`** (`binding.ts`, `END_KEYS`): its shape,
+  anchor, mode and table row go together.
 - **Cursors come only from `cursorFor`** (`cursor.ts`).
 - **Point editing and click drawing are pointer modes** (`editingPoints`,
   `drawingPoints`), never Svelte state.

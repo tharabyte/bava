@@ -63,7 +63,7 @@ func newPlug(t *testing.T, recorded *steps, changed chan Status) *Plug {
 			}
 		},
 	})
-	t.Cleanup(func() { p.Configure(false, 0, false) })
+	t.Cleanup(func() { p.Configure(false, 0, false, 0) })
 	return p
 }
 
@@ -98,7 +98,7 @@ func toolNames(t *testing.T, session *mcp.ClientSession) []string {
 func TestPlugOnGivesTheAddressAndAKeptCode(t *testing.T) {
 	p := newPlug(t, nil, nil)
 	port := freePort(t)
-	status := p.Configure(true, port, false)
+	status := p.Configure(true, port, false, 0)
 	if !status.On || status.Problem != "" {
 		t.Fatalf("status: %+v", status)
 	}
@@ -108,7 +108,7 @@ func TestPlugOnGivesTheAddressAndAKeptCode(t *testing.T) {
 	if !codeShape.MatchString(status.Code) || !status.CodeKept {
 		t.Fatalf("code: %q kept %v", status.Code, status.CodeKept)
 	}
-	off := p.Configure(false, port, false)
+	off := p.Configure(false, port, false, 0)
 	if off.On || off.Code != "" {
 		t.Fatalf("off: %+v", off)
 	}
@@ -123,7 +123,7 @@ func TestPlugBusyPortIsAProblemTheSettingsShow(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer ln.Close()
-	status := newPlug(t, nil, nil).Configure(true, ln.Addr().(*net.TCPAddr).Port, false)
+	status := newPlug(t, nil, nil).Configure(true, ln.Addr().(*net.TCPAddr).Port, false, 0)
 	if status.On || status.Problem != ProblemPortInUse {
 		t.Fatalf("status on a busy port: %+v", status)
 	}
@@ -132,7 +132,7 @@ func TestPlugBusyPortIsAProblemTheSettingsShow(t *testing.T) {
 func TestPlugEditingOffLeavesOnlyLook(t *testing.T) {
 	p := newPlug(t, nil, nil)
 	port := freePort(t)
-	status := p.Configure(true, port, false)
+	status := p.Configure(true, port, false, 0)
 	changed := make(chan struct{}, 4)
 	session := plugSession(t, status, &mcp.ClientOptions{ToolListChangedHandler: func(context.Context, *mcp.ToolListChangedRequest) {
 		changed <- struct{}{}
@@ -140,7 +140,7 @@ func TestPlugEditingOffLeavesOnlyLook(t *testing.T) {
 	if got := fmt.Sprint(toolNames(t, session)); got != "[read_page search]" {
 		t.Fatalf("editing off: %s", got)
 	}
-	p.Configure(true, port, true)
+	p.Configure(true, port, true, 0)
 	select {
 	case <-changed:
 	case <-time.After(5 * time.Second):
@@ -149,7 +149,7 @@ func TestPlugEditingOffLeavesOnlyLook(t *testing.T) {
 	if got := fmt.Sprint(toolNames(t, session)); got != "[claim_page read_page search]" {
 		t.Fatalf("editing on: %s", got)
 	}
-	p.Configure(true, port, false)
+	p.Configure(true, port, false, 0)
 	select {
 	case <-changed:
 	case <-time.After(5 * time.Second):
@@ -167,7 +167,7 @@ func TestPlugEditingOffLeavesOnlyLook(t *testing.T) {
 func TestPlugStepsFollowEachToolCall(t *testing.T) {
 	recorded := &steps{}
 	p := newPlug(t, recorded, nil)
-	status := p.Configure(true, freePort(t), false)
+	status := p.Configure(true, freePort(t), false, 0)
 	session := plugSession(t, status, nil)
 	ctx := context.Background()
 	_, _ = session.CallTool(ctx, &mcp.CallToolParams{Name: "read_page", Arguments: map[string]any{"path": "Designs/Ingest.md"}})
@@ -197,7 +197,7 @@ func TestPlugStepsFollowEachToolCall(t *testing.T) {
 
 func TestPlugNewCodeDropsAgentsAndIsKept(t *testing.T) {
 	p := newPlug(t, nil, nil)
-	status := p.Configure(true, freePort(t), false)
+	status := p.Configure(true, freePort(t), false, 0)
 	session := plugSession(t, status, nil)
 	fresh := p.NewCode()
 	if fresh.Code == status.Code || !codeShape.MatchString(fresh.Code) {
@@ -206,7 +206,7 @@ func TestPlugNewCodeDropsAgentsAndIsKept(t *testing.T) {
 	if _, err := session.ListTools(context.Background(), nil); err == nil {
 		t.Fatal("an agent with the old code kept working")
 	}
-	again := p.Configure(true, freePort(t), false)
+	again := p.Configure(true, freePort(t), false, 0)
 	if again.Code != fresh.Code {
 		t.Fatalf("the new code was not kept: %q, want %q", again.Code, fresh.Code)
 	}
@@ -215,7 +215,7 @@ func TestPlugNewCodeDropsAgentsAndIsKept(t *testing.T) {
 func TestPlugTellsWhenAgentsComeAndGo(t *testing.T) {
 	changed := make(chan Status, 8)
 	p := newPlug(t, nil, changed)
-	status := p.Configure(true, freePort(t), false)
+	status := p.Configure(true, freePort(t), false, 0)
 	session := plugSession(t, status, nil)
 	waitFor := func(n int) {
 		t.Helper()
@@ -238,8 +238,8 @@ func TestPlugTellsWhenAgentsComeAndGo(t *testing.T) {
 
 func TestPlugWithNoSafeStillRuns(t *testing.T) {
 	p := NewPlug(PlugOptions{Safe: noSafeForTest{}})
-	defer p.Configure(false, 0, false)
-	status := p.Configure(true, freePort(t), false)
+	defer p.Configure(false, 0, false, 0)
+	status := p.Configure(true, freePort(t), false, 0)
 	if !status.On || status.CodeKept || !codeShape.MatchString(status.Code) {
 		t.Fatalf("no safe: %+v", status)
 	}
@@ -270,7 +270,7 @@ func halfOpen(t *testing.T, status Status) {
 func TestPlugCountsOnlyAgentsThatIntroducedThemselves(t *testing.T) {
 	changed := make(chan Status, 8)
 	p := newPlug(t, nil, changed)
-	status := p.Configure(true, freePort(t), false)
+	status := p.Configure(true, freePort(t), false, 0)
 	halfOpen(t, status)
 	if n := p.Status().Connected; n != 0 {
 		t.Fatalf("a half-open session counted: %d connected (%q)", n, p.Sessions())
@@ -301,8 +301,8 @@ func TestPlugGivesBackTheAgentsPagesWhenNoAgentIsLeft(t *testing.T) {
 		default:
 		}
 	}})
-	t.Cleanup(func() { p.Configure(false, 0, false) })
-	status := p.Configure(true, freePort(t), true)
+	t.Cleanup(func() { p.Configure(false, 0, false, 0) })
+	status := p.Configure(true, freePort(t), true, 0)
 	session := plugSession(t, status, nil)
 	_ = claims.Take("Notes.md")
 	_ = claims.TakeFor("chat:a", "Plan.md")
@@ -340,8 +340,8 @@ func TestPlugPortChangesAtOnceLeaveOneListener(t *testing.T) {
 		a, b := freePort(t), freePort(t)
 		var wg sync.WaitGroup
 		wg.Add(2)
-		go func() { defer wg.Done(); p.Configure(true, a, false) }()
-		go func() { defer wg.Done(); p.Configure(true, b, false) }()
+		go func() { defer wg.Done(); p.Configure(true, a, false, 0) }()
+		go func() { defer wg.Done(); p.Configure(true, b, false, 0) }()
 		wg.Wait()
 		on := p.Status()
 		other := a
@@ -351,5 +351,31 @@ func TestPlugPortChangesAtOnceLeaveOneListener(t *testing.T) {
 		if held(other) {
 			t.Fatalf("both ports held; the plug says %s", on.Address)
 		}
+	}
+}
+
+// The idle time is fixed when the plug opens: a new one re-opens it, and an
+// agent that then stops calling is let go.
+func TestPlugReopensWhenTheIdleTimeChanges(t *testing.T) {
+	p := newPlug(t, nil, nil)
+	port := freePort(t)
+	status := p.Configure(true, port, false, 0)
+	if !status.On {
+		t.Fatalf("plug did not open: %+v", status)
+	}
+	status = p.Configure(true, port, false, 300*time.Millisecond)
+	plugSession(t, status, nil)
+	deadline := time.Now().Add(5 * time.Second)
+	for p.Status().Connected != 1 {
+		if time.Now().After(deadline) {
+			t.Fatalf("the agent never connected")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	for p.Status().Connected != 0 {
+		if time.Now().After(deadline) {
+			t.Fatalf("an idle agent was kept with an idle time of 300ms")
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
 }

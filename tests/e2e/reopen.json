@@ -29,7 +29,7 @@
     { "do": "wait", "target": "header", "text": "Target" },
     { "do": "wait", "target": "nav.backlinks", "text": "First page" },
     { "do": "key", "text": "F2", "target": "[data-path='Target.md']" },
-    { "do": "wait", "target": "input.rename" },
+    { "do": "wait", "target": "input.rename:focus" },
     { "do": "type", "text": "Goal" },
     { "do": "key", "text": "Enter" },
     { "do": "wait", "target": "[data-path='Goal.md']" },

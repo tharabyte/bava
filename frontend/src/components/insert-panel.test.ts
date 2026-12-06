@@ -13,6 +13,19 @@ function setup() {
 }
 
 describe('InsertPanel', () => {
+
+  // Enter picks an input method's candidate while it composes: nothing runs.
+  for (const [how, init] of [
+    ['isComposing', { isComposing: true }],
+    ['key code 229', { keyCode: 229 }],
+  ] as const) {
+    it(`Enter while composing runs nothing (${how})`, () => {
+      const { target, input } = setup();
+      flushSync(() => input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, ...init })));
+      // Still the categories: no category opened.
+      expect(target.querySelector('.crumbs')?.textContent?.trim()).toBe('All Categories');
+    });
+  }
   it('focuses its search, and lists categories with a chevron clear of the text', () => {
     const { target, input } = setup();
     expect(document.activeElement).toBe(input);

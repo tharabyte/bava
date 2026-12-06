@@ -139,6 +139,8 @@ type Entry = {
 
 export class CanvasStage {
   #stage: Konva.Stage | null = null;
+  /** Stops listening for the next change of pixel ratio. */
+  #stopPixelRatio: (() => void) | null = null;
   #layer: Konva.Layer | null = null;
   /** Beneath the scene: the dot grid. Chrome, never scene data. */
   #gridLayer: Konva.Layer | null = null;
@@ -263,6 +265,7 @@ export class CanvasStage {
     this.#stage.add(this.#layer);
     this.#overlay = new Konva.Layer({ listening: false });
     this.#stage.add(this.#overlay);
+    this.#followPixelRatio();
 
     if (this.#pending) {
       const pending = this.#pending;
@@ -1173,6 +1176,8 @@ export class CanvasStage {
     if (this.#snapGuides.length > 0) this.#drawSnapGuides(cached(this.#read));
     if (this.#readoutBox) this.#drawReadout(cached(this.#read));
     if (this.#findIds.length > 0) this.#drawFindMatches(cached(this.#read));
+    // A detached end's marker is screen-sized, as the handles are.
+    this.#sizeDetached(cached(this.#read));
     this.#stage?.scale({ x: view.zoom, y: view.zoom });
     this.#stage?.position(view.pan);
     this.#stage?.batchDraw();
@@ -1307,6 +1312,8 @@ export class CanvasStage {
   }
 
   destroy(): void {
+    this.#stopPixelRatio?.();
+    this.#stopPixelRatio = null;
     this.#pulse?.stop();
     this.#pulse = null;
     this.#stage?.destroy();
@@ -1816,6 +1823,39 @@ export class CanvasStage {
       });
       entry.detached.push(marker);
       entry.group.add(marker);
+    }
+  }
+
+  /**
+   * Moved to a screen with another pixel density, every layer redraws at the
+   * new ratio, or the canvas reads blurred there. A media query matches one
+   * ratio, so each change listens again from the new one.
+   */
+  #followPixelRatio(): void {
+    this.#stopPixelRatio?.();
+    this.#stopPixelRatio = null;
+    if (typeof globalThis.matchMedia !== 'function') return;
+    const query = globalThis.matchMedia(`(resolution: ${globalThis.devicePixelRatio || 1}dppx)`);
+    const changed = () => {
+      const ratio = globalThis.devicePixelRatio || 1;
+      for (const layer of this.#stage?.getLayers() ?? []) {
+        layer.getCanvas().setPixelRatio(ratio);
+        layer.batchDraw();
+      }
+      this.#followPixelRatio();
+    };
+    query.addEventListener('change', changed);
+    this.#stopPixelRatio = () => query.removeEventListener('change', changed);
+  }
+
+  /** Every detached marker at the size the zoom gives it. */
+  #sizeDetached(read: ReadVariable): void {
+    const markers = this.detachedMarkers();
+    if (markers.length === 0) return;
+    const size = number(read, '--size-selection-handle') / this.#zoom;
+    for (const marker of markers) {
+      marker.radius(size / 2);
+      marker.strokeWidth(1 / this.#zoom);
     }
   }
 

@@ -33,6 +33,7 @@ import {
   fault,
   openSpace,
   statusMessage,
+  saveNow,
 } from '../helpers';
 
 // What the Document does, typed and clicked as a person would, checked on
@@ -631,8 +632,7 @@ test.describe('canvas embeds', () => {
   type Harness = { __bava: { fakes: { harness: { pictures(): Record<string, string>; source(root: string, path: string): string | undefined } } } };
   const pictures = (page: Page) => page.evaluate(() => Object.keys((window as unknown as Harness).__bava.fakes.harness.pictures()));
   const savedSource = async (page: Page) => {
-    await menu(page, 'file.save');
-    await expect(page.locator('header .state')).toHaveText('saved');
+    await saveNow(page);
     return page.evaluate(([root, at]) => (window as unknown as Harness).__bava.fakes.harness.source(root, at), [SPACE, CANVAS_PAGE] as const);
   };
 
@@ -660,7 +660,7 @@ test.describe('canvas embeds', () => {
     await openWithFrame(page);
     await embedFromSlash(page);
     await expect(editor(page).locator('figure.embed img')).toHaveAttribute('src', /^blob:/);
-    expect(await pictures(page)).toEqual(['Architecture - Ingest.png']);
+    await expect.poll(() => pictures(page)).toEqual(['Architecture - Ingest.png']);
     expect(await savedSource(page)).toContain('<!-- bava: embed=f1 -->\n![Ingest](../.bava/attachments/Architecture%20-%20Ingest.png)');
   });
 
@@ -738,7 +738,7 @@ test.describe('canvas embeds', () => {
     await dialog.getByRole('button', { name: 'Insert' }).click();
     await expect(dialog).toHaveCount(0);
     await expect(editor(page).locator('figure.embed img')).toHaveAttribute('src', /^blob:/);
-    expect(await pictures(page)).toEqual(['Architecture - Diagram.png']);
+    await expect.poll(() => pictures(page)).toEqual(['Architecture - Diagram.png']);
     const frame = (await saved(page)).find((element) => element.type === 'frame' && element.label === 'Diagram');
     expect(frame).toBeDefined();
     expect(frame!.y).toBeGreaterThan(1500 + 200);
@@ -755,7 +755,7 @@ test.describe('canvas embeds', () => {
     await page.getByRole('menuitem', { name: 'Embed in Document' }).click();
     await expect(documentPane(page)).toBeVisible();
     await expect(editor(page).locator('figure.embed')).toHaveCount(1);
-    expect(await pictures(page)).toEqual(['Architecture - Ingest.png']);
+    await expect.poll(() => pictures(page)).toEqual(['Architecture - Ingest.png']);
   });
 });
 
@@ -763,8 +763,7 @@ test.describe('tags on the page', () => {
   type SourceHarness = { __bava: { fakes: { harness: { source(root: string, path: string): string | undefined } } } };
   const PAGE = 'Marketing/Launch plan.md';
   const savedSource = async (page: Page) => {
-    await menu(page, 'file.save');
-    await expect(page.locator('header .state')).toHaveText('saved');
+    await saveNow(page);
     return page.evaluate(([root, at]) => (window as unknown as SourceHarness).__bava.fakes.harness.source(root, at), [SPACE, PAGE] as const);
   };
   const tags = (page: Page) => documentPane(page).getByRole('group', { name: 'Tags' });
@@ -890,8 +889,7 @@ test('cut and pasted back, a page is as it was', async ({ page }) => {
   await expect(editor(page)).not.toContainText('Second paragraph');
   await menu(page, 'edit.paste');
   await expect(editor(page)).toContainText('Second paragraph');
-  await menu(page, 'file.save');
-  await expect(page.locator('header .state')).not.toHaveText('unsaved');
+  await saveNow(page);
   const after = await page.evaluate(([root, at]) => (window as unknown as SourceOf).__bava.fakes.harness.source(root, at), [SPACE, SEEDED_PAGE] as const);
   expect(after).toBe(text);
 });

@@ -7,8 +7,9 @@
 import type { Node } from 'prosemirror-model';
 import { addressOf, markFileKey, markFileOf, markPageKey, markPageOf, pageLinks, parsePage, wordsOf, type MarkFileKey, type PageLink } from './markdown';
 import { movedFrom, movedTo, resolveLink, retarget, type Move } from './links';
+import { ATTACHMENTS, type PageText } from '../files/attachments';
+export type { PageText } from '../files/attachments';
 
-const ATTACHMENTS = '.bava/attachments/';
 
 /** A poster's file name after the moves; null when it did not move, or left the attachments folder. */
 export function posterAfter(name: string, moves: Move[]): string | null {
@@ -173,8 +174,6 @@ export function linksTo(page: string, text: string, target: string): boolean {
   return pageLinks(text).some((link: PageLink) => link.kind !== 'poster' && link.kind !== 'embed' && resolveLink(page, link.href)?.target === target);
 }
 
-/** A page of the Space with its text, as the file side lists it. */
-export type PageText = { name: string; path: string; text: string };
 
 /** A page to write back, only if it still reads as `before`. */
 export type PageEdit = { path: string; before: string; after: string };

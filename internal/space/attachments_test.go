@@ -389,3 +389,24 @@ func TestSavePictureRefusesANameThatIsNotOne(t *testing.T) {
 		}
 	}
 }
+
+// A save cut short leaves a hidden temporary file among the attachments; one
+// holding the same bytes is never handed back as the attachment.
+func TestAttachingNeverReusesATemporaryFile(t *testing.T) {
+	s := newSpace(t)
+	dir := filepath.Join(s.Root, ".bava", "attachments")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	data := []byte("\x89PNG picture bytes")
+	if err := os.WriteFile(filepath.Join(dir, ".bava-1.tmp"), data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	name, err := s.AttachData("pic.png", data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if name != "pic.png" {
+		t.Fatalf("attached as %q, want pic.png", name)
+	}
+}

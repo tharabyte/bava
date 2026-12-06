@@ -12,8 +12,13 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
 
 	"github.com/tharabyte/bava/internal/store"
 )
@@ -35,7 +40,12 @@ type File struct {
 	extra map[string]json.RawMessage
 }
 
-// ReadFile reads space.json. A missing file reads as an empty version 1.
+// ErrUnreadable: space.json is there but is not a space file bava can read,
+// as a merge or a sync can leave it.
+var ErrUnreadable = errors.New("space file cannot be read")
+
+// ReadFile reads space.json. A missing file reads as an empty version 1; one
+// that does not parse is ErrUnreadable.
 func ReadFile(path string) (File, error) {
 	raw, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -46,9 +56,52 @@ func ReadFile(path string) (File, error) {
 	}
 	var f File
 	if err := json.Unmarshal(raw, &f); err != nil {
-		return File{}, fmt.Errorf("read space file: %w", err)
+		return File{}, fmt.Errorf("read space file: %w: %v", ErrUnreadable, err)
 	}
 	return f, nil
+}
+
+// readable reads space.json for reading only: one that does not parse reads
+// as empty, so the Space still lists, by name.
+func readable(path string) (File, error) {
+	f, err := ReadFile(path)
+	if errors.Is(err, ErrUnreadable) {
+		return File{Version: Version}, nil
+	}
+	return f, err
+}
+
+// setAside hears each damaged space.json kept aside: the Space's root and
+// the copy's name in .bava.
+var setAside atomic.Pointer[func(root, name string)]
+
+// OnSetAside sets who hears a damaged space.json kept aside; nil, nobody.
+func OnSetAside(hear func(root, name string)) {
+	if hear == nil {
+		setAside.Store(nil)
+		return
+	}
+	setAside.Store(&hear)
+}
+
+// keepAside renames a damaged space.json beside itself, never over another
+// copy, and returns the copy's name.
+func keepAside(path string) (string, error) {
+	stamp := time.Now().Format("2006-01-02-150405")
+	for n := 0; ; n++ {
+		name := filepath.Base(path) + ".unreadable-" + stamp
+		if n > 0 {
+			name += "-" + strconv.Itoa(n)
+		}
+		target := filepath.Join(filepath.Dir(path), name)
+		if _, err := os.Lstat(target); err == nil {
+			continue
+		}
+		if err := os.Rename(path, target); err != nil {
+			return "", fmt.Errorf("keep space file aside: %w", err)
+		}
+		return name, nil
+	}
 }
 
 // WriteFile writes space.json whole and atomically.
@@ -163,4 +216,12 @@ func Ordered(listed, present []string) []string {
 		return rest[i] < rest[j]
 	})
 	return append(out, rest...)
+}
+
+// updating holds one lock per Space root, for update.
+var updating sync.Map
+
+func updateLock(root string) *sync.Mutex {
+	lock, _ := updating.LoadOrStore(root, &sync.Mutex{})
+	return lock.(*sync.Mutex)
 }

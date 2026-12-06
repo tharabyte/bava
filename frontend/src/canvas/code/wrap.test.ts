@@ -3,7 +3,7 @@ import { columnsFor, columnsIn, wrapLine, wrapRuns } from './wrap';
 import type { Run } from './highlight';
 
 // A code block's width is the user's; its lines wrap to it (docs/file-format.md,
-// "Code blocks"): at the last space that fits, or hard for a word too long.
+// "Frames and code"): at the last space that fits, or hard for a word too long.
 describe('wrapping a line of code', () => {
   it('leaves a line that fits alone', () => {
     expect(wrapLine('let a = 1', 20)).toEqual(['let a = 1']);

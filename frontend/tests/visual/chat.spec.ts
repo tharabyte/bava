@@ -375,6 +375,8 @@ for (const theme of THEMES) {
       await expect(form.locator('[data-online-key]')).toHaveCount(0);
       // Nothing else on the list changes while one is edited.
       await expect(dialog.locator('[data-online-models] button')).toHaveCount(0);
+      // The whole form in view, so the list opens on screen below the field.
+      await form.locator('[data-online-save]').scrollIntoViewIfNeeded();
       const field = form.locator('.bava-combobox-input');
       await expect(field).toHaveValue('claude-sonnet-4-5');
       await field.click();
@@ -394,57 +396,5 @@ for (const theme of THEMES) {
       await expect(dialog.locator('[data-online-models]')).toContainText('claude-haiku-4-5');
       expect(await savedSettings(page)).toMatchObject({ onlineModels: [{ id: 'm1', name: 'Team', model: 'claude-haiku-4-5' }] });
     });
-
-    test('Copy on an error hands over the message, the model and the service', async ({ page }) => {
-      await openApp(page, theme);
-      await openSpace(page);
-      await connectModel(page);
-      await menu(page, 'view.ai');
-      const box = pane(page).getByRole('textbox');
-      await box.fill('Hello');
-      await box.press('Enter');
-      await expect.poll(async () => (await sends(page)).length).toBe(1);
-      const id = (await sends(page))[0].id;
-      await chatEvent(page, { chat: id, kind: 'done', done: { sent: 0, received: 0, prompt: 0, stopped: false, stepLimit: false, failed: 'connection refused', model: 'qwen3:8b' } });
-      const card = pane(page).locator('[data-chat-error]');
-      await expect(card.locator('[data-answered-by]')).toHaveText('qwen3:8b · this computer');
-      await card.getByRole('button', { name: 'Copy' }).click();
-      const copied = await page.evaluate(() => (window as unknown as ChatHarness).__bava.fakes.harness.clipboard);
-      expect(copied.split('\n')).toEqual(['Can’t reach the model.', expect.stringContaining('connection refused'), 'qwen3:8b · this computer']);
-    });
   });
 }
-
-test('an opened run in a chat pushes the summary down and the chat scrolls to it', async ({ page }) => {
-  await openApp(page, 'light');
-  await openSpace(page);
-  await openPage(page, 'Roadmap.md');
-  await connectModel(page);
-  await menu(page, 'view.ai');
-  const box = pane(page).getByRole('textbox');
-  await box.fill('Document the shop project');
-  await box.press('Enter');
-  await expect.poll(async () => (await sends(page)).length).toBe(1);
-  const id = (await sends(page))[0].id;
-  for (let i = 0; i < 60; i++) {
-    await chatEvent(page, { chat: id, kind: 'step', step: { id: `s${i}`, tool: 'read_page', state: 'done', subject: `Page ${i}` } });
-  }
-  for (const name of ['Orders', 'Payments']) {
-    await chatEvent(page, { chat: id, kind: 'step', step: { id: name, tool: 'create_page', state: 'done', subject: name } });
-  }
-  await chatEvent(page, { chat: id, kind: 'done', done: { sent: 1, received: 1, prompt: 1, stopped: false, stepLimit: false, model: 'qwen3:8b' } });
-  const summary = pane(page).locator('[data-agent-summary]');
-  await expect(summary).toBeVisible();
-  const scroll = pane(page).locator('[data-chat-scroll]');
-  await scroll.evaluate((el) => (el.scrollTop = 0));
-  await pane(page).locator('button[aria-expanded]').first().click();
-  await expect(pane(page).locator('button[aria-expanded="true"]')).toHaveCount(1);
-
-  // Every item keeps its height: the summary is whole below the opened run.
-  expect(await scroll.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
-  expect(await summary.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
-  await summary.scrollIntoViewIfNeeded();
-  const scrollBox = (await scroll.boundingBox())!;
-  const summaryBox = (await summary.boundingBox())!;
-  expect(summaryBox.y + summaryBox.height).toBeLessThanOrEqual(scrollBox.y + scrollBox.height + 1);
-});

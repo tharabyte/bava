@@ -216,6 +216,13 @@ export class CodeEditor {
     view.dispatch(view.state.replaceSelection(text), { userEvent: 'input.paste', scrollIntoView: true });
   }
 
+  /** Edit ▸ Delete: the selection goes, in one undo step; with none, nothing. */
+  deleteSelection(): void {
+    const view = this.#view;
+    if (!view || view.state.selection.ranges.every((range) => range.empty)) return;
+    view.dispatch(view.state.replaceSelection(''), { userEvent: 'delete.selection', scrollIntoView: true });
+  }
+
   /** Commit and close an open editor, if there is one. */
   commit(): void {
     this.#commit?.();

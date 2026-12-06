@@ -16,6 +16,7 @@
   import TagChip from './TagChip.svelte';
   import { t } from '../i18n/t';
   import type { MenuNode } from '../canvas/context-menu';
+  import { composing } from '../shell/keys';
 
   type Props = {
     open: boolean;
@@ -83,6 +84,8 @@
   }
 
   function renameKeys(event: KeyboardEvent) {
+    // Keys an input method is composing with are its own.
+    if (composing(event)) return;
     if (event.key === 'Enter') {
       event.preventDefault();
       commitRename();
@@ -95,7 +98,7 @@
    * so the window's capture phase, which runs first, takes it.
    */
   function escapeRename(event: KeyboardEvent) {
-    if (event.key !== 'Escape' || event.isComposing || !open || editing === null) return;
+    if (event.key !== 'Escape' || composing(event) || !open || editing === null) return;
     event.preventDefault();
     event.stopPropagation();
     editing = null;

@@ -17,6 +17,7 @@ import (
 	"github.com/tharabyte/bava/internal/chat"
 	"github.com/tharabyte/bava/internal/config"
 	"github.com/tharabyte/bava/internal/model"
+	"github.com/tharabyte/bava/internal/secrets"
 )
 
 // ChatEvent carries a chat.Event as a reply goes: its words, steps, notes
@@ -35,6 +36,11 @@ const (
 	ProblemNoKey = "noKey"
 	// ProblemPickAgain is followed by the name of what must be picked again.
 	ProblemPickAgain = "pickAgain:"
+	// ProblemTooLarge is followed by the name of a picture too large to send.
+	ProblemTooLarge = "tooLarge:"
+	// ProblemUnreadable is followed by the name of a picture that is gone or
+	// cannot be read.
+	ProblemUnreadable = "unreadable:"
 	// ProblemBroke: the reply ended on an internal error, logged with its id.
 	ProblemBroke = "broke"
 )
@@ -344,6 +350,14 @@ func (s *ChatService) start(space, id string, run answer, draft chat.Draft) stri
 		finish()
 		return ProblemPickAgain + again.Name
 	}
+	var unsent *chat.UnsentError
+	if errors.As(err, &unsent) {
+		finish()
+		if unsent.TooLarge {
+			return ProblemTooLarge + unsent.Name
+		}
+		return ProblemUnreadable + unsent.Name
+	}
 	if err != nil {
 		finish()
 		return err.Error()
@@ -409,6 +423,9 @@ func (s *ChatService) target(settings config.Settings) (answering, string) {
 				return answering{}, ProblemNoKey
 			}
 			key, err := s.opts.Keys.Get(m.ID)
+			if errors.Is(err, secrets.ErrUnopenable) {
+				return answering{}, ProblemKeysLost
+			}
 			if err != nil || key == "" {
 				return answering{}, ProblemNoKey
 			}

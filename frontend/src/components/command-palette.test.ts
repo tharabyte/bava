@@ -28,6 +28,18 @@ const rows = () => [...palette().querySelectorAll<HTMLElement>('[role="option"]'
 const key = (name: string) => flushSync(() => field().dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true })));
 
 describe('CommandPalette', () => {
+
+  // Enter picks an input method's candidate while it composes: nothing runs.
+  for (const [how, init] of [
+    ['isComposing', { isComposing: true }],
+    ['key code 229', { keyCode: 229 }],
+  ] as const) {
+    it(`Enter while composing runs nothing (${how})`, () => {
+      const props = setup({ highlighted: 2 });
+      flushSync(() => field().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, ...init })));
+      expect(props.onRun).not.toHaveBeenCalled();
+    });
+  }
   it('lists each group under its title, each command with its path and keys', () => {
     setup();
     expect([...palette().querySelectorAll('.group-title')].map((title) => title.textContent)).toEqual(['Recent', 'File']);

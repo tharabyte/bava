@@ -19,6 +19,7 @@ import { spaceMessage } from "./space-helpers";
 import type { TemplateRef } from "./templates";
 import type { Scene } from "../../bindings/github.com/tharabyte/bava/internal/format/models";
 import type { ImportPlan as GoImportPlan, ImportResult as GoImported } from "../../bindings/github.com/tharabyte/bava/internal/space/models";
+import { browserStorage, type BrowserStorage } from '../shell/browser-storage';
 
 export type EntryKind = "page" | "folder";
 export type SpaceEntry = { name: string; path: string; kind: EntryKind };
@@ -148,10 +149,7 @@ export type TrashEntry = {
   size: number;
 };
 
-export type SpaceStorage = {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-};
+export type SpaceStorage = BrowserStorage;
 
 /** One row of the Files tree: an entry and how deep it sits. */
 export type TreeRow = { entry: SpaceEntry; depth: number };
@@ -225,7 +223,7 @@ export function createSpace(
   io: SpaceIO = overIPC,
   options: { storage?: SpaceStorage } = {},
 ) {
-  const storage = options.storage ?? safeLocalStorage();
+  const storage = options.storage ?? browserStorage();
 
   let root = $state.raw<string | null>(null);
   let name = $state.raw("");
@@ -629,7 +627,7 @@ export function createSpace(
       return result.error ? spaceMessage(result) : "";
     },
     chooseFolder: (title: string, near = '') => io.chooseFolder(title, near),
-    /** Whether bava may reach each path now (a store's sandbox may have forgotten it). */
+    /** Whether bava may reach each path now (a sandbox may have forgotten it). */
     reachable: (paths: string[]) => io.reachable(paths),
 
     /** Make a new folder named `name` in `parent`, ready to open as a Space. */
@@ -646,10 +644,3 @@ export function createSpace(
 }
 
 export type SpaceState = ReturnType<typeof createSpace>;
-
-function safeLocalStorage(): SpaceStorage {
-  return {
-    getItem: (key) => globalThis.localStorage.getItem(key),
-    setItem: (key, value) => globalThis.localStorage.setItem(key, value),
-  };
-}

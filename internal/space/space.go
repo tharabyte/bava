@@ -97,7 +97,7 @@ func (s Space) List(folder string) ([]Entry, error) {
 	if err != nil {
 		return nil, err
 	}
-	f, err := ReadFile(s.spaceFile())
+	f, err := readable(s.spaceFile())
 	if err != nil {
 		return nil, err
 	}
@@ -167,13 +167,18 @@ func (s Space) resolve(p string) (string, error) {
 	}
 	parts := strings.Split(rel, "/")
 	for i := range parts {
-		info, err := os.Lstat(s.abs(strings.Join(parts[:i+1], "/")))
+		abs := s.abs(strings.Join(parts[:i+1], "/"))
+		info, err := os.Lstat(abs)
 		if err != nil {
 			// Not there (yet): nothing further can be a link.
 			return rel, nil
 		}
 		if info.Mode()&os.ModeSymlink != 0 {
 			return "", refuse(ErrThroughLink, "%q goes through a link", p)
+		}
+		// Another name for a hidden one, as a Windows short name is.
+		if strings.HasPrefix(longBase(abs), ".") {
+			return "", refuse(ErrOutside, "%q is not a path inside the Space", p)
 		}
 	}
 	return rel, nil
@@ -231,7 +236,7 @@ func (s Space) replaces(from, to string) bool {
 
 // PageWidth returns the Space's default page width, or "" for none.
 func (s Space) PageWidth() (string, error) {
-	f, err := ReadFile(s.spaceFile())
+	f, err := readable(s.spaceFile())
 	return f.PageWidth, err
 }
 
@@ -280,11 +285,30 @@ func (s Space) abs(rel string) string {
 }
 
 // update reads space.json, changes it and writes it back, dropping order
-// entries for names that are gone.
+// entries for names that are gone. One update to a Space runs at a time, so
+// none loses another's change. A file that cannot be read is kept aside and
+// a fresh one started, and OnSetAside's listener hears the copy's name.
 func (s Space) update(change func(f *File) error) error {
+	lock := updateLock(s.Root)
+	lock.Lock()
+	defer lock.Unlock()
 	f, err := ReadFile(s.spaceFile())
+	kept := ""
+	if errors.Is(err, ErrUnreadable) {
+		if kept, err = keepAside(s.spaceFile()); err != nil {
+			return err
+		}
+		f = File{Version: Version}
+	}
 	if err != nil {
 		return err
+	}
+	if kept != "" {
+		defer func() {
+			if hear := setAside.Load(); hear != nil {
+				(*hear)(s.Root, kept)
+			}
+		}()
 	}
 	if f.Order == nil {
 		f.Order = map[string][]string{}

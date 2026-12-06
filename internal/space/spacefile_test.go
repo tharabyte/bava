@@ -85,3 +85,73 @@ func TestSpaceFilePruneDropsGoneNames(t *testing.T) {
 		t.Errorf("pruned order = %v", f.Order)
 	}
 }
+
+// A space.json a merge or a sync left unreadable does not break the Space:
+// its pages list by name, its width reads as none, and new pages are made.
+func TestASpaceWithAnUnreadableSpaceFileStillLists(t *testing.T) {
+	s, err := space.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"b.md", "a.md"} {
+		if err := os.WriteFile(filepath.Join(s.Root, name), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	broken := "<<<<<<< HEAD\n{\"version\":1}\n"
+	if err := os.WriteFile(filepath.Join(s.Root, ".bava", "space.json"), []byte(broken), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := s.List("")
+	if err != nil {
+		t.Fatalf("List: %v", err)
+	}
+	if len(entries) != 2 || entries[0].Name != "a.md" || entries[1].Name != "b.md" {
+		t.Fatalf("List = %+v, want a.md then b.md", entries)
+	}
+	if width, err := s.PageWidth(); err != nil || width != "" {
+		t.Fatalf("PageWidth = %q, %v; want none and no error", width, err)
+	}
+	if _, err := s.CreatePage("", "c"); err != nil {
+		t.Fatalf("CreatePage: %v", err)
+	}
+}
+
+// The first write after keeps the damaged file aside, as it was, tells
+// whoever listens its name, and starts a fresh one with the change.
+func TestTheFirstWriteKeepsTheDamagedFileAside(t *testing.T) {
+	s, err := space.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"a.md", "b.md"} {
+		if err := os.WriteFile(filepath.Join(s.Root, name), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	broken := []byte("<<<<<<< HEAD\n{\"version\":1}\n")
+	file := filepath.Join(s.Root, ".bava", "space.json")
+	if err := os.WriteFile(file, broken, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var told []string
+	space.OnSetAside(func(root, name string) { told = append(told, root+"|"+name) })
+	t.Cleanup(func() { space.OnSetAside(nil) })
+	if _, err := s.Move("b.md", "", 0); err != nil {
+		t.Fatalf("Move: %v", err)
+	}
+	kept, _ := filepath.Glob(file + ".unreadable-*")
+	if len(kept) != 1 {
+		t.Fatalf("kept aside: %v, want one copy", kept)
+	}
+	if raw, _ := os.ReadFile(kept[0]); string(raw) != string(broken) {
+		t.Fatalf("the copy holds %q, want the damaged bytes", raw)
+	}
+	if len(told) != 1 || told[0] != s.Root+"|"+filepath.Base(kept[0]) {
+		t.Fatalf("told %v, want the copy's name once", told)
+	}
+	entries, err := s.List("")
+	if err != nil || len(entries) != 2 || entries[0].Name != "b.md" {
+		t.Fatalf("after the move: %+v, %v; want b.md first", entries, err)
+	}
+}

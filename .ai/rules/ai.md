@@ -49,7 +49,8 @@ only a page it has claimed: claiming makes the page read-only for the user
 before the AI reads it, so nothing is merged; a change to an unclaimed or
 locked page is refused. Claims live in memory and end on release, at the end
 of a reply, on the user's Stop, or when no agent is left connected; never on
-a timer. An agent session is never closed for being idle. A page is claimed by its path as the
+a timer. An agent session is closed for being idle only after the time the
+user set in AI settings (`agentIdleMinutes`), never by default. A page is claimed by its path as the
 disk spells it (`Space.Spelt`), so `notes.md` and the open `Notes.md` are one
 claim on a disk that ignores case. Nothing is removed for good: Trash, never
 emptied by the AI.

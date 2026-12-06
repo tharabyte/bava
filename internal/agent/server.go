@@ -38,14 +38,11 @@ type Server struct {
 	introduced map[*mcp.ServerSession]bool
 	// telling puts each count heard in turn, read as it is told.
 	telling sync.Mutex
-	// idle closes a session after this long without a call; zero, never.
-	idle time.Duration
-
-	mu    sync.Mutex
-	code  string
-	tools map[string]Tool
-	http  *http.Server
-	ln    net.Listener
+	mu      sync.Mutex
+	code    string
+	tools   map[string]Tool
+	http    *http.Server
+	ln      net.Listener
 }
 
 // NewServer is a plug offering no tools until SetTools.
@@ -60,10 +57,7 @@ func NewServer() *Server {
 			s.told()
 			go func() {
 				_ = req.Session.Wait()
-				s.mu.Lock()
-				delete(s.introduced, req.Session)
-				s.mu.Unlock()
-				s.told()
+				s.forget(req.Session)
 			}()
 		},
 	})
@@ -131,9 +125,10 @@ func (s *Server) SetTools(tools []Tool) {
 	s.tools = next
 }
 
-// Start listens on 127.0.0.1:port for agents holding code. A plug already
-// open is closed first.
-func (s *Server) Start(port int, code string) error {
+// Start listens on 127.0.0.1:port for agents holding code, closing a
+// session after idle without a call (zero: never). A plug already open is
+// closed first.
+func (s *Server) Start(port int, code string, idle time.Duration) error {
 	if err := s.Stop(); err != nil {
 		return err
 	}
@@ -144,7 +139,7 @@ func (s *Server) Start(port int, code string) error {
 		}
 		return fmt.Errorf("port %d: %w", port, err)
 	}
-	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return s.mcp }, &mcp.StreamableHTTPOptions{SessionTimeout: s.idle})
+	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return s.mcp }, &mcp.StreamableHTTPOptions{SessionTimeout: idle})
 	guarded := auth.RequireBearerToken(s.verify, &auth.RequireBearerTokenOptions{AllowMissingExpiration: true})(handler)
 	mux := http.NewServeMux()
 	mux.Handle(Path, guarded)
@@ -201,9 +196,24 @@ func (s *Server) Stop() error {
 	return nil
 }
 
+// closeSessions drops every agent, and counts them gone before it returns:
+// the session's own end is heard later.
 func (s *Server) closeSessions() {
 	for session := range s.mcp.Sessions() {
 		_ = session.Close()
+		s.forget(session)
+	}
+}
+
+// forget stops counting session, telling the new count once: a session
+// both closed here and heard ending is told gone only the first time.
+func (s *Server) forget(session *mcp.ServerSession) {
+	s.mu.Lock()
+	counted := s.introduced[session]
+	delete(s.introduced, session)
+	s.mu.Unlock()
+	if counted {
+		s.told()
 	}
 }
 

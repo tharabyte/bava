@@ -11,6 +11,7 @@
   import ToolIcon from './ToolIcon.svelte';
   import { pressAway } from './press-away';
   import { t } from '../i18n/t';
+  import { composing } from '../shell/keys';
 
   type Props = {
     /** Where it opens from; it sits below that. */
@@ -45,6 +46,8 @@
   $effect(() => pressAway(() => [panel, ...document.querySelectorAll('.bava-menu')], onClose));
 
   function keydown(event: KeyboardEvent) {
+    // Keys an input method is composing with are its own.
+    if (composing(event)) return;
     if (event.key === 'Escape') {
       event.preventDefault();
       onClose();

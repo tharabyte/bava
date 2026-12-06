@@ -23,6 +23,7 @@ func TestRoundTripPreservesEverything(t *testing.T) {
 		"no trailing newline":   "# Title\n\nNo newline at the end.",
 		"crlf":                  "# Title\r\n\r\nWindows wrote this.\r\n",
 		"nested fences":         "````md\nexample:\n```d2\na -> b\n```\n````\n",
+		"a newer version":       "p\n\n```bava-canvas\n{\"version\":2,\"elements\":[{\"id\":\"e1\",\"type\":\"rect\",\"x\":0,\"y\":0,\"w\":1,\"h\":1,\"z\":1}]}\n```\n",
 	}
 
 	for name, source := range cases {
@@ -40,6 +41,9 @@ func TestRoundTripPreservesEverything(t *testing.T) {
 				t.Fatalf("re-read: %v", err)
 			}
 
+			if second.Scene.Version != first.Scene.Version {
+				t.Errorf("version changed: %d -> %d", first.Scene.Version, second.Scene.Version)
+			}
 			if len(second.Scene.Elements) != len(first.Scene.Elements) {
 				t.Errorf("element count changed: %d -> %d",
 					len(first.Scene.Elements), len(second.Scene.Elements))
@@ -287,7 +291,7 @@ func TestRoundTripStylePropertiesAndLiteralColours(t *testing.T) {
 // Bindings and containment are ids, and a file keeps them exactly as written:
 // an arrow attached to a shape that no longer exists still names it, because
 // the endpoint freezes rather than the binding being dropped
-// (docs/file-format.md, "Attachment and containment").
+// (docs/file-format.md, "The canvas").
 func TestRoundTripBindingsAndContainment(t *testing.T) {
 	source := "# Plan\n\n```bava-canvas\n" + `{
   "elements": [
@@ -349,7 +353,7 @@ func TestRoundTripBindingsAndContainment(t *testing.T) {
 
 // A code block is text the user typed, in a language this build may not
 // bundle: both survive exactly, or a file silently says something else
-// (docs/file-format.md, "Code blocks").
+// (docs/file-format.md, "Frames and code").
 func TestRoundTripCodeBlocks(t *testing.T) {
 	source := "# Notes\n\n```bava-canvas\n" + `{
   "elements": [
@@ -606,6 +610,7 @@ func TestRoundTripBentArrowWithAnchorsAndLabelPosition(t *testing.T) {
         0
       ],
       "endBinding": "b",
+      "endMode": "inside",
       "fixedSegments": [
         {
           "end": [

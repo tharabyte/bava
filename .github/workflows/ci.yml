@@ -23,6 +23,11 @@ concurrency:
 permissions:
   contents: read
 
+# Every walk in tests/e2e, once: each job below runs this list
+# (internal/e2e/ci_test.go keeps it matching the folder).
+env:
+  WALKS: create reopen canvas export-proof import agent chat online
+
 jobs:
   test:
     name: test (${{ matrix.os }})
@@ -67,7 +72,7 @@ jobs:
       - name: gofmt
         if: runner.os == 'Linux'
         run: |
-          unformatted=$(gofmt -l internal main.go)
+          unformatted=$(gofmt -l internal *.go)
           if [ -n "$unformatted" ]; then
             echo "not gofmt'd:"; echo "$unformatted"; exit 1
           fi
@@ -78,6 +83,10 @@ jobs:
       # dependency compiling.
       - name: go vet
         run: go vet ./internal/... .
+
+      # The end-to-end build's own files (main_e2e.go, the smoke driver).
+      - name: go vet, end-to-end build
+        run: go vet -tags e2e ./internal/... .
 
       - name: go test
         run: go test ./internal/... .
@@ -232,7 +241,7 @@ jobs:
           }
           # Each run must leave a PASS: the exit code alone is not trusted, and a
           # run that crashed before reporting leaves no result at all.
-          for scenario in create reopen canvas export-proof import agent chat online; do
+          for scenario in $WALKS; do
             run "$scenario" || true
             result="$out/$scenario-result.txt"
             if [[ ! -f "$result" ]]; then echo "::error::$scenario left no result"; exit 1; fi
@@ -248,9 +257,70 @@ jobs:
           path: ${{ runner.temp }}/smoke-out/
           retention-days: 14
 
-  # The walks inside the Mac App Store's sandbox: the end-to-end build packed
-  # as an .app, ad-hoc signed with the sandbox's entitlements (no account
-  # needed), each walk laid out in the app's own container.
+  # The walks in the Mac app as the download ships it: the end-to-end build
+  # packed as an .app the way a release is, ad-hoc signed with no
+  # entitlements (no account needed), started from inside the bundle.
+  app-walks-macos:
+    name: app walks (macos)
+    runs-on: macos-latest
+    needs: test
+    env:
+      VITE_BAVA_E2E: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          install: 'false'
+          wails: 'true'
+
+      # screencapture needs the screen-recording permission; the runner image
+      # lets the job grant it to the process that asks.
+      - name: Allow screenshots
+        run: |
+          for db in "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "/Library/Application Support/com.apple.TCC/TCC.db"; do
+            sudo sqlite3 "$db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier, flags) VALUES ('kTCCServiceScreenCapture', '/usr/sbin/screencapture', 1, 2, 4, 1, 'UNUSED', 0);" || true
+          done
+
+      - name: package the end-to-end build as the download is
+        run: |
+          wails3 package EXTRA_TAGS=e2e
+          codesign --force --deep --sign - bin/bava.app
+          codesign -d --entitlements - bin/bava.app
+
+      - name: run the walks from the app
+        shell: bash
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/smoke-out"; scratch="$RUNNER_TEMP/smoke-scratch"
+          mkdir -p "$out" "$scratch"
+          export BAVA_E2E_OUT="$out" BAVA_E2E_SCRATCH="$scratch"
+          # Every walk runs, so one failing does not hide what the others show.
+          failed=0
+          for scenario in $WALKS; do
+            BAVA_E2E_SCENARIO="tests/e2e/$scenario.json" bin/bava.app/Contents/MacOS/bava || true
+            result="$out/$scenario-result.txt"
+            if [[ ! -f "$result" ]]; then echo "::error::$scenario left no result in the app"; failed=1; continue; fi
+            cat "$result"
+            grep -q '^PASS' "$result" || { echo "::error::$scenario failed in the app"; failed=1; }
+          done
+          exit "$failed"
+
+      - name: upload what the app walks left
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: app-walks-macos
+          path: |
+            ${{ runner.temp }}/smoke-out/
+            ~/Library/Logs/bava/
+          if-no-files-found: warn
+          retention-days: 14
+
+  # The walks inside the Mac sandbox, which no download ships: kept so a
+  # sandboxed build still works. The end-to-end build packed as an .app,
+  # ad-hoc signed with the sandbox's entitlements (no account needed), each
+  # walk laid out in the app's own container.
   store-walks-macos:
     name: store walks (macos)
     runs-on: macos-latest
@@ -278,7 +348,7 @@ jobs:
           container="$HOME/Library/Containers/com.tharabyte.bava/Data"
           # Every walk runs, so one failing does not hide what the others show.
           failed=0
-          for scenario in create reopen canvas export-proof import agent chat online; do
+          for scenario in $WALKS; do
             BAVA_E2E_SANDBOX=1 BAVA_E2E_SCENARIO="$scenario" bin/bava.app/Contents/MacOS/bava || true
             result="$container/smoke-out/$scenario-result.txt"
             if [[ ! -f "$result" ]]; then echo "::error::$scenario left no result in the sandbox"; failed=1; continue; fi
@@ -294,7 +364,7 @@ jobs:
           name: store-walks-macos
           path: |
             ~/Library/Containers/com.tharabyte.bava/Data/smoke-out/
-            ~/Library/Containers/com.tharabyte.bava/Data/Library/Caches/bava/logs/
+            ~/Library/Containers/com.tharabyte.bava/Data/Library/Logs/bava/
           if-no-files-found: warn
           retention-days: 14
 
@@ -352,13 +422,15 @@ jobs:
           $package = Get-AppxPackage com.tharabyte.bava
           $out = "$env:USERPROFILE\smoke-out"
           $failed = 0
-          foreach ($scenario in 'create', 'reopen', 'canvas', 'export-proof', 'import', 'agent', 'chat', 'online') {
+          foreach ($scenario in $env:WALKS -split ' ') {
             # A package starts without the shell's environment: the walk is
             # named in a file in the home. Not Set-Content, which left none.
             $runFile = Join-Path $env:USERPROFILE '.bava-e2e'
             [System.IO.File]::WriteAllText($runFile, $scenario)
             Start-Process "shell:AppsFolder\$($package.PackageFamilyName)!com.tharabyte.bava"
-            Start-Sleep -Seconds 5
+            # Until Windows has started it, then until it quits.
+            $started = (Get-Date).AddSeconds(60)
+            while (-not (Get-Process bava -ErrorAction SilentlyContinue) -and ((Get-Date) -lt $started)) { Start-Sleep -Milliseconds 250 }
             $deadline = (Get-Date).AddMinutes(4)
             while ((Get-Process bava -ErrorAction SilentlyContinue) -and ((Get-Date) -lt $deadline)) { Start-Sleep -Seconds 2 }
             Get-Process bava -ErrorAction SilentlyContinue | Stop-Process -Force
@@ -422,7 +494,7 @@ jobs:
           data="$HOME/.var/app/com.tharabyte.bava.Devel"
           # Every walk runs, so one failing does not hide what the others show.
           failed=0
-          for scenario in create reopen canvas export-proof import agent chat online; do
+          for scenario in $WALKS; do
             # WebKitGTK without a GPU: software drawing, or the window is blank.
             dbus-run-session -- xvfb-run -a -s "-screen 0 1440x900x24" \
               flatpak run \
@@ -446,6 +518,26 @@ jobs:
             ~/.var/app/com.tharabyte.bava.Devel/cache/bava/logs/
           if-no-files-found: warn
           retention-days: 14
+
+  # The committed bindings are what the bound Go generates now.
+  bindings:
+    name: bindings
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          install: 'false'
+          wails: 'true'
+      - name: regenerate the bindings
+        run: wails3 generate bindings -f '' -clean=true -ts -i
+      - name: no difference from what is committed
+        run: |
+          changed=$(git status --porcelain -- frontend/bindings)
+          if [ -n "$changed" ]; then
+            echo "::error::frontend/bindings differ from the bound Go; regenerate and commit them"
+            echo "$changed"; git diff -- frontend/bindings | head -100; exit 1
+          fi
 
   # A normal build must not contain the smoke driver: its frontend bundle is
   # checked here, its Go side by release_test.go.

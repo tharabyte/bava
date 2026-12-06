@@ -36,7 +36,7 @@ func smokeRun(_ func() *application.App, closeSession func(), recentLog func() [
 	repo, _ := os.Getwd()
 	out, scratch := os.Getenv("BAVA_E2E_OUT"), os.Getenv("BAVA_E2E_SCRATCH")
 	read := func() ([]byte, error) { return os.ReadFile(os.Getenv("BAVA_E2E_SCENARIO")) }
-	// Inside a store's sandbox the repository and the runner's folders are
+	// Inside a sandbox the repository and the runner's folders are
 	// out of reach: the run lays itself out in its own home, from the
 	// scenarios and fixtures built into it, and BAVA_E2E_SCENARIO is a
 	// scenario's name.

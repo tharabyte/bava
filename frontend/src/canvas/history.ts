@@ -87,11 +87,12 @@ export function createHistory(initial: SceneData) {
       const [next, forward, inverse] = produceWithPatches(current, (draft) => {
         recipe(draft);
         // Both derived facts are settled inside the step that caused them:
-        // which frame owns what, and where attached arrows now run. Only what
-        // the change actually moved is reconsidered, so a frame dragged across
-        // the canvas does not adopt whatever it passes over.
-        applyMembership(draft, membershipFor(draft, reconsidered(current, draft)));
+        // where attached arrows now run, then which frame owns what, so an
+        // arrow is judged where it ends up. Only what the change actually
+        // moved is reconsidered, so a frame dragged across the canvas does
+        // not adopt whatever it passes over.
         reroute(draft);
+        applyMembership(draft, membershipFor(draft, reconsidered(current, draft)));
       });
 
       // A mutation that changed nothing must not consume a step, or undo

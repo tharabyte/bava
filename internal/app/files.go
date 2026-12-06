@@ -14,6 +14,8 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"golang.design/x/clipboard"
+
+	"github.com/tharabyte/bava/internal/space"
 )
 
 // OpenedFolders are the folders the user opened this session: Spaces, and the
@@ -119,9 +121,13 @@ func servable(folders *OpenedFolders, root, rel string) (string, string, error) 
 	}
 	parts := strings.Split(clean, "/")
 	attachment := len(parts) == 3 && parts[0] == ".bava" && parts[1] == "attachments"
-	for i, part := range parts {
-		if strings.HasPrefix(part, ".") && !(attachment && i < 2) {
-			return "", "", errors.New("not served")
+	// As typed and as the disk names them: a Windows short name is another
+	// way to spell a hidden folder.
+	for _, names := range [][]string{parts, space.LongNames(root, clean)} {
+		for i, part := range names {
+			if strings.HasPrefix(part, ".") && !(attachment && i < 2) {
+				return "", "", errors.New("not served")
+			}
 		}
 	}
 	kind, ok := mediaTypes[strings.ToLower(path.Ext(clean))]

@@ -25,6 +25,7 @@ import (
 	"github.com/tharabyte/bava/internal/logs"
 	"github.com/tharabyte/bava/internal/pdfprint"
 	"github.com/tharabyte/bava/internal/secrets"
+	"github.com/tharabyte/bava/internal/space"
 )
 
 // Wails uses Go's `embed` package to embed the frontend files into the binary.
@@ -64,6 +65,11 @@ func main() {
 			a.Event.Emit(app.AppErrorEvent, e)
 		}
 	}
+	space.OnSetAside(func(root, name string) {
+		if a := current.Load(); a != nil {
+			a.Event.Emit(app.SpaceFileSetAsideEvent, app.SpaceFileSetAside{Root: root, Name: name})
+		}
+	})
 
 	logService := app.NewLogService(app.LogServiceOptions{
 		Session:   session,
@@ -83,7 +89,7 @@ func main() {
 	folders := app.NewOpenedFolders()
 	// The import, zip or PDF under way that the page can stop.
 	runs := app.NewRuns()
-	// What the user allowed bava to reach, kept for a store's sandbox.
+	// What the user allowed bava to reach, kept for a sandbox.
 	grants := openGrants()
 	menus := app.NewMenuService()
 	// The agent plug's questions to the page: what only the page knows.

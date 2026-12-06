@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- The Mac App Store's sandbox. -->
+	<!-- The Mac sandbox (not shipped; kept so a sandboxed build still works). -->
 	<key>com.apple.security.app-sandbox</key>
 	<true/>
 	<!-- What the user chooses in the system's dialogs, kept across launches. -->

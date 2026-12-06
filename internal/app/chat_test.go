@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -191,11 +193,13 @@ func TestChatServiceAsksToPickAgain(t *testing.T) {
 func TestChatAnswersKeepTheirJSONKeys(t *testing.T) {
 	testutil.AssertJSONKeys(t, OpenChat{}, "needsPicking", "records")
 	testutil.AssertJSONKeys(t, chat.Info{}, "at", "busy", "id", "name", "page")
-	// Keys left out when empty are not seen by the check.
-	testutil.AssertJSONKeys(t, chat.Attachment{}, "kind", "name")
+	// Filled, since keys left out when empty are not seen by the check.
+	testutil.AssertJSONKeys(t, chat.Attachment{Kind: "selection", Name: "n", Path: "p", Text: "t"}, "kind", "name", "path", "text")
 	testutil.AssertJSONKeys(t, chat.Draft{}, "attach", "open", "text")
-	testutil.AssertJSONKeys(t, chat.Event{}, "chat", "kind")
-	testutil.AssertJSONKeys(t, chat.Done{}, "prompt", "received", "sent", "stepLimit", "stopped")
+	done := chat.Done{Sent: 1, Received: 2, Prompt: 3, Stopped: true, StepLimit: true, Paused: true, Failed: "x", Released: []string{"a"}, Model: "m", Code: "c"}
+	testutil.AssertJSONKeys(t, chat.Event{Chat: "c1", Kind: "done", Text: "t", Step: &agent.Step{ID: "s1"}, Note: "n", Args: []string{"a"}, Done: &done},
+		"args", "chat", "done", "kind", "note", "step", "text")
+	testutil.AssertJSONKeys(t, done, "code", "failed", "model", "paused", "prompt", "received", "released", "sent", "stepLimit", "stopped")
 }
 
 func TestOnlineNeedsConsentAndKey(t *testing.T) {
@@ -477,8 +481,12 @@ func TestSettingsChangedLeavesALocalReply(t *testing.T) {
 	h.wait(t, "text")
 	settings := config.Defaults()
 	s.settingsChanged(settings)
-	time.Sleep(50 * time.Millisecond)
-	if len(h.kind("done")) != 0 {
+	// A reply a settings change stops is noted and cancelled before the
+	// change returns: neither has happened.
+	s.mu.Lock()
+	running := s.running[id] != nil
+	s.mu.Unlock()
+	if !running || len(h.kind("note")) != 0 || len(h.kind("done")) != 0 {
 		t.Fatal("a reply from this computer was stopped by a settings change")
 	}
 	s.Stop(id)
@@ -567,5 +575,102 @@ func TestConsentWithdrawnAsAReplyStartsSendsNothing(t *testing.T) {
 	waitIdle(t, s, id)
 	if len(*bodies) != 0 {
 		t.Fatalf("sent %d requests", len(*bodies))
+	}
+}
+
+// A chat with an online model whose saved key no longer opens says so, and
+// sends nothing.
+func TestAChatWithKeysThatNoLongerOpenSaysSo(t *testing.T) {
+	address, _ := wordsApp(t, true, "never")
+	settings := onlineSettings(address)
+	h := &heard{}
+	s := NewChatService(ChatServiceOptions{Store: chat.Store{Dir: t.TempDir()}, Settings: func() config.Settings { return settings },
+		Keys: NewKeys(&lostSafe{lost: true, values: map[string]string{}}), Emit: h.emit, Claims: agent.NewClaims(nil)})
+	if problem := s.Send("/S", s.New(), chat.Draft{Text: "hi"}); problem != ProblemKeysLost {
+		t.Fatalf("Send = %q, want %q", problem, ProblemKeysLost)
+	}
+}
+
+// A picture that cannot go with the message is refused by a code the window
+// words, with the picture's name: too large, or gone or unreadable.
+func TestAnAttachmentTooLargeIsACode(t *testing.T) {
+	address, _ := wordsApp(t, true, "never")
+	settings := onlineSettings(address)
+	h := &heard{}
+	s := onlineChats(t, address, h, func() config.Settings { return settings })
+	dir := t.TempDir()
+	big := filepath.Join(dir, "big.png")
+	if err := os.WriteFile(big, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Truncate(big, 11<<20); err != nil {
+		t.Fatal(err)
+	}
+	gone := filepath.Join(dir, "gone.png")
+	s.opts.Picked.Add(big)
+	s.opts.Picked.Add(gone)
+	for _, c := range []struct{ path, want string }{
+		{big, ProblemTooLarge + "big.png"},
+		{gone, ProblemUnreadable + "gone.png"},
+	} {
+		draft := chat.Draft{Text: "look", Attach: []chat.Attachment{{Kind: "picture", Name: filepath.Base(c.path), Path: c.path}}}
+		if problem := s.Send("/S", s.New(), draft); problem != c.want {
+			t.Errorf("Send = %q, want %q", problem, c.want)
+		}
+	}
+}
+
+// Retry after a reply that failed answers the same message again: a second
+// reply, with the message kept once.
+func TestRetryAfterAFailedReplyGivesASecondReply(t *testing.T) {
+	var mu sync.Mutex
+	asked := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		asked++
+		first := asked == 1
+		mu.Unlock()
+		if first {
+			http.Error(w, "busy", http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		fmt.Fprint(w, "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Weekly.\"}}]}\n\n")
+		fmt.Fprint(w, "data: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
+	}))
+	t.Cleanup(srv.Close)
+	h := &heard{}
+	s := chatService(t, srv.URL, h)
+	id := s.New()
+	if problem := s.Send("/S", id, chat.Draft{Text: "How often?"}); problem != "" {
+		t.Fatal(problem)
+	}
+	if failed := h.wait(t, "done"); failed.Done.Failed == "" {
+		t.Fatalf("the first reply did not fail: %+v", failed.Done)
+	}
+	waitIdle(t, s, id)
+	if problem := s.Retry("/S", id, chat.Draft{}); problem != "" {
+		t.Fatalf("Retry = %q", problem)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for len(h.kind("done")) < 2 {
+		if time.Now().After(deadline) {
+			t.Fatal("never heard the second reply end")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if again := h.kind("done")[1]; again.Done.Failed != "" {
+		t.Fatalf("the retried reply failed: %+v", again.Done)
+	}
+	waitIdle(t, s, id)
+	records := s.Open("/S", id).Records
+	asks := 0
+	for _, r := range records {
+		if r.Kind == chat.KindUser {
+			asks++
+		}
+	}
+	if last := records[len(records)-1]; asks != 1 || last.Kind != chat.KindReply || last.Text != "Weekly." {
+		t.Fatalf("records %+v", records)
 	}
 }

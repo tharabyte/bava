@@ -92,6 +92,19 @@ export interface Settings {
     "agentPort": number;
 
     /**
+     * AgentIdleMinutes is how long an agent may make no call before it is
+     * let go and its pages given back; 0, never. Never by default.
+     */
+    "agentIdleMinutes": number;
+
+    /**
+     * ModelWaitSeconds is how long a question to a model app or service
+     * (connecting, listing models, checking a key) may wait for an answer.
+     * A chat reply is not bounded by it.
+     */
+    "modelWaitSeconds": number;
+
+    /**
      * AllowAIEdits is whether any AI may change pages; off, the AI only
      * reads and answers. Off by default.
      */

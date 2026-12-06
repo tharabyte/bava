@@ -17,10 +17,18 @@ writer -> queue -> postgres
 
 ```bava-canvas
 {
-  "version": 1,
   "elements": [
-    { "id": "e1", "type": "rect", "x": 40, "y": 24, "w": 160, "h": 90, "z": 1 }
-  ]
+    {
+      "h": 90,
+      "id": "e1",
+      "type": "rect",
+      "w": 160,
+      "x": 40,
+      "y": 24,
+      "z": 1
+    }
+  ],
+  "version": 1
 }
 ```
 ````
@@ -37,8 +45,14 @@ writer -> queue -> postgres
    one, or one indented as in a list item) is prose: kept as written and never
    parsed, so a page can show an example of the format. Only the canvas block
    can make a page's canvas unreadable; bava then opens the page read-only,
-   so the block is never saved over. On write, the block is appended after
-   the prose, which is never searched for one.
+   so the block is never saved over. The block is unreadable when it is not
+   a JSON object, its `version` is not a whole number, `elements` is not a
+   list, an element is not an object, or an element's `id`, `type`, `x`,
+   `y`, `w`, `h` or `z` has the wrong type (`id` and `type` strings, the
+   rest numbers, `z` a whole number). On write, the block is appended after
+   the prose, which is never searched for one. Its JSON has keys in
+   alphabetical order at every level, two spaces of indent, and no HTML
+   escaping (`->` stays `->`).
 
 One file, not a sidecar, so renaming, copying or committing it never separates
 the canvas from its document. A page copied out of its Space can lose only its
@@ -243,8 +257,8 @@ or no header row:
 ```
 
 - Read: `table`, `colgroup`, `col` (`width` px), `thead`, `tbody`, `tr`,
-  `th` (header row and column), `td`; on cells `colspan`, `rowspan` (at least
-  1), `align` (`left`, `center`, `right`), `data-background` (swatch).
+  `th` (header row and column), `td`; on cells `colspan`, `rowspan` (whole
+  numbers, 1 to 1000), `align` (`left`, `center`, `right`), `data-background` (swatch).
 - In cells: `<strong>`, `<em>`, `<u>`, `<s>`, `<code>`, `<a href title>`,
   `<span data-color>`, `<span data-highlight>`, `<br>`, `$…$`, `[^label]`;
   images and other inline HTML kept as written. Entities decoded; `&`, `<`,
@@ -259,7 +273,8 @@ row longer than its header, any table whose cells hold blocks.
 An ordinary link, e.g. `[Timeline](../Marketing/Launch%20plan.md#timeline)`.
 
 - Path relative to the linking page, `/`-separated; space, `(`, `)`, `<`,
-  `>`, `%`, `#`, `?`, `|` percent-encoded. A heading adds its anchor (as in
+  `>`, `%`, `#`, `?`, `|`, `"`, `\`, control characters and DEL
+  percent-encoded. A heading adds its anchor (as in
   the contents block); same page is the anchor alone. Text starts as the file
   name without `.md`.
 - **Renaming or moving a page or folder in bava** rewrites every link to it
@@ -566,7 +581,11 @@ clipboard), right after the opening `<svg>` tag:
 ```
 
 The JSON is escaped for XML. Paste reads it back as elements with fresh ids,
-arrows and frames pointing at the copies. Any other text pasted on the canvas
+arrows and frames pointing at the copies, but only when `version` is 1, the
+list is not empty, and every element has a string `id`, a known `type` and
+numeric `x`, `y`, `w`, `h` and `z`. Otherwise, a newer bava's copy included,
+the clipboard pastes as text: unlike a file, the clipboard keeps nothing
+bava cannot read. Any other text pasted on the canvas
 becomes one `text` element, wrapped at 400 scene units when wider. A text
 element whose `w` is less than its longest line is drawn wrapped at `w`, and
 stays so as it is edited.
@@ -597,7 +616,15 @@ a Space.
 | `order` | per folder path (`""` top, `/`-separated): entries in the user's order; unlisted follow by name; missing dropped on next write | all by name |
 | `pageWidth` | `narrow`, `wide`, `full` | the app setting |
 
-Unknown keys kept. Written whole and atomically.
+Unknown keys kept. Written whole and atomically, one change at a time within
+one bava (a second bava open on the same Space can still race it).
+
+A file that does not parse (a merge's conflict lines, a half-synced copy)
+reads as absent: pages list by name and the app's page width applies. The
+next write keeps it as `space.json.unreadable-<yyyy-mm-dd-hhmmss>` beside it,
+never over another copy, starts a fresh file with that change, and the
+window says so once. A file that cannot be read for another reason (no
+permission, a folder in its place) is an error, as before.
 
 ### `.bava/trash/`
 
@@ -653,8 +680,14 @@ Every file pages show or link to, one folder per Space.
   as `[{kind, name, path?, text?}]`), `step` (`step`), `note` (`note`,
   `args`), `reply` (`text`, `done`, `messages`: the reply's tool calls and
   answers for the next turn) or `compact` (`text`, the summary of every line
-  before line `upto`). A reply's `done` names the `model` that wrote it
-  and, when it failed, the `code` of the failure. A line cut short by a crash is skipped; a newer
+  before line `upto`). A reply's `done` holds `sent` and `received` (tokens
+  over every step), `prompt` (the last step's sent tokens: how full the
+  room was), `stopped` (the user stopped it), `stepLimit` (it reached its
+  step limit), `paused` (it waits there for Continue), `failed` (why it
+  could not be had), `released` (the pages it gave back at its end),
+  `model` (the model that wrote it) and `code` (what kind of failure
+  `failed` is); `paused`, `failed`, `released`, `model` and `code` are left
+  out when empty. A line cut short by a crash is skipped; a newer
   bava's keys stay because no line is written twice. A Space moved outside
   bava leaves its chats where they are. Deleting a chat removes its file;
   a chat replying or holding pages is not deleted until it stops.
@@ -666,14 +699,19 @@ Every file pages show or link to, one folder per Space.
   with AES-GCM under a key drawn (HKDF-SHA256) from the Secret portal's
   secret for bava, a fresh nonce on every write, readable by its owner only.
   Linux outside Flatpak keeps no credentials.
-- Folders and files the user allowed bava to reach, inside a store's
-  sandbox: `access.json` beside the settings, each a path and, on macOS, a
-  security-scoped bookmark. Deleting it only means choosing them again.
+- Folders and files the user allowed bava to reach, inside a sandbox
+  (Flatpak's, or the Mac sandbox, which is not shipped but kept so a
+  sandboxed build still works): `access.json` beside the settings, each a
+  path and, in the Mac sandbox, a security-scoped bookmark. Deleting it
+  only means choosing them again. The Mac download is not sandboxed and
+  keeps none.
 - Settings: `settings.json` in bava's config folder, `bava/` in the
-  platform config directory (inside the sandbox's own home in a store build).
+  platform config directory (inside a sandbox, under that sandbox's own
+  home: `~/.var/app/com.tharabyte.bava/config/bava` in Flatpak).
   A missing, unreadable or malformed file reads as the defaults; a value
-  that makes no sense reads as its default (`autosaveDelayMs` out of range
-  as the nearest end). Saving writes the file whole and atomically. Keys
+  that makes no sense reads as its default (`autosaveDelayMs` zero or less
+  as 1000, else out of range as the nearest end; an `activeModel` no
+  model has as `local`). Saving writes the file whole and atomically. Keys
   bava does not know, at the top and inside each `onlineModels` entry
   (matched by `id`), are kept after the known ones; a value read as its
   default is written back as it was unless changed. A file that does not
@@ -681,10 +719,10 @@ Every file pages show or link to, one folder per Space.
 
   | Key | Value | Default |
   |---|---|---|
-  | `debounceMs` | quiet period before a D2 render, ms | 250 |
+  | `debounceMs` | quiet period before a D2 render, ms, read at each render; no upper bound | 250 |
   | `layoutEngine` | `tala`, `dagre`, `elk` | `tala` |
   | `autosave` | `off`, `afterDelay`, `onFocusChange` | `off` |
-  | `autosaveDelayMs` | 200 to 60,000 | 1000 |
+  | `autosaveDelayMs` | 200 to 60,000; zero or less reads as 1000, else the nearest end | 1000 |
   | `verboseLogging` | bool | false |
   | `arrowBinding` | bool | true |
   | `midpointSnap` | bool | true |
@@ -692,6 +730,8 @@ Every file pages show or link to, one folder per Space.
   | `pageWidth` | `narrow`, `wide`, `full` | `wide` |
   | `allowAgents` | bool | false |
   | `agentPort` | 1024 to 65535 | 7341 |
+  | `agentIdleMinutes` | minutes an agent may make no call before it is let go, 0 to 1440; 0 is never | 0 |
+  | `modelWaitSeconds` | how long connecting, listing models and checking a key wait for an answer, 1 to 600; a chat reply is not bounded | 10 |
   | `allowAIEdits` | bool | false |
   | `localApp` | `ollama`, `lmstudio`, `other` | empty (none set up) |
   | `localAddress` | where that app listens | empty |
@@ -699,13 +739,15 @@ Every file pages show or link to, one folder per Space.
   | `localRoom` | tokens a chat may hold | 4096 |
   | `localRoomSet` | bool: the user typed `localRoom` | false |
   | `localSees` | `yes`, `no`, `unknown` | `unknown` |
-  | `onlineModels` | `[{id, name, service, address, model, room, roomSet}]`, never a key; each key is in the password safe as `online:<id>` | none |
+  | `onlineModels` | `[{id, name, service, address, model, room, roomSet}]`, never a key; each key is in the password safe as `online:<id>`. An entry without `id` is dropped; a `room` of zero or less reads as 128,000 | none |
   | `aiConsent`, `aiConsentAt` | bool; RFC 3339 | false; empty |
   | `activeModel` | `local` or an online model's id | `local` |
 - Logs: `~/Library/Logs/bava` on macOS, `%LOCALAPPDATA%\bava\logs` on
   Windows, `$XDG_STATE_HOME/bava/logs` (else `~/.local/state/bava/logs`) on
-  Linux.
-- The custom icon library: `icons/` in the same folder, every Space's.
+  Linux. If that folder cannot be used, `bava/logs` in the platform cache
+  folder; failing that, the session is not logged.
+- The custom icon library: `icons/` in bava's config folder, beside
+  `settings.json`, shared by every Space.
   Plain SVG files, `<name>.svg` and its dark copy `<name>.dark.svg`, added
   cleaned; `icons/.trash/` holds deleted ones. A page names a custom icon
   (`custom/<name>`) and never carries it.

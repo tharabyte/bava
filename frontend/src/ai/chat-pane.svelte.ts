@@ -32,7 +32,11 @@ export type PaneView = 'chat' | 'list' | 'agent';
 
 /** Go's reason a message could not start, in the user's words; anything else as Go said it. */
 export function wordProblem(problem: string): string {
-  if (problem.startsWith('pickAgain:')) return t('chat.problem.pickAgain').replace('{name}', problem.slice('pickAgain:'.length));
+  // A code naming what it is about: `code:name`.
+  const named = { pickAgain: 'chat.problem.pickAgain', tooLarge: 'chat.problem.tooLarge', unreadable: 'chat.problem.unreadable' } as const;
+  const colon = problem.indexOf(':');
+  const code = problem.slice(0, colon);
+  if (colon > 0 && code in named) return t(named[code as keyof typeof named]).replace('{name}', problem.slice(colon + 1));
   const known = {
     notSetUp: 'chat.problem.notSetUp',
     noSpace: 'chat.problem.noSpace',
@@ -41,6 +45,7 @@ export function wordProblem(problem: string): string {
     notDeleted: 'chat.delete.failed',
     noConsent: 'ai.error.noConsent',
     noKey: 'ai.error.noKey',
+    keysLost: 'ai.error.keysLost',
   } as const;
   return problem in known ? t(known[problem as keyof typeof known]) : problem;
 }

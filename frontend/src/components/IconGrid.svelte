@@ -11,6 +11,7 @@
   import { ICON_GRID, ICON_STROKE, iconPictureAddress } from '../canvas/icons/sets';
   import { iconParts } from '../canvas/icons/icon-look';
   import { t } from '../i18n/t';
+  import { composing } from '../shell/keys';
 
   type Props = {
     icons: IconPickerState;
@@ -117,7 +118,7 @@
             autocomplete="off"
             use:selected
             onkeydown={(event) => {
-              if (event.key !== 'Enter' && event.key !== 'Escape') return;
+              if (composing(event) || (event.key !== 'Enter' && event.key !== 'Escape')) return;
               event.preventDefault();
               event.stopPropagation();
               if (settled) return;

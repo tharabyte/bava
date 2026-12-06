@@ -135,7 +135,7 @@ func TestWindowsFilePropertiesCarryTheVersion(t *testing.T) {
 	}
 }
 
-// The Mac App Store's sandbox, as CI signs the sandboxed run: what the user
+// The Mac sandbox (not shipped; kept so a sandboxed build still works), as CI signs the sandboxed run: what the user
 // chooses is kept across launches, a web card may be fetched, the user's own
 // agent may connect on this computer, a page may be printed, and nothing
 // more is asked for.

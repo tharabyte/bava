@@ -11,6 +11,7 @@
   import ToolIcon from './ToolIcon.svelte';
   import TagChip from './TagChip.svelte';
   import { t } from '../i18n/t';
+  import { composing } from '../shell/keys';
 
   type Props = {
     /** The page's tags, as kept. */
@@ -71,6 +72,8 @@
   }
 
   function keydown(event: KeyboardEvent) {
+    // Keys an input method is composing with are its own.
+    if (composing(event)) return;
     if (event.key === 'Escape') {
       event.preventDefault();
       void stopAdding();

@@ -41,7 +41,9 @@ func TestQuitGoesAheadWithNothingUnsaved(t *testing.T) {
 	if closing.IsCancelled() {
 		t.Error("close refused with nothing unsaved")
 	}
-	time.Sleep(20 * time.Millisecond)
+	// Any ask would run on a goroutine the app tracks: once all have
+	// returned, none can come late.
+	app.WaitForWork()
 	if asked.Load() != 0 {
 		t.Errorf("the page was asked %d times", asked.Load())
 	}

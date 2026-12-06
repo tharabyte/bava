@@ -9,7 +9,7 @@ app. Host checks are fine (`go test ./internal/... .`, `npx vitest run`,
 
 For the scope given:
 - Read `CLAUDE.md`, `.ai/rules/index.md`, the rules covering the scope, and
-  `docs/testing.md` ("The standard") when tests are in scope.
+  `docs/testing.md` ("Rules for every test") when tests are in scope.
 - Verify every named function, file, path, command, version or behavior
   against the code. Absence of evidence is a finding.
 - Tests: compare with the standard; find tests that cannot fail, duplicates,

@@ -2,10 +2,12 @@ package space_test
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/tharabyte/bava/internal/space"
@@ -414,5 +416,67 @@ func TestDeleteDataRefusesALinkedBava(t *testing.T) {
 	}
 	if _, err := os.Lstat(filepath.Join(root, space.Dir)); err != nil {
 		t.Error("the link itself was removed")
+	}
+}
+
+// Two changes to the page order at once both stay: neither write drops the
+// other's change.
+func TestUpdatesAtOnceKeepEveryChange(t *testing.T) {
+	var paths []string
+	for i := range 16 {
+		paths = append(paths, fmt.Sprintf("f%d/a.md", i), fmt.Sprintf("f%d/b.md", i))
+	}
+	s := newSpace(t, paths...)
+	var wg sync.WaitGroup
+	for i := range 16 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			folder := fmt.Sprintf("f%d", i)
+			if _, err := s.Move(folder+"/b.md", folder, 0); err != nil {
+				t.Error(err)
+			}
+		}()
+	}
+	wg.Wait()
+	for i := range 16 {
+		entries, err := s.List(fmt.Sprintf("f%d", i))
+		if err != nil || len(entries) != 2 || entries[0].Name != "b.md" {
+			t.Errorf("f%d: %+v, %v; want b.md first", i, entries, err)
+		}
+	}
+}
+
+// Copies made at once each take a name of their own: none writes over
+// another.
+func TestDuplicatesAtOnceNeverShareAName(t *testing.T) {
+	s := newSpace(t, "Plan.md")
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	names := map[string]bool{}
+	for range 32 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			name, err := s.Duplicate("Plan.md")
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			mu.Lock()
+			names[name] = true
+			mu.Unlock()
+		}()
+	}
+	wg.Wait()
+	entries, _ := os.ReadDir(s.Root)
+	pages := 0
+	for _, e := range entries {
+		if strings.HasSuffix(e.Name(), ".md") {
+			pages++
+		}
+	}
+	if len(names) != 32 || pages != 33 {
+		t.Fatalf("%d names, %d pages; want 32 copies and 33 pages", len(names), pages)
 	}
 }

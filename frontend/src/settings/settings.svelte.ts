@@ -39,6 +39,8 @@ export const SETTINGS_DEFAULTS: Settings = {
   pageWidth: 'wide',
   allowAgents: false,
   agentPort: 7341,
+  agentIdleMinutes: 0,
+  modelWaitSeconds: 10,
   allowAIEdits: false,
   localApp: '',
   localAddress: '',
@@ -124,6 +126,21 @@ export function createSettings(io: SettingsIO = overIPC) {
     get agentPort(): number {
       return values.agentPort || SETTINGS_DEFAULTS.agentPort;
     },
+    /** Milliseconds of quiet before a D2 render is sent. */
+    get debounceMs(): number {
+      const n = values.debounceMs;
+      return Number.isFinite(n) && n > 0 ? n : SETTINGS_DEFAULTS.debounceMs;
+    },
+    /** Minutes an agent may make no call before it is let go; 0, never. */
+    get agentIdleMinutes(): number {
+      const n = values.agentIdleMinutes;
+      return Number.isInteger(n) && n > 0 ? n : 0;
+    },
+    /** Seconds a question to a model app or service waits for an answer. */
+    get modelWaitSeconds(): number {
+      const n = values.modelWaitSeconds;
+      return Number.isInteger(n) && n > 0 ? n : SETTINGS_DEFAULTS.modelWaitSeconds;
+    },
     /** Whether any AI may change pages; off, it only reads and answers. */
     get allowAIEdits(): boolean {
       return values.allowAIEdits === true;
@@ -170,6 +187,8 @@ export function createSettings(io: SettingsIO = overIPC) {
     saveAI: (changes: Partial<Pick<Settings, 'onlineModels' | 'aiConsent' | 'aiConsentAt' | 'activeModel'>>) => update(changes),
     setAllowAgents: (on: boolean) => update({ allowAgents: on }),
     setAgentPort: (port: number) => update({ agentPort: port }),
+    setAgentIdleMinutes: (minutes: number) => update({ agentIdleMinutes: minutes }),
+    setModelWaitSeconds: (seconds: number) => update({ modelWaitSeconds: seconds }),
     setAllowAIEdits: (on: boolean) => update({ allowAIEdits: on }),
 
     /**

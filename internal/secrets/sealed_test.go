@@ -68,8 +68,9 @@ func TestNoSafeWritesNothing(t *testing.T) {
 	if err := safe.Set("anthropic", "sk-ant"); !errors.Is(err, ErrNoSafe) {
 		t.Fatalf("Set: got %v, want ErrNoSafe", err)
 	}
-	if _, err := safe.Get("anthropic"); !errors.Is(err, ErrNoSafe) {
-		t.Fatalf("Get: got %v, want ErrNoSafe", err)
+	// Nothing was sealed, so there is nothing to find.
+	if _, err := safe.Get("anthropic"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("Get: got %v, want ErrNotFound", err)
 	}
 	entries, _ := os.ReadDir(dir)
 	if len(entries) != 0 {
@@ -77,5 +78,75 @@ func TestNoSafeWritesNothing(t *testing.T) {
 	}
 	if err := (noSafe{}).Set("anthropic", "sk-ant"); !errors.Is(err, ErrNoSafe) {
 		t.Fatalf("noSafe Set: got %v, want ErrNoSafe", err)
+	}
+}
+
+// With nothing sealed yet, reading asks the system for no secret: on
+// Flatpak that is a question to the portal at every launch.
+func TestReadingAnEmptySafeAsksForNoSecret(t *testing.T) {
+	asked := 0
+	safe := &fileSafe{path: filepath.Join(t.TempDir(), "keys.sealed"), key: func() ([]byte, error) {
+		asked++
+		return bytes.Repeat([]byte{7}, 64), nil
+	}}
+	if _, err := safe.Get("anthropic"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("Get: %v, want ErrNotFound", err)
+	}
+	if asked != 0 {
+		t.Fatalf("the secret was asked for %d times", asked)
+	}
+}
+
+// When the system's secret changed, the safe says its keys no longer open,
+// rather than a passing failure.
+func TestASafeThatNoLongerOpensSaysSo(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "keys.sealed")
+	if err := (&fileSafe{path: path, key: fixedKey(7)}).Set("anthropic", "sk-ant"); err != nil {
+		t.Fatal(err)
+	}
+	other := &fileSafe{path: path, key: fixedKey(8)}
+	if _, err := other.Get("anthropic"); !errors.Is(err, ErrUnopenable) {
+		t.Fatalf("Get: %v, want ErrUnopenable", err)
+	}
+	if err := other.Set("y", "2"); !errors.Is(err, ErrUnopenable) {
+		t.Fatalf("Set: %v, want ErrUnopenable", err)
+	}
+	if err := os.WriteFile(path, []byte("not a sealed file"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := other.Get("anthropic"); !errors.Is(err, ErrUnopenable) {
+		t.Fatalf("Get of a damaged file: %v, want ErrUnopenable", err)
+	}
+}
+
+// Reset keeps the old file aside, never deleted (the secret may come back),
+// and the safe starts empty.
+func TestResetKeepsTheOldSafeAside(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "keys.sealed")
+	if err := (&fileSafe{path: path, key: fixedKey(7)}).Set("anthropic", "sk-ant"); err != nil {
+		t.Fatal(err)
+	}
+	old, _ := os.ReadFile(path)
+	safe := &fileSafe{path: path, key: fixedKey(8)}
+	if err := safe.Reset(); err != nil {
+		t.Fatalf("Reset: %v", err)
+	}
+	if err := safe.Set("y", "2"); err != nil {
+		t.Fatalf("Set after Reset: %v", err)
+	}
+	if got, err := safe.Get("y"); err != nil || got != "2" {
+		t.Fatalf("Get = %q, %v", got, err)
+	}
+	kept, _ := filepath.Glob(path + ".unopenable-*")
+	if len(kept) != 1 {
+		t.Fatalf("kept aside: %v, want one copy", kept)
+	}
+	if raw, _ := os.ReadFile(kept[0]); !bytes.Equal(raw, old) {
+		t.Fatal("the copy kept aside is not the old file")
+	}
+	// Nothing to reset is not a failure.
+	if err := (&fileSafe{path: filepath.Join(dir, "none.sealed"), key: fixedKey(7)}).Reset(); err != nil {
+		t.Fatalf("Reset with no file: %v", err)
 	}
 }

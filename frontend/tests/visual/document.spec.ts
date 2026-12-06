@@ -43,7 +43,7 @@ for (const theme of THEMES) {
       await shotPane(documentPane(page), shot('document', 'page', 'locked', theme));
     });
 
-    // A page on its own, in a store's sandbox, asking for its folder.
+    // A page on its own, in a sandbox, asking for its folder.
     test('a page on its own asking for its folder', async ({ page }) => {
       await openApp(page, theme, {}, { lost: [PARENT] });
       await page.evaluate((path) => Object.assign((window as unknown as { __bava: { fakes: { harness: object } } }).__bava.fakes.harness, { fileToOpen: path }), `${PARENT}/Photos.md`);

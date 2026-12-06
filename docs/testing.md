@@ -13,12 +13,14 @@ How bava is checked, where each check runs, and how to run it.
 
 Unit tests run without real layout or styles, so they are blind to drawing.
 
-Integration areas: `agent`, `canvas`, `components`, `dialogs`, `document`,
-`export`, `import`, `palette`, `search`, `settings`, `shell`, `space`, `start`.
+Integration areas: `agent`, `canvas`, `chat`, `components`, `dialogs`,
+`document`, `export`, `import`, `palette`, `search`, `settings`, `shell`,
+`space`, `start`.
 
 Visual areas: `agent`, `canvas`, `chat`, `components`, `dialogs`, `document`,
 `settings`, `shell`, `space`, `start`. The `agent` and `chat` specs keep
-their pictures under `ai/`.
+their pictures under `ai/`, except the chat spec's AI settings pictures,
+under `settings/`.
 
 ## Browser tests
 
@@ -79,7 +81,7 @@ the browser tests' forced states.
 |---|---|
 | `create` | New Space, two pages, a Document with link, maths, code, image, file, online video, table, tag; saved as a template; a shape drawn; saved and read back |
 | `reopen` | Reopens it, checks Media, renames a page, searches, exports a zip and PDFs and reads them back |
-| `canvas` | Shapes and an attached arrow, move, undo, redo, D2 diagram, an embed from `/`; reads back shapes, bindings, labels, embed |
+| `canvas` | Shapes and an attached arrow, move, undo, redo, a D2 diagram and a library icon; saved, reopened by switching pages; a D2 diagram from `/` embedded in the page; reads back shapes, bindings, labels, the icon, the embed and its picture in attachments |
 | `export-proof` | System printing to PDF: A4 portrait, Letter landscape, A3 no margins, and a page over 2 MB |
 | `import` | Imports the zip `reopen` wrote into a new folder of that Space: pages, their picture address rewritten, a link kept, a template numbered to keep both |
 | `agent` | Turns on Allow agents and Allow the AI to edit pages, connects as the user's own agent with the shown address and code, lists, reads and searches; claims a closed page, adds a text through the page worker, releases it, and checks the stored size is what the window measures; the AI pane shows the steps; makes a folder and moves the page into it, then ⌘Z in Files moves it back, each checked on disk |
@@ -96,19 +98,26 @@ the browser tests' forced states.
 | `shot` | `name` |
 | `file` | `target` (path in the scratch folder), `text` it must hold |
 | `zip` | `target`, `text`: `holds=` and `lacks=`, items apart by `;` |
-| `pdffile` | `target`, `text`: `min=` sheets, `first=` / `last=` size in mm |
+| `pdffile` | `target`, `text`: `min=` sheets, `first=` / `last=` size in mm, `clear` (no white sheet laid over the pages), `numbered` (each page numbered from 1); optional `timeoutMs` |
 | `pdf` | `target`, `name` as `paper/orientation/margins[/heavy]`, `text` as `pages=2 size=210x297` |
 | `agent` | `target` (a tool), `name` (its arguments as JSON; `${VERSION}` is the last version read), `text` its answer must hold; every agent step of a walk shares one connection, so a claim lasts until released |
 | `model` | `target` (the address field), optional `text` (a path after the address): starts the stand-in model app the walk talks to and types its address in |
 | `nokey` | `text` (a key): no file in bava's settings or chats folders holds it |
 | `measure` | `target` (a page in the scratch folder), `name` (a text element's id): its stored size equals what the window measures |
 
-Inside the Mac App Store's sandbox, the `store walks (macos)` job packs
-the end-to-end build as an `.app`, signs it ad hoc with
-`build/darwin/entitlements.sandbox.plist` and runs the same walks with
-`BAVA_E2E_SANDBOX=1`: the build lays each walk out in its own container
-(its scenarios and fixtures are built in) and leaves its result there.
-Screenshots the sandbox refuses are skipped, not failures.
+The Mac download ships as an `.app` without a sandbox. The
+`app walks (macos)` job walks that shape: it packs the end-to-end build with
+`wails3 package` and `EXTRA_TAGS=e2e`, signs it ad hoc without entitlements,
+and runs the same walks from `bin/bava.app`. What it leaves is kept as
+`app-walks-macos`.
+
+The `store walks (macos)` job walks the Mac sandbox, which is not shipped;
+it is kept so a sandboxed build still works. It packs the end-to-end build
+as an `.app`, signs it ad hoc with `build/darwin/entitlements.sandbox.plist`
+and runs the same walks with `BAVA_E2E_SANDBOX=1`: the build lays each walk
+out in its own container (its scenarios and fixtures are built in) and
+leaves its result there. Screenshots the sandbox refuses are skipped, not
+failures.
 
 The `store walks (windows)` job packs
 the end-to-end build as an MSIX (`build/windows/msix/app_manifest.xml`),
@@ -134,7 +143,7 @@ CLI at the version `go.mod` pins, each job asking for what it needs.
 - **No fixed sleeps.** Wait for a signal or use fake time. Only exception: `personPace` in browser tests, where no signal exists.
 - **No shared state.** The shared teardown (`frontend/src/test-setup.ts`, `t.Cleanup`) cleans up.
 - **Retries only for a named cause**, commented, giving up within five seconds.
-- **Go:** `x_test.go` in package `x_test`, `Test<Subject><Behaviour>`, helpers from `internal/testutil`. Every result type the frontend reads pins its JSON keys.
+- **Go:** `x_test.go` in package `x_test`, or `x` when the test needs unexported code; `Test<Subject><Behaviour>`, helpers from `internal/testutil`. Every result type the frontend reads pins its JSON keys.
 - **Frontend:** `x.test.ts` beside the module (`x-component.test.ts` when a component shares a module's name), Node unless `// @vitest-environment jsdom`. Mount with `src/test/render.ts`, the page editor with `src/docs/test-editor.ts`. Look belongs to visual tests.
 
 ## Trying a build, and what needs a person

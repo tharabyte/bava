@@ -29,6 +29,9 @@ page, 2 MB picture, no cookies, `User-Agent: bava`. Any other fetch goes here or
 is raised first.
 
 ## Every path the user picks or drops is kept
-A store's sandbox lets bava reach only what the user chose. Every dialog
-result and drop goes through `allow` (`internal/app/access.go`), so a later
-launch can reach it again; ask `Reachable` before assuming a path opens.
+A sandbox (Flatpak's, or the Mac sandbox, which is not shipped but kept so a
+sandboxed build still works) lets bava reach only what the user chose. Every
+dialog result and drop goes through `allow` (`internal/app/access.go`), so a
+later launch can reach it again; ask `Reachable` before assuming a path opens.
+The one exception is `ChatService.Pick`: its picks go to `Picked`, readable
+only until bava quits, and are never kept.

@@ -799,6 +799,18 @@ describe('an arrow whose target has gone', () => {
     expect(stage.endpointHandles()[1].stroke()).toBe('dodgerblue');
   });
 
+  // The marker is screen-sized, as the handles are: a zoom redraws it.
+  it('detached markers follow the zoom', () => {
+    const stage = newStage({ read });
+    stage.mount(host());
+    stage.render(bound(false));
+    const before = stage.detachedMarkers()[0].radius();
+    stage.setViewport({ zoom: 4, pan: { x: 0, y: 0 } });
+    const [marker] = stage.detachedMarkers();
+    expect(marker.radius()).toBeCloseTo(before / 4);
+    expect(marker.strokeWidth()).toBeCloseTo(1 / 4);
+  });
+
   it('takes the mark away when the target comes back', () => {
     const stage = newStage({ read });
     stage.mount(host());
@@ -1842,5 +1854,35 @@ describe('a theme switch', () => {
     fresh.render(scene);
 
     expect(colours(switched)).toEqual(colours(fresh));
+  });
+});
+
+// Moved to a screen with another pixel density, the canvas redraws sharp.
+describe('the pixel ratio', () => {
+  it('the canvas follows a change of pixel ratio', () => {
+    const listeners: (() => void)[] = [];
+    const removed: (() => void)[] = [];
+    const queries: string[] = [];
+    vi.stubGlobal('matchMedia', (query: string) => {
+      queries.push(query);
+      return {
+        matches: true,
+        media: query,
+        addEventListener: (_: string, listener: () => void) => listeners.push(listener),
+        removeEventListener: (_: string, listener: () => void) => removed.push(listener),
+      };
+    });
+    vi.stubGlobal('devicePixelRatio', 1);
+    onTeardown(() => vi.unstubAllGlobals());
+    const stage = newStage({ read: themeA });
+    stage.mount(host());
+    expect(queries.at(-1)).toBe('(resolution: 1dppx)');
+    vi.stubGlobal('devicePixelRatio', 2);
+    listeners.at(-1)!();
+    for (const layer of Konva.stages.at(-1)!.getLayers()) expect(layer.getCanvas().getPixelRatio()).toBe(2);
+    // Then it listens for the next change, from the new ratio.
+    expect(queries.at(-1)).toBe('(resolution: 2dppx)');
+    stage.destroy();
+    expect(removed).toContain(listeners.at(-1));
   });
 });

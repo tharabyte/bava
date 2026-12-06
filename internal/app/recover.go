@@ -42,10 +42,6 @@ func Go(logger *slog.Logger, emit func(AppError), fn func()) {
 	}()
 }
 
-// WaitForWork blocks until every goroutine started with Go has returned, for
-// shutdown and tests.
-func WaitForWork() { work.Wait() }
-
 // PanicHandler is bava's application.Options.PanicHandler. Wails has already
 // recovered the goroutine by the time it is called, so logging and telling the
 // user is enough (with one exception, below), and unlike Wails' default it

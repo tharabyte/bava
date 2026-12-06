@@ -51,15 +51,6 @@ func serve(t *testing.T, a *app) string {
 	return srv.URL
 }
 
-func TestUsualAddresses(t *testing.T) {
-	cases := map[string]string{Ollama: "http://localhost:11434", LMStudio: "http://localhost:1234", Other: ""}
-	for kind, want := range cases {
-		if got := UsualAddress(kind); got != want {
-			t.Errorf("%s: %q, want %q", kind, got, want)
-		}
-	}
-}
-
 func TestConnectListsTheModels(t *testing.T) {
 	a := &app{models: []string{"qwen3:8b", "llama3.2:3b"}}
 	address := serve(t, a)
@@ -192,7 +183,6 @@ func TestOnlyTheConnectedAddressIsCalled(t *testing.T) {
 func TestNothingIsCalledBeforeConnect(t *testing.T) {
 	a := &app{models: []string{"qwen3:8b"}}
 	address := serve(t, a)
-	_ = UsualAddress(Ollama)
 	_ = Chat(nil, address, "qwen3:8b")
 	if got := a.called(); len(got) != 0 {
 		t.Fatalf("called before Connect: %v", got)

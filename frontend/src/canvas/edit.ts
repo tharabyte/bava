@@ -13,6 +13,7 @@ import { angleOfElement, centreOf, normalise, rotatePoint, rotatedBounds } from 
 import { iconBounds } from './icons/icon-look';
 import { remapReferences } from './references';
 import { tidy } from './resize';
+import { letGoEnd } from './binding';
 
 /** How far a pasted copy lands from its original, so it is visibly a copy. */
 export const PASTE_OFFSET = 16;
@@ -134,16 +135,10 @@ function letGoOfOriginals(element: SceneElement, renamed: Map<ElementId, Element
   if (element.type !== 'arrow') return element;
   const loose = { ...element } as SceneElement & Record<string, unknown>;
   let changed = false;
-  for (const [key, anchor, mode, row] of [
-    ['startBinding', 'startAnchor', 'startMode', 'startRow'],
-    ['endBinding', 'endAnchor', 'endMode', 'endRow'],
-  ] as const) {
-    const target = loose[key] as string | undefined;
+  for (const side of ['start', 'end'] as const) {
+    const target = loose[`${side}Binding`] as string | undefined;
     if (target === undefined || copied.has(target) || !scene.get(target)) continue;
-    delete loose[key];
-    delete loose[anchor];
-    delete loose[mode];
-    delete loose[row];
+    letGoEnd(loose, side);
     changed = true;
   }
   return changed ? loose : element;

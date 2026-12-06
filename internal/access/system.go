@@ -7,8 +7,8 @@ import (
 	"strings"
 )
 
-// ForSystem is this system's keeper: bookmarks inside the Mac App Store's
-// sandbox, the portal's paths inside Flatpak, nothing anywhere else.
+// ForSystem is this system's keeper: bookmarks inside the Mac sandbox (not
+// shipped; kept so a sandboxed build still works), the portal's paths inside Flatpak, nothing anywhere else.
 func ForSystem() Keeper {
 	switch runtime.GOOS {
 	case "darwin":
@@ -52,7 +52,7 @@ func UseContainerTemp() error {
 	return os.Setenv("TMPDIR", dir)
 }
 
-// macSandboxed is whether this process runs in the Mac App Store's sandbox:
+// macSandboxed is whether this process runs in the Mac sandbox:
 // the system names its container at a normal launch, and in any case the
 // sandbox makes the home that container's own folder.
 func macSandboxed() bool {

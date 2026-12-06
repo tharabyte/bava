@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"os"
@@ -54,10 +55,10 @@ func TestLogsNeverContainContent(t *testing.T) {
 	// A path that does not exist, so an error path is logged too.
 	files.Open(filepath.Join(home, "Documents", "missing-PROSE-SENTINEL-7731.md"))
 
-	if _, err := app.NewRenderService().Render("a: D2LABEL-SENTINEL-4410\na -> b", render.Options{}); err != nil {
+	if _, err := app.NewRenderService().Render(context.Background(), "a: D2LABEL-SENTINEL-4410\na -> b", render.Options{}); err != nil {
 		t.Fatal(err)
 	}
-	app.NewRenderService().Render("a: D2LABEL-SENTINEL-4410 {", render.Options{})
+	app.NewRenderService().Render(context.Background(), "a: D2LABEL-SENTINEL-4410 {", render.Options{})
 
 	// A frontend report carries a kind and frames, never a message; a
 	// sentinel in the stack's surrounding text stays out.

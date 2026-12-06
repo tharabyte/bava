@@ -31,7 +31,7 @@ const CORNERS: readonly Handle[] = ['top-left', 'top-right', 'bottom-right', 'bo
 
 /**
  * A code block's height is the user's but never below its code
- * (`docs/file-format.md`, "Code blocks"): it grows from its bottom edge, so it
+ * (`docs/file-format.md`, "Frames and code"): it grows from its bottom edge, so it
  * takes no top handle nor a top corner, which would move its top while its
  * height stops at its code.
  */

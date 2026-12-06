@@ -155,7 +155,7 @@ describe('where an arrow label sits', () => {
 });
 
 // Bends are points; the kind decides how they are drawn (docs/file-format.md,
-// "The kind decides how bends are drawn").
+// "Lines, arrows and strokes").
 describe('routing through bends', () => {
   const bent = [0, 0, 50, 100, 100, 0];
 

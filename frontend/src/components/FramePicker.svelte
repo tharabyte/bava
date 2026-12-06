@@ -11,6 +11,7 @@
   import Portal from './Portal.svelte';
   import { pressAway } from './press-away';
   import { t } from '../i18n/t';
+  import { composing } from '../shell/keys';
 
   type Frame = { id: string; label: string; thumb: string | null };
   type Group = { page: string | null; title: string; frames: Frame[] };
@@ -56,6 +57,8 @@
   $effect(() => pressAway(() => panel, onClose));
 
   function keydown(event: KeyboardEvent) {
+    // Keys an input method is composing with are its own.
+    if (composing(event)) return;
     if (event.key === 'Escape') {
       event.preventDefault();
       onClose();

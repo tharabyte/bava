@@ -224,10 +224,12 @@ test.describe('export a folder or the Space as one PDF', () => {
     await dialog.getByRole('button', { name: 'Export PDF' }).click();
     await expect(dialog).toContainText('Drawing');
     await menu(page, 'file.importFolder');
-    // The picker answers at once in the stand-in: an Import dialog would be up by now.
-    await page.waitForTimeout(500);
-    await expect(page.getByRole('dialog', { name: 'Import' })).toHaveCount(0);
     await expect(dialog).toContainText('Drawing');
+    // The picker answers at once in the stand-in: an Import dialog let
+    // through would be up well before the PDF is made.
+    await fault(page, { slowOpen: 0 });
+    await expect.poll(async () => (await spacePdfs(page)).length).toBe(1);
+    await expect(page.getByRole('dialog', { name: 'Import' })).toHaveCount(0);
   });
 
   test('Cancel while the pages are drawn stops it, and nothing is printed', async ({ page }) => {
@@ -243,6 +245,7 @@ test.describe('export a folder or the Space as one PDF', () => {
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(dialog).toHaveCount(0);
     // The rest open at once now: a drawing that went on would print soon.
+    // Nothing signals that something did not happen, so it is given time.
     await fault(page, { slowOpen: 0 });
     await page.waitForTimeout(1500);
     expect(await spacePdfs(page)).toHaveLength(0);

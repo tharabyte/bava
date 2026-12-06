@@ -214,11 +214,11 @@ export const ROLE_ACCELERATORS: Record<string, string> = {
 };
 
 /**
- * A role's key on `platform`. Full screen's `Ctrl+Command+F` is a macOS key;
- * read elsewhere it would lose `Command` and claim plain Ctrl+F.
+ * A role's key on `platform`, as Go's `RoleAccelerator` gives it: Wails binds
+ * Full Screen to F11 everywhere but macOS.
  */
 function roleKey(role: string, platform: Platform): string | undefined {
-  if (role === 'ToggleFullscreen' && platform !== 'darwin') return undefined;
+  if (role === 'ToggleFullscreen' && platform !== 'darwin') return 'F11';
   return ROLE_ACCELERATORS[role];
 }
 

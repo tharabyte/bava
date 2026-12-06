@@ -5,6 +5,7 @@ package web
 
 import (
 	"context"
+	"net"
 	"net/url"
 	"testing"
 )
@@ -18,9 +19,9 @@ func TreatAsPublic(t testing.TB, address string) {
 		t.Fatal(err)
 	}
 	was := pagePrivate
-	pagePrivate = func(ctx context.Context, host string) bool {
+	pagePrivate = func(ctx context.Context, host string) []net.IP {
 		if host == u.Hostname() {
-			return false
+			return nil
 		}
 		return was(ctx, host)
 	}

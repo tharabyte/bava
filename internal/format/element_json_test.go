@@ -164,6 +164,7 @@ func TestSceneSurvivesTheFrontendBridge(t *testing.T) {
     },
     {
       "endBinding": "r1",
+      "endMode": "inside",
       "frame": "f1",
       "h": 10,
       "id": "bound",
@@ -227,6 +228,7 @@ func TestSceneSurvivesTheFrontendBridge(t *testing.T) {
       "futureKey": true,
       "h": 30,
       "id": "g1",
+      "label": "Team",
       "type": "group",
       "w": 50,
       "x": 0,

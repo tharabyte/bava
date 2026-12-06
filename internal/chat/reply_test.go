@@ -191,6 +191,26 @@ func TestTokensAsTheAppReports(t *testing.T) {
 	}
 }
 
+// Stopped after a step has finished: that step's tokens still count.
+func TestAStoppedReplyKeepsTheTokensOfItsFinishedSteps(t *testing.T) {
+	s := &standIn{turns: []turn{{calls: []call{{"read_page", `{"path":"Notes.md"}`}}}, {words: []string{"I'll ", "add"}, hold: true}}, ended: make(chan struct{})}
+	ev := &events{}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		ev.wait(t, "text")
+		cancel()
+	}()
+	res := replier(ev, []agent.Tool{echo("read_page", false)}, nil, nil).Reply(ctx, request(serveStandIn(t, s)))
+	if !res.Done.Stopped {
+		t.Fatalf("done %+v", res.Done)
+	}
+	// The first request: 100 sent, 10 received.
+	if res.Done.Sent != 100 || res.Done.Received != 10 || res.Done.Prompt != 100 {
+		t.Fatalf("tokens %+v", res.Done)
+	}
+}
+
 func TestUnreachableAppIsAnError(t *testing.T) {
 	srv := httptest.NewServer(nil)
 	address := srv.URL

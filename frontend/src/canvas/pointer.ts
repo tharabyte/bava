@@ -36,6 +36,7 @@ import {
   targetAt,
   unturned,
   withFixed,
+  letGoEnd,
 } from './binding';
 import { routeElbow } from './elbow';
 import { isClosed, keepLoop, removeFromLoop } from './closed';
@@ -203,6 +204,8 @@ export type PointerHandlerOptions = {
 type SnapSource = { refs: References; points: Point[]; box: Box };
 
 type Drag = {
+  /** The tool the press started with: a tool chosen mid-drag waits for the release. */
+  tool: ToolId;
   origin: Point;
   /**
    * Where the press landed, when a box tool snapped `origin` away from it:
@@ -583,7 +586,7 @@ export function createPointerHandler(options: PointerHandlerOptions) {
       // An elbow shows every middle it can snap to; a straight or curved
       // arrow the nearest, once the end is within twice the reach of it and
       // outside the shape.
-      const end = drag?.endpoint ? (endAim ?? lastPoint) : drag && tools.active === 'arrow' ? lastPoint : null;
+      const end = drag?.endpoint ? (endAim ?? lastPoint) : drag && drag.tool === 'arrow' ? lastPoint : null;
       if (!end) return [];
       return this.bindingCandidates.flatMap((id) => {
         const shape = history.current.elements.find((e) => e.id === id);
@@ -616,7 +619,7 @@ export function createPointerHandler(options: PointerHandlerOptions) {
         erasing = new Set();
         trailEnd = point;
         trail = [point.x, point.y];
-        drag = { origin: point, moving: [], originals: new Map(), strokePoints: [], resize: null, rotate: null, endpoint: null, newId: '' };
+        drag = { tool: tools.active, origin: point, moving: [], originals: new Map(), strokePoints: [], resize: null, rotate: null, endpoint: null, newId: '' };
         return;
       }
 
@@ -645,6 +648,7 @@ export function createPointerHandler(options: PointerHandlerOptions) {
         const label = end || focus || segment || bend ? null : labelAt(point);
         if (end || focus || bend || segment || label) {
           drag = {
+            tool: tools.active,
             origin: point,
             moving: [],
             originals: new Map(),
@@ -667,6 +671,7 @@ export function createPointerHandler(options: PointerHandlerOptions) {
       if (boxHandle?.kind === 'rotate') {
         const { centre, selected } = boxHandle;
         drag = {
+          tool: tools.active,
           origin: point,
           moving: [],
           originals: new Map(),
@@ -681,6 +686,7 @@ export function createPointerHandler(options: PointerHandlerOptions) {
       if (boxHandle?.kind === 'resize') {
         const { handle, bounds, angle } = boxHandle;
         drag = {
+          tool: tools.active,
           origin: point,
           moving: [],
           originals: new Map(),
@@ -725,6 +731,7 @@ export function createPointerHandler(options: PointerHandlerOptions) {
       const origin = start?.point ?? point;
       guides = start?.guides ?? [];
       drag = {
+        tool: tools.active,
         origin,
         press: origin === point ? undefined : point,
         moving,
@@ -758,19 +765,19 @@ export function createPointerHandler(options: PointerHandlerOptions) {
       mod = Boolean(options.mod);
       lastPoint = point;
 
-      if (tools.active === 'eraser') {
+      if (drag.tool === 'eraser') {
         extendTrail(point, Boolean(options.alt));
         return;
       }
 
-      if (tools.active === 'pen') {
+      if (drag.tool === 'pen') {
         drag.strokePoints.push(point.x, point.y);
         return;
       }
 
       // A resize is a select-tool drag that moves nothing; the marquee belongs
       // to dragging empty space, not to it.
-      if (tools.active === 'select' && !drag.resize && !drag.rotate && !drag.endpoint && !drag.bend && !drag.segment && !drag.focus && !drag.append && !drag.label && !drag.points && !drag.inert && drag.moving.length === 0) {
+      if (drag.tool === 'select' && !drag.resize && !drag.rotate && !drag.endpoint && !drag.bend && !drag.segment && !drag.focus && !drag.append && !drag.label && !drag.points && !drag.inert && drag.moving.length === 0) {
         marquee = boxBetween(drag.origin, point);
       }
     },
@@ -1164,7 +1171,7 @@ export function createPointerHandler(options: PointerHandlerOptions) {
 
       // Drawing click by click: each click adds a point; a click on the last
       // one finishes the line.
-      if (clicking && (tools.active === 'line' || tools.active === 'arrow')) {
+      if (clicking && (started.tool === 'line' || started.tool === 'arrow')) {
         const last = clicking.points[clicking.points.length - 1];
         if (Math.hypot(point.x - last.x, point.y - last.y) <= confirmDistance()) {
           finishClicking();
@@ -1195,7 +1202,7 @@ export function createPointerHandler(options: PointerHandlerOptions) {
         return null;
       }
 
-      if (tools.active === 'eraser') {
+      if (started.tool === 'eraser') {
         extendTrail(point, Boolean(options.alt));
         // A click with nothing marked erases what it landed on.
         if (erasing.size === 0 && !farEnough(started.origin, point)) {
@@ -1227,7 +1234,7 @@ export function createPointerHandler(options: PointerHandlerOptions) {
         return null;
       }
 
-      if (tools.active === 'select' && !started.resize && !started.rotate && !started.endpoint && !started.bend && !started.segment && !started.focus && !started.append && !started.label && !started.points && !started.inert && started.moving.length === 0) {
+      if (started.tool === 'select' && !started.resize && !started.rotate && !started.endpoint && !started.bend && !started.segment && !started.focus && !started.append && !started.label && !started.points && !started.inert && started.moving.length === 0) {
         if (farEnough(started.origin, point)) {
           selection.marquee(boxBetween(started.origin, point), history.current);
         }
@@ -1237,7 +1244,7 @@ export function createPointerHandler(options: PointerHandlerOptions) {
       // A code block is placed by a click and typed into at once: it arrives
       // empty, and its size comes from what is typed, so there is nothing to
       // drag out. The caller opens its editor on the id returned here.
-      if (tools.active === 'code') {
+      if (started.tool === 'code') {
         const id = started.newId;
         // At the size an empty block has, not nothing: a 0x0 element cannot be
         // seen, selected or deleted, and would sit in the user's file for ever
@@ -1264,8 +1271,8 @@ export function createPointerHandler(options: PointerHandlerOptions) {
 
       // A table or class: placed by a click at its starting width, or dragged
       // out to a width; its height is its rows'. Typed into at once.
-      if (tools.active === 'table' || tools.active === 'class') {
-        const type = tools.active;
+      if (started.tool === 'table' || started.tool === 'class') {
+        const type = started.tool;
         const id = started.newId;
         const dragged = farEnough(started.origin, point);
         const w = dragged ? Math.max(TABLE_MIN_WIDTH, Math.abs(point.x - started.origin.x)) : TABLE_START_WIDTH;
@@ -1282,8 +1289,8 @@ export function createPointerHandler(options: PointerHandlerOptions) {
       copied = [];
       // A line or arrow press released before the minimum length starts one
       // drawn click by click, from where the press was.
-      if ((tools.active === 'line' || tools.active === 'arrow') && Math.hypot(point.x - started.origin.x, point.y - started.origin.y) < minLinear()) {
-        clicking = { type: tools.active, points: [started.origin], id: started.newId };
+      if ((started.tool === 'line' || started.tool === 'arrow') && Math.hypot(point.x - started.origin.x, point.y - started.origin.y) < minLinear()) {
+        clicking = { type: started.tool, points: [started.origin], id: started.newId };
         return null;
       }
       const recipe = changeFor(started, point);
@@ -1298,7 +1305,7 @@ export function createPointerHandler(options: PointerHandlerOptions) {
       // A shape tool lets go once it has made something, with the new element
       // selected, so the next press edits rather than drawing again. The pen
       // is used stroke after stroke, so it stays on.
-      const drawn = tools.active !== 'select' && tools.active !== 'pen';
+      const drawn = started.tool !== 'select' && started.tool !== 'pen';
       if (drawn && history.current.elements.some((e) => e.id === started.newId)) afterDraw(started.newId);
       return null;
     },
@@ -1646,9 +1653,9 @@ export function createPointerHandler(options: PointerHandlerOptions) {
       };
     }
 
-    if (tools.active === 'eraser') return null;
+    if (started.tool === 'eraser') return null;
 
-    if (tools.active === 'pen') {
+    if (started.tool === 'pen') {
       const points = simplify([...started.strokePoints, point.x, point.y], 2);
       const box = boundsOfPoints(points);
       // A tap is not a stroke. Counting points is not enough: a tap still
@@ -1671,7 +1678,7 @@ export function createPointerHandler(options: PointerHandlerOptions) {
       };
     }
 
-    if (tools.active === 'select') {
+    if (started.tool === 'select') {
       if (started.moving.length === 0) return null;
       // Under the threshold a press is a click, in the preview as on release.
       if (!farEnough(started.origin, point)) return null;
@@ -1724,16 +1731,10 @@ export function createPointerHandler(options: PointerHandlerOptions) {
           if (element.type !== 'arrow' || !isNew(element.id)) return element;
           const loose = { ...element } as SceneElement & Record<string, unknown>;
           let changed = false;
-          for (const [key, anchor, mode, row] of [
-            ['startBinding', 'startAnchor', 'startMode', 'startRow'],
-            ['endBinding', 'endAnchor', 'endMode', 'endRow'],
-          ] as const) {
-            const target = loose[key] as string | undefined;
+          for (const side of ['start', 'end'] as const) {
+            const target = loose[`${side}Binding`] as string | undefined;
             if (target === undefined || !order.has(target)) continue;
-            delete loose[key];
-            delete loose[anchor];
-            delete loose[mode];
-            delete loose[row];
+            letGoEnd(loose, side);
             changed = true;
           }
           return changed ? loose : element;
@@ -1755,19 +1756,13 @@ export function createPointerHandler(options: PointerHandlerOptions) {
           // would pull its ends back and undo the move without a word.
           if (element.type === 'arrow') {
             const bound = element as SceneElement & Record<string, unknown>;
-            for (const [key, anchor, mode, row] of [
-              ['startBinding', 'startAnchor', 'startMode', 'startRow'],
-              ['endBinding', 'endAnchor', 'endMode', 'endRow'],
-            ] as const) {
-              const target = bound[key] as string | undefined;
+            for (const side of ['start', 'end'] as const) {
+              const target = bound[`${side}Binding`] as string | undefined;
               // A target already gone stays named: the end is detached, and
               // re-aims if it comes back.
               if (target === undefined || started.originals.has(target)) continue;
               if (!scene.elements.some((other) => other.id === target)) continue;
-              delete bound[key];
-              delete bound[anchor];
-              delete bound[mode];
-              delete bound[row];
+              letGoEnd(bound, side);
             }
           }
         }
@@ -1777,7 +1772,7 @@ export function createPointerHandler(options: PointerHandlerOptions) {
     // A shape tool. A click is not a shape, measured from where it landed.
     if (!farEnough(started.press ?? started.origin, point)) return null;
 
-    const type = tools.active;
+    const type = started.tool;
     const linear = type === 'line' || type === 'arrow';
     // A box's dragged corner snaps to other elements' points.
     let corner = point;
@@ -1890,7 +1885,7 @@ export function createPointerHandler(options: PointerHandlerOptions) {
   /**
    * A code block after a resize: the width is the user's (never narrower
    * than a few columns), and so is the height, but never below its code
-   * wrapped to that width (`docs/file-format.md`, "Code blocks").
+   * wrapped to that width (`docs/file-format.md`, "Frames and code").
    */
   function codeResized(element: SceneElement): SceneElement {
     // At the block's own size.
@@ -2012,7 +2007,7 @@ export function createPointerHandler(options: PointerHandlerOptions) {
 
   /** An empty drag: a press that selects or adds, and moves nothing. */
   function inertDrag(point: Point): Drag {
-    return { origin: point, moving: [], originals: new Map(), strokePoints: [], resize: null, rotate: null, endpoint: null, inert: true, newId: '' };
+    return { tool: tools.active, origin: point, moving: [], originals: new Map(), strokePoints: [], resize: null, rotate: null, endpoint: null, inert: true, newId: '' };
   }
 
   /**
@@ -2281,9 +2276,7 @@ function letGoOutside(element: SceneElement, kept: Set<ElementId>): SceneElement
   for (const side of ['start', 'end'] as const) {
     const target = record[`${side}Binding`] as ElementId | undefined;
     if (target === undefined || kept.has(target)) continue;
-    delete record[`${side}Binding`];
-    delete record[`${side}Anchor`];
-    delete record[`${side}Mode`];
+    letGoEnd(record, side);
     changed = true;
   }
   return changed ? (record as unknown as SceneElement) : element;

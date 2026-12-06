@@ -15,6 +15,7 @@
   import Segments from './Segments.svelte';
   import ContextMenu from './ContextMenu.svelte';
   import { t } from '../i18n/t';
+  import { composing } from '../shell/keys';
 
   /** What the Custom tab does to the library; each change answers an error message, '' when done. */
   type IconLibrary = {
@@ -82,6 +83,8 @@
   });
 
   function onKeydown(event: KeyboardEvent) {
+    // Keys an input method is composing with are its own.
+    if (composing(event)) return;
     if (picking && icons) {
       // A name being typed, or the icon's menu, keeps its own keys.
       if ((event.target as Element | null)?.closest?.('.rename, [data-scope="menu"]')) return;

@@ -185,14 +185,6 @@ func (b *Built) addItems(parent *application.Menu, items []Item) {
 	}
 }
 
-// IsNativeShortcut reports whether id's shortcut is bound natively on this
-// platform rather than handled by the frontend.
-func (b *Built) IsNativeShortcut(id string) bool {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.native[id]
-}
-
 // Item returns the handle for id, for tests and state updates.
 func (b *Built) Item(id string) *application.MenuItem {
 	b.mu.Lock()

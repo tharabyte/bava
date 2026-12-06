@@ -264,6 +264,10 @@ func (p *planner) bava(origin int, dir, from string) error {
 		if strings.HasPrefix(f.Name(), ".") || !f.Type().IsRegular() {
 			continue
 		}
+		if !holdable(f.Name()) {
+			p.skip(from + "/attachments/" + f.Name())
+			continue
+		}
 		info, err := f.Info()
 		if err != nil {
 			return fmt.Errorf("import %s: %w", f.Name(), err)
@@ -280,6 +284,10 @@ func (p *planner) bava(origin int, dir, from string) error {
 	}
 	for _, g := range groups {
 		if strings.HasPrefix(g.Name(), ".") {
+			continue
+		}
+		if (g.IsDir() || (g.Type().IsRegular() && isTemplateFile(g))) && !holdable(g.Name()) {
+			p.skip(from + "/templates/" + g.Name())
 			continue
 		}
 		if g.Type().IsRegular() && isTemplateFile(g) {
@@ -299,6 +307,10 @@ func (p *planner) bava(origin int, dir, from string) error {
 		}
 		for _, t := range inside {
 			if !t.Type().IsRegular() || !isTemplateFile(t) {
+				continue
+			}
+			if !holdable(t.Name()) {
+				p.skip(from + "/templates/" + g.Name() + "/" + t.Name())
 				continue
 			}
 			info, err := t.Info()

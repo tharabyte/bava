@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// The system's keeper: sandboxed only inside a store's sandbox, which a test
+// The system's keeper: sandboxed only inside a sandbox, which a test
 // run never is.
 func TestOutsideASandboxTheSystemKeepsNothing(t *testing.T) {
 	if ForSystem().Sandboxed() {

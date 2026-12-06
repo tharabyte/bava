@@ -24,18 +24,12 @@ export function Answer(id: string, result: string, failure: string): $Cancellabl
 }
 
 /**
- * Claims is the pages the AI holds now, and who holds each.
- */
-export function Claims(): $CancellablePromise<agent$0.Claim[] | null> {
-    return $Call.ByID(3688348228);
-}
-
-/**
  * Configure follows AI settings: agents allowed or not, on which port,
- * and whether the AI may edit pages.
+ * whether the AI may edit pages, and after how many minutes without a call
+ * an agent is let go (0: never).
  */
-export function Configure(allowAgents: boolean, port: number, allowEdits: boolean): $CancellablePromise<agent$0.Status> {
-    return $Call.ByID(1962192763, allowAgents, port, allowEdits);
+export function Configure(allowAgents: boolean, port: number, allowEdits: boolean, idleMinutes: number): $CancellablePromise<agent$0.Status> {
+    return $Call.ByID(1962192763, allowAgents, port, allowEdits, idleMinutes);
 }
 
 /**
@@ -44,13 +38,6 @@ export function Configure(allowAgents: boolean, port: number, allowEdits: boolea
  */
 export function NewCode(): $CancellablePromise<agent$0.Status> {
     return $Call.ByID(554662600);
-}
-
-/**
- * Status is the plug now.
- */
-export function Status(): $CancellablePromise<agent$0.Status> {
-    return $Call.ByID(779185887);
 }
 
 /**

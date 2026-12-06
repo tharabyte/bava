@@ -10,7 +10,7 @@ import type StateInline from 'markdown-it/lib/rules_inline/state_inline.mjs';
 import type Token from 'markdown-it/lib/token.mjs';
 import { MarkdownParser, MarkdownSerializer, defaultMarkdownSerializer, type MarkdownSerializerState } from 'prosemirror-markdown';
 import { Fragment, type Mark, type Node } from 'prosemirror-model';
-import { schema } from './schema';
+import { cellAlign, cellBackground, schema } from './schema';
 import { dateTag, isDay } from './dates';
 import { headingEntries, type HeadingEntry } from './contents';
 import { anchorPlaces, cellHtml, closingDollar, readHtmlTable, rowCells, type Piece } from './table-format';
@@ -1315,8 +1315,8 @@ function htmlTable(table: Node): string {
       const attrs = [
         a.colspan > 1 ? ` colspan="${a.colspan}"` : '',
         a.rowspan > 1 ? ` rowspan="${a.rowspan}"` : '',
-        a.align ? ` align="${a.align}"` : '',
-        a.background ? ` data-background="${a.background}"` : '',
+        cellAlign(a.align) ? ` align="${cellAlign(a.align)}"` : '',
+        cellBackground(a.background) ? ` data-background="${cellBackground(a.background)}"` : '',
       ].join('');
       cells += `<${tag}${attrs}>${cellHtml(cell.firstChild!)}</${tag}>`;
     });

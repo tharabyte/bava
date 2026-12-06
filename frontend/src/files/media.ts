@@ -13,15 +13,11 @@
 import { mediaKind, pageLinks } from '../docs/markdown';
 import { resolveLink } from '../docs/links';
 import { canvasPictureFiles } from '../canvas/page-pictures';
+import { ATTACHMENTS, type PageText } from './attachments';
+export type { PageText } from './attachments';
 
-const ATTACHMENTS = '.bava/attachments/';
 
 export type AttachmentFile = { name: string; size: number; modified: string };
-/**
- * A page as read for its use of attachments. `pictures`: the files its canvas
- * shows when that is not in `text`, as for the open page, read from the editor.
- */
-export type PageText = { name: string; path: string; text: string; unreadable?: boolean; pictures?: string[] };
 export type PageRef = { name: string; path: string };
 
 export type MediaKind = 'image' | 'video' | 'pdf' | 'other';

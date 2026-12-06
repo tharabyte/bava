@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import {
   anotherSpace,
+  placed,
   caretOnWord,
   fault,
   imagesLoaded,
@@ -44,6 +45,8 @@ test('Media\'s Type and Sort dropdowns, by keys and by pointer', async ({ page }
 
   const sort = dialog.getByRole('combobox', { name: 'Sort by' });
   await sort.click();
+  // Picked by pointer only once the list has stopped moving into place.
+  await placed(list);
   await list.getByRole('option', { name: 'Size' }).click();
   await expect(sort).toContainText('Sort: Size');
 

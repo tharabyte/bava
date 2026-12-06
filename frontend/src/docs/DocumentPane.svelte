@@ -49,6 +49,7 @@
   import { tagsIn } from '../files/tags';
   import { pressAway } from '../components/press-away';
   import { LANGUAGES } from '../canvas/code/languages';
+  import { ATTACHMENTS } from '../files/attachments';
 
   type Props = {
     /** The page's folders, then its name; empty with no page open. */
@@ -568,8 +569,6 @@
       },
     };
   }
-
-  const ATTACHMENTS = '.bava/attachments/';
 
   /** The file a medium's address reaches in the Space, and its name when it is an attachment. */
   function mediaFile(src: string): { target: string | null; attachment: string | null } {

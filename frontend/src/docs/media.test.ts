@@ -110,7 +110,7 @@ describe('an image in the page', () => {
     expect(editor!.markdown()).toBe('![Logo](.bava/attachments/logo.png)\n');
   });
 
-  // Inside a store's sandbox, before the user allows the page's folder: the
+  // Inside a sandbox, before the user allows the page's folder: the
   // file is there, bava may not read it yet.
   it('waits for folder access, offering nothing, while the folder is not allowed', async () => {
     const { host } = open('![Logo](logo.png)\n', ['logo.png']);

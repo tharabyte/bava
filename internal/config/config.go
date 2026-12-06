@@ -52,6 +52,13 @@ type Settings struct {
 	AllowAgents bool `json:"allowAgents"`
 	// AgentPort is the loopback port agents connect to.
 	AgentPort int `json:"agentPort"`
+	// AgentIdleMinutes is how long an agent may make no call before it is
+	// let go and its pages given back; 0, never. Never by default.
+	AgentIdleMinutes int `json:"agentIdleMinutes"`
+	// ModelWaitSeconds is how long a question to a model app or service
+	// (connecting, listing models, checking a key) may wait for an answer.
+	// A chat reply is not bounded by it.
+	ModelWaitSeconds int `json:"modelWaitSeconds"`
 	// AllowAIEdits is whether any AI may change pages; off, the AI only
 	// reads and answers. Off by default.
 	AllowAIEdits bool `json:"allowAIEdits"`
@@ -111,6 +118,17 @@ const (
 	MaxAgentPort = 65535
 )
 
+// The idle time's range in minutes: up to a day.
+const MaxAgentIdleMinutes = 1440
+
+// DefaultModelWaitSeconds is how long a model app is given to answer unless
+// the user raises it, and the range they may set.
+const (
+	DefaultModelWaitSeconds = 10
+	MinModelWaitSeconds     = 1
+	MaxModelWaitSeconds     = 600
+)
+
 // Autosave modes.
 const (
 	AutosaveOff           = "off"
@@ -143,9 +161,12 @@ func Defaults() Settings {
 		AllowAgents:  false,
 		AgentPort:    DefaultAgentPort,
 		AllowAIEdits: false,
-		LocalRoom:    DefaultLocalRoom,
-		LocalSees:    "unknown",
-		ActiveModel:  LocalModelID,
+		// Never: an agent keeps its session until it goes or bava quits.
+		AgentIdleMinutes: 0,
+		ModelWaitSeconds: DefaultModelWaitSeconds,
+		LocalRoom:        DefaultLocalRoom,
+		LocalSees:        "unknown",
+		ActiveModel:      LocalModelID,
 	}
 }
 
@@ -219,6 +240,12 @@ func sanitise(settings Settings) Settings {
 	}
 	if settings.AgentPort < MinAgentPort || settings.AgentPort > MaxAgentPort {
 		settings.AgentPort = DefaultAgentPort
+	}
+	if settings.AgentIdleMinutes < 0 || settings.AgentIdleMinutes > MaxAgentIdleMinutes {
+		settings.AgentIdleMinutes = 0
+	}
+	if settings.ModelWaitSeconds < MinModelWaitSeconds || settings.ModelWaitSeconds > MaxModelWaitSeconds {
+		settings.ModelWaitSeconds = DefaultModelWaitSeconds
 	}
 	switch settings.LocalApp {
 	case "", "ollama", "lmstudio", "other":

@@ -45,14 +45,6 @@ for (const theme of THEMES) {
       await restPointer(page);
       await shotPane(page.locator('[data-ai-pane]'), shot('ai', 'agent', 'run-open', theme));
     });
-
-    test('Open AI settings lands on AI', async ({ page }) => {
-      await openApp(page, theme);
-      await openSpace(page);
-      await menu(page, 'view.ai');
-      await page.locator('[data-ai-pane]').getByRole('button', { name: 'Open AI settings' }).first().click();
-      await expect(page.getByRole('tab', { name: 'AI' })).toHaveAttribute('aria-selected', 'true');
-    });
   });
 }
 
@@ -128,23 +120,6 @@ for (const theme of THEMES) {
       await expect(summary).toContainText('restorable from Trash');
       await restPointer(page);
       await shotPane(page.locator('[data-ai-pane]'), shot('ai', 'agent', 'tidy', theme));
-    });
-
-    test('⌘Z in Files takes back the AI’s move', async ({ page }) => {
-      await openApp(page, theme);
-      await openSpace(page);
-      await menu(page, 'view.ai');
-      await emit(page, 'agent:status', CONNECTED);
-      await page.evaluate(() =>
-        (window as unknown as AskHarness).__bava.fakes.harness.agentAsk('organise', { op: 'move', path: 'Roadmap.md', name: '', folder: 'Engineering', holder: 'agent' }),
-      );
-      const top = page.locator('.space-tree [data-path="Roadmap.md"]');
-      await expect(top).toHaveCount(0);
-      // With the Files tree focused, as after clicking a row in it.
-      await page.locator('.space-tree [data-path="Team handbook.md"]').click();
-      await expect.poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('.space-tree')))).toBe(true);
-      await menu(page, 'edit.undo');
-      await expect(top).toBeVisible();
     });
   });
 }

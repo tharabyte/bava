@@ -13,15 +13,15 @@ import { linkTo, resolveLink } from './links';
 import { mediaKind } from './markdown';
 import { onlineVideo, thumbnail, type OnlineVideo } from './online-video';
 import { schema } from './schema';
+import { ATTACHMENTS, decodeName } from '../files/attachments';
 
 /**
  * The folder the user opened (a Space, or a loose page's folder) and this
- * page's path in it. `waiting`: a store's sandbox has not been allowed that
+ * page's path in it. `waiting`: a sandbox has not been allowed that
  * folder yet, so a file there may be unreadable rather than missing.
  */
 export type MediaPlace = { root: string; here: string; waiting?: boolean };
 
-const ATTACHMENTS = '.bava/attachments/';
 
 /** A transaction's meta asking the app for files to add ('image', 'video' or any 'file'). */
 export const MEDIA_PICKER = 'bava-media-picker';
@@ -371,12 +371,4 @@ export function mediaView(node: Node, view: EditorView, getPos: () => number | u
       if (player instanceof HTMLVideoElement && !player.paused) player.pause();
     },
   };
-}
-
-function decodeName(name: string): string {
-  try {
-    return decodeURIComponent(name);
-  } catch {
-    return name;
-  }
 }

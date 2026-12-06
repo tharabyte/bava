@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/tharabyte/bava/internal/config"
 	"github.com/tharabyte/bava/internal/secrets"
@@ -39,9 +40,6 @@ func TestModelServiceConnectsAndReads(t *testing.T) {
 	r := s.Read(model.Ollama, srv.URL, "qwen3:8b")
 	if r.Room != 8192 || !r.RoomTold || r.Sees != model.SeesYes {
 		t.Fatalf("read: %+v", r)
-	}
-	if s.UsualAddress(model.LMStudio) != "http://localhost:1234" {
-		t.Fatal("usual address")
 	}
 }
 
@@ -276,5 +274,153 @@ func TestKeyChangedOnceTheSafeIsBackIsTheOneUsed(t *testing.T) {
 	}
 	if got, _ := keys.Get("m1"); got != "sk-new" {
 		t.Fatalf("key used %q", got)
+	}
+}
+
+// Connect waits as long as AI settings say, no longer and no shorter.
+func TestModelWaitFollowsTheSetting(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-time.After(1500 * time.Millisecond):
+		case <-r.Context().Done():
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"data": []any{map[string]any{"id": "slow"}}})
+	}))
+	defer srv.Close()
+	withWait := func(seconds int) *ModelService {
+		return NewModelServiceWith(ModelServiceOptions{Settings: func() config.Settings {
+			s := config.Defaults()
+			s.ModelWaitSeconds = seconds
+			return s
+		}})
+	}
+	if got := withWait(1).Connect(model.Ollama, srv.URL); got.Problem == "" {
+		t.Fatalf("a 1.5 s answer with a 1 s wait: %+v, want a problem", got)
+	}
+	if got := withWait(3).Connect(model.Ollama, srv.URL); got.Problem != "" || len(got.Models) != 1 {
+		t.Fatalf("a 1.5 s answer with a 3 s wait: %+v, want the model", got)
+	}
+}
+
+// lostSafe no longer opens until it is reset, as a sealed file whose secret
+// changed.
+type lostSafe struct {
+	lost   bool
+	values map[string]string
+}
+
+func (s *lostSafe) Get(name string) (string, error) {
+	if s.lost {
+		return "", secrets.ErrUnopenable
+	}
+	v, ok := s.values[name]
+	if !ok {
+		return "", secrets.ErrNotFound
+	}
+	return v, nil
+}
+
+func (s *lostSafe) Set(name, value string) error {
+	if s.lost {
+		return secrets.ErrUnopenable
+	}
+	s.values[name] = value
+	return nil
+}
+
+func (s *lostSafe) Delete(name string) error {
+	if s.lost {
+		return secrets.ErrUnopenable
+	}
+	delete(s.values, name)
+	return nil
+}
+
+func (s *lostSafe) Reset() error {
+	s.lost = false
+	s.values = map[string]string{}
+	return nil
+}
+
+// Saved keys that no longer open are said so, everywhere a key is wanted;
+// forgetting them lets a key be saved again.
+func TestForgetSavedKeysLetsAKeyBeSavedAgain(t *testing.T) {
+	safe := &lostSafe{lost: true, values: map[string]string{}}
+	s, settings := onlineService(t, safe, true)
+	settings.OnlineModels = []config.OnlineModel{{ID: "m1", Service: "anthropic", Address: "https://example.invalid", Model: "x"}}
+	if got := s.SavedKeys(); got != ProblemKeysLost {
+		t.Fatalf("SavedKeys = %q, want %q", got, ProblemKeysLost)
+	}
+	if got := s.CheckSavedKey("m1"); got.Problem != ProblemKeysLost {
+		t.Fatalf("CheckSavedKey = %+v, want keysLost", got)
+	}
+	if got := s.AddOnline(config.OnlineModel{Name: "n"}, "sk"); got.Problem != ProblemKeysLost {
+		t.Fatalf("AddOnline = %+v, want keysLost", got)
+	}
+	if problem := s.ForgetSavedKeys(); problem != "" {
+		t.Fatalf("ForgetSavedKeys: %q", problem)
+	}
+	if got := s.SavedKeys(); got != "" {
+		t.Fatalf("SavedKeys after forgetting = %q", got)
+	}
+	if got := s.AddOnline(config.OnlineModel{ID: "m1", Name: "n"}, "sk-new"); got.Problem != "" || !got.Kept {
+		t.Fatalf("AddOnline after forgetting = %+v", got)
+	}
+	// A safe that opens, or none, has nothing lost.
+	if got := NewModelService(nil).SavedKeys(); got != "" {
+		t.Fatalf("no safe: SavedKeys = %q", got)
+	}
+}
+
+// Keys that still open are never forgotten, whatever asks: only a safe
+// that no longer opens starts over.
+func TestForgetSavedKeysLeavesKeysThatOpen(t *testing.T) {
+	safe := &lostSafe{values: map[string]string{keyName("m1"): "sk-ant"}}
+	s, _ := onlineService(t, safe, true)
+	if problem := s.ForgetSavedKeys(); problem != "" {
+		t.Fatalf("ForgetSavedKeys: %q", problem)
+	}
+	if got := safe.values[keyName("m1")]; got != "sk-ant" {
+		t.Fatalf("a key that opened was forgotten: %q", got)
+	}
+}
+
+// A safe that cannot start over is said so by a code the window words,
+// never by the system's text, which names the file.
+func TestForgetSavedKeysThatCannotStartOverIsACode(t *testing.T) {
+	safe := &unmovableSafe{lostSafe{lost: true, values: map[string]string{}}}
+	s, _ := onlineService(t, safe, true)
+	if problem := s.ForgetSavedKeys(); problem != ProblemKeysStuck {
+		t.Fatalf("ForgetSavedKeys = %q, want %q", problem, ProblemKeysStuck)
+	}
+}
+
+// unmovableSafe no longer opens, and cannot be set aside either.
+type unmovableSafe struct{ lostSafe }
+
+func (s *unmovableSafe) Reset() error {
+	return errors.New("rename /home/someone/.var/app/keys.sealed: permission denied")
+}
+
+// AI settings list the services in this order, Other last with no address
+// for the user to fill in; every named one comes with its own address.
+func TestModelServiceListsTheServicesInOrder(t *testing.T) {
+	got := NewModelService(nil).Services()
+	want := []string{"openai", "anthropic", "google", "openrouter", "mistral", "xai", "deepseek", "other"}
+	ids := make([]string, 0, len(got))
+	for _, s := range got {
+		ids = append(ids, s.ID)
+	}
+	if strings.Join(ids, " ") != strings.Join(want, " ") {
+		t.Fatalf("services %v, want %v", ids, want)
+	}
+	for _, s := range got {
+		if s.Name == "" || (s.Format != model.FormatCommon && s.Format != model.FormatAnthropic) {
+			t.Errorf("service %+v has no name or an unknown format", s)
+		}
+		if named := s.ID != model.Other; named != strings.HasPrefix(s.Address, "https://") {
+			t.Errorf("service %s address %q", s.ID, s.Address)
+		}
 	}
 }

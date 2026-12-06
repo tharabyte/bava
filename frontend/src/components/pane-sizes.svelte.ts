@@ -5,6 +5,7 @@
  * guarded: a private window or blocked site data makes it throw, and losing
  * the layout must never cost more than the layout.
  */
+import { browserStorage, type BrowserStorage } from '../shell/browser-storage';
 export const PANE_SIZES_KEY = 'bava.pane-sizes';
 
 export type PaneSizes = {
@@ -13,10 +14,7 @@ export type PaneSizes = {
   ai: number;
 };
 
-export type PaneSizesStorage = {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-};
+export type PaneSizesStorage = BrowserStorage;
 
 export type PaneSizesOptions = {
   storage?: PaneSizesStorage;
@@ -40,7 +38,7 @@ function parse(raw: string | null): PaneSizes | null {
 }
 
 export function createPaneSizes(options: PaneSizesOptions) {
-  const storage = options.storage ?? safeLocalStorage();
+  const storage = options.storage ?? browserStorage();
 
   let current = $state.raw<PaneSizes>(read());
 
@@ -65,12 +63,5 @@ export function createPaneSizes(options: PaneSizesOptions) {
         // The layout still applies for this session; only persistence is lost.
       }
     },
-  };
-}
-
-function safeLocalStorage(): PaneSizesStorage {
-  return {
-    getItem: (key) => globalThis.localStorage.getItem(key),
-    setItem: (key, value) => globalThis.localStorage.setItem(key, value),
   };
 }

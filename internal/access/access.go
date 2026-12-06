@@ -1,5 +1,5 @@
 // Package access keeps the folders and files the user let bava reach, across
-// launches, where a store's sandbox would otherwise forget them: on macOS a
+// launches, where a sandbox would otherwise forget them: on macOS a
 // security-scoped bookmark per grant, under Flatpak the portal's own path.
 // Where nothing is sandboxed it keeps nothing, and whatever exists is
 // reachable.
@@ -189,19 +189,6 @@ func (s *Store) Granted(path string) bool {
 		}
 	}
 	return false
-}
-
-// Lost is the grants kept but not reachable this launch: to be found again.
-func (s *Store) Lost() []string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	var out []string
-	for _, g := range s.grants {
-		if !s.reachable[filepath.Clean(g.Path)] {
-			out = append(out, g.Path)
-		}
-	}
-	return out
 }
 
 // drop removes the grant for path; it reports whether there was one.

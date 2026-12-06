@@ -1,10 +1,10 @@
 # Release checklist
 
 What no automated test can see, checked by a person before each release.
-Run it in full on each store's build, on macOS, Windows and Linux, in both
-themes unless a line says otherwise. Write the date and the build at the top
-of your notes. A change that adds something only a person can check adds
-its line here, in the same change.
+Run it in full on the Microsoft Store and Flathub packages and the Mac
+download, in both themes unless a line says otherwise. Write the date and
+the build at the top of your notes. A change that adds something only a
+person can check adds its line here, in the same change.
 
 A **keyboard pass** means Tab order, arrow keys, Enter and Escape: a focus
 ring always shows, and Escape closes and hands the keys back to what opened
@@ -14,22 +14,29 @@ it.
 
 Start bava as if it had never run:
 
-- **macOS (App Store build):** delete `~/Library/Containers/com.tharabyte.bava`.
+- **macOS (download):** delete `~/Library/Application Support/bava` (settings,
+  chats, custom icons), `~/Library/Logs/bava`, `~/Library/Caches/bava` if
+  there, and `~/Library/WebKit/com.tharabyte.bava` (the window's own storage).
 - **Windows (Store build):** Settings ▸ Apps ▸ bava ▸ Advanced options ▸ Reset.
 - **Linux (Flatpak):** delete `~/.var/app/com.tharabyte.bava`. This also removes
   the sealed file that holds bava's keys.
 - **Saved keys:** on macOS delete the `com.tharabyte.bava` items in Keychain
   Access; on Windows delete them in Credential Manager.
 
-## Store sandboxes
+## Packages and Flatpak's sandbox
+
+On each package; a line naming a system is for that system only.
 
 - [ ] Open Space, pick a folder, quit, reopen: the Space opens without asking again.
 - [ ] Move or rename a recent Space's folder: it reads "Can't open: find it again"; choosing it opens the folder dialog where it was; picking it restores it; Remove still removes it.
-- [ ] Open a page on its own that shows a picture from its folder: a bar asks to allow the folder; allowing it shows the picture, and after a relaunch it shows without asking.
+- [ ] Linux (Flatpak): open a page on its own that shows a picture from its folder: a bar asks to allow the folder; allowing it shows the picture, and after a relaunch it shows without asking.
 - [ ] A card for a file outside the Space reads "Outside this Space"; opening it asks for that file once, then opens it, and not again.
 - [ ] Drop a picture from elsewhere onto a page: it shows, and still shows after a relaunch.
 - [ ] Export a PDF and a zip to Desktop: both files are written.
 - [ ] Linux: the folder and file dialogs are the system's own (the portal).
+- [ ] Windows: in a Space, ask an agent to read or move `BAVA~1` (the short name `dir /x` shows for `.bava`), and open `/bava-file/?path=BAVA~1/...` from a page link: each is refused.
+- [ ] Linux (Flatpak): remove a Space from the start screen, relaunch: its folder is not reachable until picked again.
+- [ ] Linux: with an online model added, reset the Secret portal's secret for bava (or replace `keys.sealed` with another machine's), open AI settings: the saved keys "can no longer be opened"; Forget saved keys keeps the old file as `keys.sealed.unopenable-<time>`, the message goes, and a model removed and added again answers.
 
 ## Spaces and files
 
@@ -90,7 +97,7 @@ Start bava as if it had never run:
 - [ ] Icons stay sharp at 400% zoom, and in a PNG export at 3x.
 - [ ] A logo set to Brand keeps its colour in dark theme; a line icon in ink turns light with the theme.
 - [ ] An icon's label: double-click to type, centred under it; a new size re-wraps it.
-- [ ] Icon ▸ Custom ▸ Add icons: the system's file dialog takes SVGs (in a store's sandbox too); an SVG with a script or a remote picture is added without them; Show folder opens the library; a file dropped there by hand shows next time Custom opens.
+- [ ] Icon ▸ Custom ▸ Add icons: the system's file dialog takes SVGs (in Flatpak's sandbox too); an SVG with a script or a remote picture is added without them; Show folder opens the library; a file dropped there by hand shows next time Custom opens.
 - [ ] A custom icon with `name.dark.svg` beside it switches copies with the theme, on the canvas and in a dark export.
 - [ ] Rename and Delete from a custom icon's right-click menu; a deleted one is in the library's `.trash` folder.
 - [ ] Type D2 in the D2 diagram's editor and in a canvas code block set to D2: colours in both themes, Enter indents inside `{`, a typed `}` lines up, brackets and quotes close, ⌘/ comments; in the dialog ⌘Enter inserts and ⇧⌥M (Shift+Alt+M on Windows and Linux) lets Tab leave the editor.
@@ -123,7 +130,7 @@ Start bava as if it had never run:
 - [ ] A large import counts "Importing N of M", the window stays usable, and Cancel leaves the Space as it was.
 - [ ] Escape while importing, writing a zip or printing stops it; the dialog stays until it has stopped, then the status bar says it was cancelled.
 - [ ] Import a zip made on a Linux machine holding "Plan: Q4.md" and both "A.md" and "a.md": the first is listed as left behind, the others come in as "A" and "a 2".
-- [ ] Inside each store's sandbox: import a folder from outside the Space, and a page whose pictures sit outside the picked folder: those pictures stay missing with their links kept.
+- [ ] Inside Flatpak's sandbox: import a folder from outside the Space, and a page whose pictures sit outside the picked folder: those pictures stay missing with their links kept.
 - [ ] Keyboard pass: the Import dialog, Into, Import and Cancel.
 
 ## Search
@@ -147,7 +154,7 @@ Start bava as if it had never run:
 
 ## Your own agent
 
-- [ ] With Allow agents on, an agent you run (such as a coding assistant's MCP client) connects with the address and code AI settings show, on each system and inside each store's package; with a new code, it is turned away until given the new one.
+- [ ] With Allow agents on, an agent you run (such as a coding assistant's MCP client) connects with the address and code AI settings show, on each system and inside the Microsoft Store and Flathub packages; with a new code, it is turned away until given the new one.
 - [ ] The agent reads, claims and changes a page that is open and one that is not; the open page goes read-only with the bar, the tree mark and the pane's list; Stop gives it back with the changes kept; ⌘Z on each page takes them back, the closed one after opening it.
 - [ ] Canvas text the agent adds to a closed page looks the same once the page is opened as the same text typed by hand.
 - [ ] With another program on the agent port, AI settings say the port is in use and offer to choose another; a new port works.
@@ -169,7 +176,7 @@ Start bava as if it had never run:
 
 ## Online models with your key
 
-- [ ] With a real key for each of OpenAI, Anthropic and Google, Check key lists the models; a chat answers, names its model and shows its tokens; on each system and inside each store's package.
+- [ ] With a real key for each of OpenAI, Anthropic and Google, Check key lists the models; a chat answers, names its model and shows its tokens; on each system and inside the Microsoft Store and Flathub packages.
 - [ ] One more service from the list (Other, pointed at any service that speaks the common format, or one of the rest) checks its key and answers a chat.
 - [ ] A wrong key, a spent quota and no connection each show their own words in the chat; the key appears in none of them, nor in bava's log.
 - [ ] After adding a model, the key is in the Keychain (macOS), Credential Manager (Windows) or the sealed file (Flathub) and in no plain file; Remove and Withdraw take it out of each.

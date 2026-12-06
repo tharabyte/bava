@@ -219,13 +219,21 @@ export async function restPointer(page: Page) {
 /** A picture of one pane, or any part of the window a locator names. */
 export async function shotPane(pane: Locator, name: string[]) {
   await expect(pane).toBeVisible();
+  await settled(pane);
   await expect(pane).toHaveScreenshot(name);
 }
 
 /** A picture of the dialog that is open now, or of `dialog` when given. */
 export async function shotDialog(page: Page, name: string[], dialog: Locator = openDialog(page)) {
   await expect(dialog).toBeVisible();
+  await settled(dialog);
   await expect(dialog).toHaveScreenshot(name);
+}
+
+/** Every image in `within` drawn and every font loaded: either one late paints after the picture. */
+async function settled(within: Locator) {
+  await imagesLoaded(within);
+  await within.page().evaluate(() => document.fonts.ready);
 }
 
 /** How long a floating piece may take to settle, how often it is looked at, and how long one look may take. */
@@ -594,10 +602,25 @@ export async function startCanvas(page: Page, elements: unknown[] = []) {
   await clickScene(page, { x: 900, y: 560 });
 }
 
+/** How many times the page has been saved, as the fake FileService counts. */
+export function saves(page: Page): Promise<number> {
+  return page.evaluate(() => (window as unknown as { __bava: { fakes: { harness: { saves: number } } } }).__bava.fakes.harness.saves);
+}
+
+/**
+ * File ▸ Save, then until the save has reached the file: the "saved" label
+ * may read so already, before this save starts.
+ */
+export async function saveNow(page: Page) {
+  const before = await saves(page);
+  await menu(page, 'file.save');
+  await expect.poll(() => saves(page)).toBeGreaterThan(before);
+  await expect(page.locator('header .state')).toHaveText('saved');
+}
+
 /** Saves the page, then the scene as the file now holds it. */
 export async function savedScene(page: Page, path: string) {
-  await menu(page, 'file.save');
-  await expect(page.locator('header .state')).toHaveText('saved');
+  await saveNow(page);
   return page.evaluate(([root, at]) => (window as unknown as CanvasHarness).__bava.fakes.harness.scene(root, at), [SPACE, path] as const);
 }
 

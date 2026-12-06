@@ -18,15 +18,22 @@
   import { LOCAL_APPS, type LocalApp, type LocalSettings, type LocalState, type RoomFrom } from './local-model.svelte';
   import type { OnlineModel, OnlineModels } from './online-models.svelte';
   import { messages, type MessageKey } from '../i18n/messages';
+  import { IDLE_CHOICES, WAIT_CHOICES, choicesWith, idleLabel, waitLabel } from './limits-choices';
 
   type Props = {
     allowEdits: boolean;
     allowAgents: boolean;
     port: number;
+    /** Minutes an agent may make no call before it is let go; 0, never. */
+    idleMinutes: number;
+    /** Seconds a question to a model app or service waits. */
+    waitSeconds: number;
     status: AgentStatus;
     onAllowEditsChange: (on: boolean) => void;
     onAllowAgentsChange: (on: boolean) => void;
     onPortChange: (port: number) => void;
+    onIdleChange: (minutes: number) => void;
+    onWaitChange: (seconds: number) => void;
     onNewCode: () => void;
     onCopy: (text: string) => void;
     local: LocalSettings;
@@ -49,10 +56,14 @@
     allowEdits,
     allowAgents,
     port,
+    idleMinutes,
+    waitSeconds,
     status,
     onAllowEditsChange,
     onAllowAgentsChange,
     onPortChange,
+    onIdleChange,
+    onWaitChange,
     onNewCode,
     onCopy,
     local,
@@ -150,7 +161,18 @@
         </Tooltip>
       </span>
     {/if}
+    <span class="k">{t('settings.ai.idle')}</span>
+    <span class="pick" data-agent-idle>
+      <Select
+        label={t('settings.ai.idle')}
+        value={String(idleMinutes)}
+        options={choicesWith(IDLE_CHOICES, idleMinutes).map((m) => ({ value: String(m), label: idleLabel(m) }))}
+        onValueChange={(m) => m && Number(m) !== idleMinutes && onIdleChange(Number(m))}
+      />
+    </span>
+    <span></span>
   </div>
+  <p class="hint">{t('settings.ai.idle.hint')}</p>
   {#if problem}<p class="hint problem" role="alert">{problem}</p>{/if}
   {#if status.on}
     <p class="hint">{t('settings.ai.connect.hint')}</p>
@@ -249,6 +271,12 @@
     </div>
     {#if onlineModels.length > 0}<p class="hint">{t('settings.ai.online.agreed')}</p>{/if}
     {#if !online.kept}<p class="hint">{t('settings.ai.online.notKept')}</p>{/if}
+    {#if online.keysLost}
+      <p class="hint problem" role="alert" data-keys-lost>{t('settings.ai.online.keysLost')}</p>
+      <div class="row">
+        <button type="button" class="bava-button" data-forget-keys onclick={() => void online.forgetSavedKeys()}>{t('settings.ai.online.forgetKeys')}</button>
+      </div>
+    {/if}
     {#if online.problem}<p class="hint problem" role="alert" data-online-problem={online.problem}>{problemText(online.problem)}</p>{/if}
   {:else}
     {@const form = online.form}
@@ -328,6 +356,21 @@
       </div>
     </div>
   {/if}
+
+  <h3 class="heading spaced"><span>{t('settings.ai.wait')}</span></h3>
+  <div class="kv">
+    <span class="k">{t('settings.ai.wait.label')}</span>
+    <span class="pick" data-model-wait>
+      <Select
+        label={t('settings.ai.wait.label')}
+        value={String(waitSeconds)}
+        options={choicesWith(WAIT_CHOICES, waitSeconds).map((s) => ({ value: String(s), label: waitLabel(s) }))}
+        onValueChange={(s) => s && Number(s) !== waitSeconds && onWaitChange(Number(s))}
+      />
+    </span>
+    <span></span>
+  </div>
+  <p class="hint">{t('settings.ai.wait.hint')}</p>
 </section>
 
 <style>

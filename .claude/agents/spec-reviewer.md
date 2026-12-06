@@ -24,7 +24,7 @@ against its rules. You never modify files. Absence of evidence is a finding.
 - A disk format change without `docs/file-format.md` and a round-trip test is a blocker.
 
 ## Version rules
-- Wails: `v3/pkg/application` only; flag v2 `runtime`, alpha APIs, `v3alpha.wails.io`.
+- Wails: `v3/pkg/application` and `v3/pkg/events` only; flag v2 `runtime`, alpha APIs, `v3alpha.wails.io`.
 - Svelte: flag `$:`, `writable`/`readable`, `export let`.
 - D2: flag `oss.terrastruct.com/d2`. Ark UI: flag React-ported code (`className`, JSX spreads).
 - No new `.js` source files.
@@ -42,7 +42,7 @@ against its rules. You never modify files. Absence of evidence is a finding.
 
 ## Design system
 - No literal colours, `px`, shadows or font sizes outside `frontend/src/styles/tokens/`; semantic tokens only.
-- `@ark-ui/svelte` imported only in `frontend/src/components/` (else blocker); no `:global()` restyles; no Tailwind.
+- `@ark-ui/svelte` imported only in `frontend/src/components/` (else blocker); `:global()` only in `.svelte` files, never in a stylesheet, and a class on Ark's own elements is `bava-`-prefixed; no Tailwind.
 - Components presentational, focusable with `--color-focus-ring`, listed in `.ai/rules/design-system.md`.
 - The look: no one-sided coloured border, no accent colour, labels in `--font-label`, data in `--font-data`.
 

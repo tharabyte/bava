@@ -6,11 +6,10 @@
  */
 import { parsePage } from '../docs/markdown';
 import { linkName, resolveLink } from '../docs/links';
+import { ATTACHMENTS, type PageText } from './attachments';
+export type { PageText } from './attachments';
 
-const ATTACHMENTS = '.bava/attachments/';
 
-/** A page of the Space with its text, as the file side lists it. */
-export type PageText = { name: string; path: string; text: string };
 
 /** One embed: its frame, the Space path of the page holding the frame, and its picture's name in the attachments. */
 export type EmbedRef = { frame: string; page: string; picture: string };

@@ -246,7 +246,7 @@ that could have gone another way, and says why it went this way.
 | App icons are designer exports, not generated in the repo | Each platform's master is a design decision, and generating needs a rasteriser. |
 | No `Assets.car` on macOS | It cannot be rebuilt without Xcode's `actool`, so `CFBundleIconName` is not set. |
 | Radius, motion and z scales follow the mockups and honour reduced motion | The design sheet specifies none. |
-| No hover or pressed tokens until a component needs one | The mockups show no such states. |
+| Hover and pressed tokens exist only for controls, the accent and danger (`control-hover`, `control-active`, `accent-hover`, `accent-active`, `danger-active`) | Added as components needed them; the mockups show no other such states. |
 | The no-literals rule is a test, not a grep | `src/styles/no-literals.test.ts` runs with the suite; a command nobody runs decays. |
 
 ## Export and import

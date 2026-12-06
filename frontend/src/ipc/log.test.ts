@@ -13,6 +13,18 @@ describe('normalise', () => {
     expect(entry.stack).toContain('app.js:1:2');
   });
 
+  // A message spanning lines leaves no line behind, whatever the line ends.
+  for (const [name, end] of [['LF', '\n'], ['CRLF', '\r\n']] as const) {
+    it(`drops every line of a multi-line message, ${name}`, () => {
+      const error = new Error(`first line${end}SECRET-SECOND-LINE`);
+      error.stack = [`Error: first line`, 'SECRET-SECOND-LINE', '    at parse (app.js:1:2)', 'parse@app.js:1:2', ''].join(end);
+      const entry = normalise(error);
+      expect(entry.stack).not.toContain('SECRET-SECOND-LINE');
+      expect(entry.stack).not.toContain('first line');
+      expect(entry.stack).toBe(['    at parse (app.js:1:2)', 'parse@app.js:1:2'].join('\n'));
+    });
+  }
+
   // Anything can be thrown; its type is recorded, never its value.
   it('records only the type of a non-Error value', () => {
     expect(normalise('SECRET-STRING')).toEqual({ kind: 'string', stack: '' });

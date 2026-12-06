@@ -145,6 +145,29 @@ describe('pointer input', () => {
 });
 
 describe('pen and text', () => {
+  // A tool's key pressed mid-drag waits for the release: the stroke stays a stroke.
+  it('a tool chosen mid-stroke does not change the stroke', () => {
+    const { history, handler, tools } = harness('pen');
+    handler.down(at(0, 0));
+    handler.move(at(40, 10));
+    tools.activate('rect');
+    handler.move(at(80, 40));
+    handler.up(at(120, 60));
+    expect(history.current.elements.map((e) => e.type)).toEqual(['stroke']);
+    const stroke = history.current.elements[0] as { points: number[] };
+    expect(stroke.points.length).toBeGreaterThan(2);
+  });
+
+  it('a shape chosen mid-drag still draws the shape the press started', () => {
+    const { history, handler, tools } = harness('rect');
+    handler.down(at(0, 0));
+    handler.move(at(40, 40));
+    tools.activate('pen');
+    handler.move(at(80, 60));
+    handler.up(at(80, 60));
+    expect(history.current.elements.map((e) => e.type)).toEqual(['rect']);
+  });
+
   it('simplifies a pen stroke on release', () => {
     const { history, handler } = harness('pen');
 
@@ -1097,7 +1120,7 @@ describe('placing a code block', () => {
 });
 
 // A code block is resized like a shape: its width is the user's, its height
-// follows its code (docs/file-format.md, "Code blocks").
+// follows its code (docs/file-format.md, "Frames and code").
 describe('a code block resized by hand', () => {
   function placed() {
     const kit = harness('select');
@@ -3638,6 +3661,45 @@ describe('a lone attached arrow', () => {
     expect(arrow()).not.toHaveProperty('startBinding');
     // Resized, not moved.
     expect(arrow().w as number).toBeGreaterThan(100);
+  });
+
+  // A table's row goes with the table: a later re-attach must not inherit it.
+  function onARow(points: number[], h: number) {
+    const kit = harness('select');
+    kit.history.mutate((scene) => {
+      scene.elements.push(
+        { id: 't', type: 'table', name: 'users', rows: 'id int pk\nteam_id int fk', x: -300, y: -50, w: 200, h: 98, z: 1 } as never,
+        { id: 'r', type: 'arrow', x: 0, y: 0, w: 100, h, z: 2, points, startBinding: 't', startAnchor: [1, 0.5], startMode: 'inside', startRow: 'team_id' } as never,
+      );
+    });
+    kit.selection.click('r');
+    const arrow = () => kit.history.current.elements.find((e) => e.id === 'r') as Record<string, unknown>;
+    return { ...kit, arrow };
+  }
+
+  // The box as the arrow settled on its row: handles are read from it.
+  const box = (arrow: Record<string, unknown>) => ({ x: arrow.x as number, y: arrow.y as number, w: arrow.w as number, h: arrow.h as number });
+
+  it('a turned arrow lets go of its table rows', () => {
+    const { handler, arrow } = onARow([0, 0, 50, 60, 100, 0], 60);
+    const { x, y, w, h } = box(arrow());
+    // The rotate handle sits above the padded box (10) by the gap (16).
+    handler.down(at(x + w / 2, y - 26));
+    handler.move(at(x + w + 70, y + h / 2));
+    handler.up(at(x + w + 70, y + h / 2));
+    expect(arrow()).not.toHaveProperty('startBinding');
+    expect(arrow()).not.toHaveProperty('startRow');
+    expect(arrow()).not.toHaveProperty('startMode');
+  });
+
+  it('a resized arrow lets go of its table rows', () => {
+    const { handler, arrow } = onARow([0, 0, 50, 60, 100, 0], 60);
+    const { x, y, w, h } = box(arrow());
+    handler.down(at(x + w + 10, y + h + 10));
+    handler.move(at(x + w + 50, y + h + 50));
+    handler.up(at(x + w + 50, y + h + 50));
+    expect(arrow()).not.toHaveProperty('startBinding');
+    expect(arrow()).not.toHaveProperty('startRow');
   });
 });
 

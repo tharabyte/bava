@@ -145,12 +145,11 @@ func (s Space) DuplicateTemplate(p string) (string, error) {
 		return "", fmt.Errorf("duplicate template: %w", err)
 	}
 	dir := parent(templatePath(group, file))
-	copyName := FreeName(file, onDisk(s.abs(dir)))
-	target := join(dir, copyName)
-	if err := os.WriteFile(s.abs(target), content, 0o644); err != nil {
+	copyName, err := s.writeCopy(dir, file, content)
+	if err != nil {
 		return "", fmt.Errorf("duplicate template: %w", err)
 	}
-	return target, nil
+	return join(dir, copyName), nil
 }
 
 // DeleteTemplate removes a template's file for good, and its group's folder

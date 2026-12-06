@@ -7,8 +7,8 @@
 import { formatBytes } from './space-helpers';
 import { t } from '../i18n/t';
 import type { ImportPlan, ZipFile } from './space.svelte';
+import { ATTACHMENTS_FOLDER } from './attachments';
 
-const ATTACHMENTS = '.bava/attachments';
 
 export function importPreview(plan: ImportPlan): ZipFile[] {
   const into = plan.into ? `${plan.into}/` : '';
@@ -21,7 +21,7 @@ export function importPreview(plan: ImportPlan): ZipFile[] {
     if (e.kind === 'template') return [{ path: `.bava/templates/${e.to}`, size: e.size }];
     if (e.kind !== 'file') return [];
     const dir = e.from.includes('/') ? e.from.slice(0, e.from.lastIndexOf('/')) : '';
-    if (dir === ATTACHMENTS || dir.endsWith(`/${ATTACHMENTS}`)) return [{ path: `${ATTACHMENTS}/${e.to}`, size: e.size }];
+    if (dir === ATTACHMENTS_FOLDER || dir.endsWith(`/${ATTACHMENTS_FOLDER}`)) return [{ path: `${ATTACHMENTS_FOLDER}/${e.to}`, size: e.size }];
     const folder = folders.get(`${e.origin}:${dir}`);
     return [{ path: folder ? `${folder}/${e.to}` : e.to, size: e.size }];
   });

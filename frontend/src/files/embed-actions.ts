@@ -8,6 +8,7 @@ import type { FrameElement, SceneData } from '../canvas/scene';
 import { linkTo } from '../docs/links';
 import { t } from '../i18n/t';
 import { pictureName, picturesOf, type PageText } from './embeds';
+import { ATTACHMENTS } from './attachments';
 
 export type EmbedIO = {
   /** The open page's path in its Space; null for a loose page. */
@@ -27,7 +28,6 @@ export type EmbedIO = {
   notify: (message: string) => void;
 };
 
-const ATTACHMENTS = '.bava/attachments/';
 
 const framesOf = (scene: SceneData) => scene.elements.filter((element): element is FrameElement => element.type === 'frame');
 const labelOf = (frame: FrameElement) => frame.label?.trim() || t('frames.untitled');

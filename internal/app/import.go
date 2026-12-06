@@ -8,6 +8,16 @@ import (
 	"github.com/tharabyte/bava/internal/space"
 )
 
+// SpaceFileSetAsideEvent carries a SpaceFileSetAside: a space.json that could
+// not be read was kept aside and a fresh one started.
+const SpaceFileSetAsideEvent = "space:fileSetAside"
+
+// SpaceFileSetAside names the Space and the kept copy, in its .bava folder.
+type SpaceFileSetAside struct {
+	Root string `json:"root"`
+	Name string `json:"name"`
+}
+
 // ProgressEvent carries how far a long task has got (an import, a zip being
 // written), as a Progress.
 const ProgressEvent = "progress"

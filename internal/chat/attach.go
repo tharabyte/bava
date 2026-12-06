@@ -29,7 +29,7 @@ const (
 )
 
 // Picked is what the user chose through the system picker in this run of
-// bava. A store's sandbox lets bava read only those, until it quits; an
+// bava. A sandbox lets bava read only those, until it quits; an
 // attachment from an earlier run must be picked again.
 type Picked struct {
 	mu    sync.Mutex
@@ -80,6 +80,23 @@ func NeedsPicking(recs []Record, picked *Picked) []string {
 type PickAgainError struct{ Name string }
 
 func (e *PickAgainError) Error() string { return "pick " + e.Name + " again" }
+
+// UnsentError: an attached picture cannot go with the message, being too
+// large to send or gone or unreadable.
+type UnsentError struct {
+	Name     string
+	TooLarge bool
+}
+
+func (e *UnsentError) Error() string {
+	if e.TooLarge {
+		return e.Name + " is too large to send"
+	}
+	return e.Name + " cannot be read"
+}
+
+// errTooLarge: a picture over the size a message carries.
+var errTooLarge = errors.New("too large")
 
 // Draft is the message as the window sends it.
 type Draft struct {
@@ -136,7 +153,7 @@ func Prepare(ctx context.Context, look []agent.Tool, d Draft, earlier []Attachme
 			}
 			url, err := dataURL(a.Path)
 			if err != nil {
-				return p, err
+				return p, &UnsentError{Name: a.Name, TooLarge: errors.Is(err, errTooLarge)}
 			}
 			p.Outgoing.Parts = append(p.Outgoing.Parts, provider.Part{Type: provider.PartImage, URL: url, MediaType: mediaType(a.Path)})
 		case "folder", "file":
@@ -181,7 +198,7 @@ func dataURL(p string) (string, error) {
 		return "", err
 	}
 	if info.Size() > maxPictureBytes {
-		return "", fmt.Errorf("%s is over 10 MB", filepath.Base(p))
+		return "", fmt.Errorf("%s is over 10 MB: %w", filepath.Base(p), errTooLarge)
 	}
 	raw, err := os.ReadFile(p)
 	if err != nil {

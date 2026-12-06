@@ -28,9 +28,13 @@ func NewRenderService() *RenderService { return &RenderService{} }
 // A returned error means the request was malformed. Source that does not
 // compile is not an error: it comes back in Result.Errors, and the frontend
 // keeps the last good diagram on screen.
-func (s *RenderService) Render(source string, opts render.Options) (render.Result, error) {
+//
+// ctx is the call's own: the page cancels a render it no longer wants (a
+// newer edit, the editor closed, the page left), and the render stops with
+// render.ErrCancelled.
+func (s *RenderService) Render(ctx context.Context, source string, opts render.Options) (render.Result, error) {
 	started := time.Now()
-	result, err := render.Render(context.Background(), source, opts)
+	result, err := render.Render(ctx, source, opts)
 	// Sizes and timings only: never the source, the SVG or a diagnostic's
 	// message, which quotes the source.
 	slog.Debug("render",

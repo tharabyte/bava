@@ -1,7 +1,7 @@
 /**
  * Wrapping a code block's lines to its width.
  *
- * A block's width is the user's (`docs/file-format.md`, "Code blocks"): a line
+ * A block's width is the user's (`docs/file-format.md`, "Frames and code"): a line
  * that does not fit continues on the next, broken after its last space that
  * fits, or at the edge for a word too long. One rule, used by the measurement,
  * the stage and the exporter, so a block is as tall as the lines each draws.

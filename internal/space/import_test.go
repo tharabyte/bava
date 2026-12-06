@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"testing"
@@ -623,5 +624,34 @@ func TestACancelStopsAFileMidCopy(t *testing.T) {
 	cancel()
 	if _, err := r.Read(make([]byte, 1024)); !errors.Is(err, context.Canceled) {
 		t.Errorf("err = %v, want cancelled", err)
+	}
+}
+
+// A Space folder's attachments and templates with names this Space cannot
+// hold stay behind and are listed, as a zip's do; the rest comes in.
+func TestImportSkipsAnAttachmentTheSpaceCannotHold(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("these names cannot be made on Windows")
+	}
+	s := newSpace(t)
+	src := outside(t, map[string]string{
+		"Old/Page.md":                     "# Page\n",
+		"Old/.bava/attachments/CON.png":   "p",
+		"Old/.bava/attachments/ok.png":    "png",
+		"Old/.bava/templates/AUX.md":      "# Aux\n",
+		"Old/.bava/templates/NUL/A.md":    "# A\n",
+		"Old/.bava/templates/Team/PRN.md": "# P\n",
+	})
+	plan, err := s.ImportPlan([]string{filepath.Join(src, "Old")}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	equal(t, plan.Skipped, []string{"Old/.bava/attachments/CON.png", "Old/.bava/templates/AUX.md", "Old/.bava/templates/NUL", "Old/.bava/templates/Team/PRN.md"})
+	equal(t, landing(plan), []string{"folder Old", "page Old/Page.md", "file ok.png"})
+	if _, err := s.Import(context.Background(), []string{filepath.Join(src, "Old")}, "", nil); err != nil {
+		t.Fatalf("Import: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(s.Root, ".bava", "attachments", "ok.png")); err != nil {
+		t.Fatalf("ok.png did not come in: %v", err)
 	}
 }

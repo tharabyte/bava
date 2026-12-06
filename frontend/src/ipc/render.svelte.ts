@@ -21,7 +21,8 @@ export type Layout = { shapes: NonNullable<WireLayout['shapes']>; connections: N
  * Milliseconds of quiet before a render is issued.
  *
  * The default, and the fallback when settings cannot be read. The user's value
- * comes from the settings file via `createRenderClient({ debounceMs })`.
+ * comes from the settings file via `createRenderClient({ debounceMs })`, read
+ * as each render is asked for.
  */
 export const DEBOUNCE_MS = 250;
 
@@ -32,7 +33,8 @@ export type RenderResult = {
   layout?: Layout;
 };
 
-export type SendFn = (source: string, engine: string, direction: string) => Promise<RenderResult>;
+/** Sends one render; aborting `signal` cancels the call, and Go stops the render. */
+export type SendFn = (source: string, engine: string, direction: string, signal: AbortSignal) => Promise<RenderResult>;
 
 /**
  * Normalises the binding's nullable fields into the shape the UI wants.
@@ -53,8 +55,11 @@ function normalise(result: Result): RenderResult {
   };
 }
 
-const sendOverIPC: SendFn = async (source, engine, direction) =>
-  normalise(await RenderService.Render(source, { engine, ...(direction ? { direction } : {}) }));
+const sendOverIPC: SendFn = async (source, engine, direction, signal) => {
+  const call = RenderService.Render(source, { engine, ...(direction ? { direction } : {}) });
+  signal.addEventListener('abort', () => void call.cancel(), { once: true });
+  return normalise(await call);
+};
 
 /** How one request is laid out: an engine and a direction, both optional. */
 export type RenderLayout = { engine?: string; direction?: string };
@@ -63,14 +68,17 @@ export type RenderClientOptions = {
   /** Injectable for tests; defaults to the real binding. */
   send?: SendFn;
   engine?: string;
-  /** From the settings file; falls back to DEBOUNCE_MS. */
-  debounceMs?: number;
+  /** From the settings file, or read from it at each request; falls back to DEBOUNCE_MS. */
+  debounceMs?: number | (() => number);
 };
 
 export function createRenderClient(options: RenderClientOptions = {}) {
   const send = options.send ?? sendOverIPC;
   const engine = options.engine ?? '';
-  const debounceMs = options.debounceMs ?? DEBOUNCE_MS;
+  const debounceMs = () => {
+    const ms = typeof options.debounceMs === 'function' ? options.debounceMs() : options.debounceMs;
+    return ms !== undefined && ms > 0 ? ms : DEBOUNCE_MS;
+  };
 
   // $state.raw, not $state: these are replaced wholesale on every render and
   // consumed imperatively by the canvas. Deep-proxying a layout of a thousand
@@ -85,12 +93,22 @@ export function createRenderClient(options: RenderClientOptions = {}) {
 
   let latestRequestID = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  /** The call in flight, aborted once nobody wants its answer. */
+  let running: AbortController | null = null;
+
+  function stopRunning() {
+    running?.abort();
+    running = null;
+  }
 
   async function dispatch(source: string, options: RenderLayout) {
     const id = ++latestRequestID;
+    stopRunning();
+    const call = new AbortController();
+    running = call;
     pending = true;
     try {
-      const result = await send(source, options.engine ?? engine, options.direction ?? '');
+      const result = await send(source, options.engine ?? engine, options.direction ?? '', call.signal);
       // Anything but the newest response is discarded, however good it is.
       if (id !== latestRequestID) return;
       failure = null;
@@ -105,10 +123,12 @@ export function createRenderClient(options: RenderClientOptions = {}) {
       // A rejection here is a malformed request or a transport failure, not a
       // diagram problem: compile errors arrive as data on a successful call.
       // It must still reach the user rather than becoming an unhandled
-      // rejection that silently does nothing.
-      if (id !== latestRequestID) return;
+      // rejection that silently does nothing. A render cancelled because it
+      // was no longer wanted is neither.
+      if (id !== latestRequestID || call.signal.aborted) return;
       failure = cause instanceof Error ? cause.message : String(cause);
     } finally {
+      if (running === call) running = null;
       if (id === latestRequestID) pending = false;
     }
   }
@@ -141,13 +161,22 @@ export function createRenderClient(options: RenderClientOptions = {}) {
      */
     request(source: string, options: RenderLayout = {}) {
       clearTimeout(timer);
-      timer = setTimeout(() => void dispatch(source, options), debounceMs);
+      // The render under way is for source that is already out of date.
+      stopRunning();
+      timer = setTimeout(() => void dispatch(source, options), debounceMs());
     },
 
-    /** Cancel any queued render. Call from a component's cleanup. */
-    destroy() {
+    /** Stop the render under way and any queued: its editor closed, or its page left. */
+    cancel() {
       clearTimeout(timer);
+      stopRunning();
       latestRequestID++;
+      pending = false;
+    },
+
+    /** Cancel any render, running or queued. Call from a component's cleanup. */
+    destroy() {
+      this.cancel();
     },
   };
 }

@@ -39,6 +39,10 @@ describe('the chat pane', () => {
     expect(pane.chat.items.at(-1)).toMatchObject({ kind: 'error', retry: false, text: 'Pick orders-service again: bava can read it only after you choose it.' });
     expect(wordProblem('notSetUp')).toBe('No model is set up to answer. Set one up in AI settings, or choose one under the message box.');
     expect(wordProblem('dial tcp: refused')).toBe('dial tcp: refused');
+    // A picture that cannot go with the message, by name.
+    expect(wordProblem('tooLarge:map.png')).toBe('map.png is over 10 MB, too large to send. Attach a smaller picture.');
+    expect(wordProblem('unreadable:map.png')).toBe('map.png cannot be read. It may have moved or been deleted.');
+    expect(wordProblem('keysLost')).toBe('The saved keys can no longer be opened on this computer. Forget them in AI settings, then add each model again.');
     expect(pane.chat.answering).toBe(false);
   });
 

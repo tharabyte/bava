@@ -46,5 +46,12 @@ docker run --rm --network none --ipc host "${mounts[@]}" -w /repo/frontend "$ima
 
 # The references a full run never compared (the reporter in
 # frontend/tests/harness/orphans.ts writes the list).
-[[ -f "$results/orphans.txt" ]] && cat "$results/orphans.txt"
+# A full run that passed fails on any it lists: delete them, or compare them.
+if [[ -f "$results/orphans.txt" ]]; then
+  cat "$results/orphans.txt"
+  if [[ "$status" == 0 ]] && grep -q '^Unused references, to delete:' "$results/orphans.txt"; then
+    echo "Delete the unused references above, or compare them in a test." >&2
+    status=1
+  fi
+fi
 exit "$status"

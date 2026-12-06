@@ -157,6 +157,7 @@ describe('naming in the Files tree', () => {
     const { target } = setup({ pending: { kind: 'page', folder: '' } });
     await settle();
     expect(renameInput(target)).toBeDefined();
+    expect(document.activeElement).toBe(renameInput(target));
   });
 
   it('cancels the new row on Escape', async () => {

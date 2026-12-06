@@ -5,10 +5,13 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/tharabyte/bava/internal/config"
 	"github.com/tharabyte/bava/internal/model"
+	"github.com/tharabyte/bava/internal/secrets"
 )
 
 // ConnectResult is the models the app offers, or why it could not be
@@ -77,7 +80,9 @@ func (s *ModelService) CheckKey(service, address, key string, agreed bool) Check
 	if !agreed && !s.settings().AIConsent {
 		return CheckResult{Problem: ProblemNoConsent}
 	}
-	checked, err := model.CheckKey(context.Background(), s.client, service, address, key)
+	ctx, cancel := s.ask()
+	defer cancel()
+	checked, err := model.CheckKey(ctx, s.client, service, address, key)
 	var c *model.CodeError
 	if errors.As(err, &c) {
 		return CheckResult{Problem: c.Code, Cause: model.Scrub(c.Cause, key)}
@@ -86,6 +91,40 @@ func (s *ModelService) CheckKey(service, address, key string, agreed bool) Check
 		return CheckResult{Problem: model.ErrUnreachable, Cause: model.Scrub(err.Error(), key)}
 	}
 	return CheckResult{Models: checked.Models, Rooms: checked.Rooms}
+}
+
+// ProblemKeysLost: the password safe's keys no longer open on this system
+// (on Flathub, the Secret portal's secret changed); the user forgets them in
+// AI settings and enters each key again.
+const ProblemKeysLost = "keysLost"
+
+// ProblemKeysStuck: saved keys that no longer open could not be set aside,
+// so they are still there.
+const ProblemKeysStuck = "keysStuck"
+
+// SavedKeys answers ProblemKeysLost while the saved keys no longer open, and
+// nothing otherwise.
+func (s *ModelService) SavedKeys() string {
+	if s.keys.Lost() {
+		return ProblemKeysLost
+	}
+	return ""
+}
+
+// ForgetSavedKeys starts the password safe over when its keys no longer
+// open: the old file is kept aside, never deleted, and every online model
+// needs its key entered again. Keys that still open are left alone. It
+// answers ProblemKeysStuck when the file could not be set aside, or nothing.
+func (s *ModelService) ForgetSavedKeys() string {
+	if !s.keys.Lost() {
+		return ""
+	}
+	if err := s.keys.ForgetSaved(); err != nil {
+		// Never the error's text: it names the file.
+		slog.Warn("forget saved keys failed")
+		return ProblemKeysStuck
+	}
+	return ""
 }
 
 // CheckSavedKey is CheckKey for a model already added, with the key the
@@ -101,6 +140,9 @@ func (s *ModelService) CheckSavedKey(id string) CheckResult {
 			continue
 		}
 		key, err := s.keys.Get(id)
+		if errors.Is(err, secrets.ErrUnopenable) {
+			return CheckResult{Problem: ProblemKeysLost}
+		}
 		if err != nil || key == "" {
 			return CheckResult{Problem: ProblemNoKey}
 		}
@@ -131,6 +173,9 @@ func (s *ModelService) AddOnline(m config.OnlineModel, key string) OnlineAdded {
 		id = hex.EncodeToString(r[:])
 	}
 	kept, err := s.keys.Set(id, key)
+	if errors.Is(err, secrets.ErrUnopenable) {
+		return OnlineAdded{Problem: ProblemKeysLost}
+	}
 	if err != nil {
 		return OnlineAdded{Problem: "safe: " + err.Error()}
 	}
@@ -159,14 +204,11 @@ func (s *ModelService) Withdraw() string {
 	return problem
 }
 
-// UsualAddress is where an app of that kind listens unless changed.
-func (s *ModelService) UsualAddress(kind string) string {
-	return model.UsualAddress(kind)
-}
-
 // Connect asks the app at address which models it offers.
 func (s *ModelService) Connect(kind, address string) ConnectResult {
-	models, err := model.Connect(context.Background(), s.client, address)
+	ctx, cancel := s.ask()
+	defer cancel()
+	models, err := model.Connect(ctx, s.client, address)
 	if err != nil {
 		return ConnectResult{Problem: err.Error()}
 	}
@@ -176,5 +218,13 @@ func (s *ModelService) Connect(kind, address string) ConnectResult {
 // Read is what the app says about model: its room and whether it sees
 // pictures.
 func (s *ModelService) Read(kind, address, name string) model.Report {
-	return model.Read(context.Background(), s.client, kind, address, name)
+	ctx, cancel := s.ask()
+	defer cancel()
+	return model.Read(ctx, s.client, kind, address, name)
+}
+
+// ask bounds a question to a model app or service by the wait AI settings
+// give; a chat reply is not a question and has no such bound.
+func (s *ModelService) ask() (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.Background(), time.Duration(s.settings().ModelWaitSeconds)*time.Second)
 }

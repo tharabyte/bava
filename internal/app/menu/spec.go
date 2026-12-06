@@ -247,6 +247,15 @@ var RoleAccelerators = map[string]string{
 	"BringAllToFront":  "",
 }
 
+// RoleAccelerator is role's own key on platform: Wails binds Full Screen to
+// F11 everywhere but macOS.
+func RoleAccelerator(role, platform string) string {
+	if role == "ToggleFullscreen" && platform != "darwin" {
+		return "F11"
+	}
+	return RoleAccelerators[role]
+}
+
 // KnownRole reports whether role is one the pinned Wails v3 defines.
 func KnownRole(role string) bool {
 	return knownRoles[role]

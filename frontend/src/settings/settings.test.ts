@@ -95,6 +95,26 @@ describe('settings', () => {
     expect(constant('DefaultAgentPort')).toBe(SETTINGS_DEFAULTS.agentPort);
     expect(go).toContain(`AllowAgents:  ${SETTINGS_DEFAULTS.allowAgents},`);
     expect(go).toContain(`AllowAIEdits: ${SETTINGS_DEFAULTS.allowAIEdits},`);
+    expect(go).toContain(`AgentIdleMinutes: ${SETTINGS_DEFAULTS.agentIdleMinutes},`);
+    expect(constant('DefaultModelWaitSeconds')).toBe(SETTINGS_DEFAULTS.modelWaitSeconds);
+  });
+
+  it('gives the typing pause before a D2 render from the file, else 250', async () => {
+    const settings = createSettings(io({ load: vi.fn().mockResolvedValue({ ...defaults, debounceMs: 600 }) }));
+    expect(settings.debounceMs).toBe(250);
+    await settings.load();
+    expect(settings.debounceMs).toBe(600);
+  });
+
+  it('saves the two limits and reads a file without them as never and 10 seconds', async () => {
+    const stored = io();
+    const settings = createSettings(stored);
+    await settings.load();
+    expect([settings.agentIdleMinutes, settings.modelWaitSeconds]).toEqual([0, 10]);
+    await settings.setAgentIdleMinutes(30);
+    await settings.setModelWaitSeconds(60);
+    expect(stored.save).toHaveBeenLastCalledWith(expect.objectContaining({ agentIdleMinutes: 30, modelWaitSeconds: 60 }));
+    expect([settings.agentIdleMinutes, settings.modelWaitSeconds]).toEqual([30, 60]);
   });
 
   it('saves the AI settings with the rest', async () => {

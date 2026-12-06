@@ -23,6 +23,10 @@ import * as render$0 from "../render/models.js";
  * A returned error means the request was malformed. Source that does not
  * compile is not an error: it comes back in Result.Errors, and the frontend
  * keeps the last good diagram on screen.
+ * 
+ * ctx is the call's own: the page cancels a render it no longer wants (a
+ * newer edit, the editor closed, the page left), and the render stops with
+ * render.ErrCancelled.
  */
 export function Render(source: string, opts: render$0.Options): $CancellablePromise<render$0.Result> {
     return $Call.ByID(1849746478, source, opts);

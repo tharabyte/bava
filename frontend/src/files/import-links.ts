@@ -11,6 +11,7 @@
  */
 import { addressOf, markFileKey, markFileOf, markPageKey, markPageOf, mediaKind, pageLinks } from '../docs/markdown';
 import { linkTo } from '../docs/links';
+import { ATTACHMENTS_FOLDER } from './attachments';
 
 /** What an import brought, as `SpaceService.Import` answers it. */
 export type ImportBrought = {
@@ -20,7 +21,6 @@ export type ImportBrought = {
   attached: Record<string, string>;
 };
 
-const ATTACHMENTS = '.bava/attachments';
 const SCHEME = /^[A-Za-z][A-Za-z0-9+.-]*:/;
 
 /**
@@ -87,7 +87,7 @@ const escapeAttr = (text: string) => text.replace(/&/g, '&amp;').replace(/"/g, '
  * The imported page's text with its addresses rewritten, or null when none
  * has to change. `attach` copies a file from outside the import into the
  * attachments and gives its name, or null when bava cannot reach it (inside
- * a store's sandbox): that address then stays as written.
+ * a sandbox): that address then stays as written.
  */
 export async function importedText(
   page: ImportBrought['pages'][number],
@@ -112,8 +112,8 @@ export async function importedText(
     const from = key.slice(at + 1);
     const place = placeOf(brought.origins, origin, from);
     if (place) filesAt.set(place, name);
-    const marked = from.lastIndexOf(`${ATTACHMENTS}/`);
-    if (origin === page.origin && marked >= 0) byName.set(from.slice(marked + ATTACHMENTS.length + 1), name);
+    const marked = from.lastIndexOf(`${ATTACHMENTS_FOLDER}/`);
+    if (origin === page.origin && marked >= 0) byName.set(from.slice(marked + ATTACHMENTS_FOLDER.length + 1), name);
   }
 
   const edits = new Map<number, { end: number; with: string }>();
@@ -136,10 +136,10 @@ export async function importedText(
     const pageTo = pagesAt.get(target.place);
     const fileTo = filesAt.get(target.place);
     if (pageTo) to = linkTo(page.path, pageTo, target.anchor);
-    else if (fileTo) to = linkTo(page.path, `${ATTACHMENTS}/${fileTo}`, target.anchor);
+    else if (fileTo) to = linkTo(page.path, `${ATTACHMENTS_FOLDER}/${fileTo}`, target.anchor);
     else if (link.kind === 'media' && outsideMedia(target.place)) {
       const got = await attach(target.place);
-      if (got) to = linkTo(page.path, `${ATTACHMENTS}/${got}`, target.anchor);
+      if (got) to = linkTo(page.path, `${ATTACHMENTS_FOLDER}/${got}`, target.anchor);
     }
     if (to === null || to === link.href) continue;
     const angled = !link.html && written.startsWith('<');

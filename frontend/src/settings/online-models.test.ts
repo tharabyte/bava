@@ -46,11 +46,44 @@ function io(over: Partial<OnlineIO> = {}): OnlineIO {
     remove: vi.fn(async () => ''),
     withdraw: vi.fn(async () => ''),
     checkSavedKey: vi.fn(async () => ({ models: ['claude-y', 'claude-x'], rooms: { 'claude-y': 200000 }, problem: '', cause: '' })),
+    savedKeys: vi.fn(async () => ''),
+    forgetSavedKeys: vi.fn(async () => ''),
     ...over,
   };
 }
 
 describe('online models in AI settings', () => {
+  // On Linux the saved keys can stop opening: settings say so until they are forgotten.
+  it('says when the saved keys no longer open, and forgets them when asked', async () => {
+    const forgetSavedKeys = vi.fn(async () => '');
+    const m = createOnlineModels(io({ savedKeys: vi.fn(async () => 'keysLost'), forgetSavedKeys }), store({ consent: true }));
+    expect(m.keysLost).toBe(false);
+    await m.readSavedKeys();
+    expect(m.keysLost).toBe(true);
+    await m.forgetSavedKeys();
+    expect(forgetSavedKeys).toHaveBeenCalledOnce();
+    expect(m.keysLost).toBe(false);
+  });
+
+  it('keeps saying so when forgetting fails, with why', async () => {
+    const m = createOnlineModels(io({ savedKeys: vi.fn(async () => 'keysLost'), forgetSavedKeys: vi.fn(async () => 'safe: busy') }), store({ consent: true }));
+    await m.readSavedKeys();
+    await m.forgetSavedKeys();
+    expect(m.keysLost).toBe(true);
+    expect(m.problem).toBe('safe: busy');
+  });
+
+  it('learns the keys no longer open from a model it could not add', async () => {
+    const m = createOnlineModels(io({ add: vi.fn(async () => ({ id: '', kept: false, problem: 'keysLost' })) }), store({ consent: true }));
+    await m.startAdding();
+    m.form.pickService('anthropic');
+    m.form.key = 'sk';
+    await m.form.check();
+    m.form.model = 'claude-x';
+    await m.add();
+    expect(m.keysLost).toBe(true);
+  });
+
   // With nothing on this computer to answer, the model just added answers.
   it('makes the model added answer when this computer has none set up', async () => {
     const s = store({ consent: true });

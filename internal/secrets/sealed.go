@@ -12,7 +12,9 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"sync"
+	"time"
 )
 
 // keyFunc gives the secret the file is sealed with.
@@ -68,15 +70,15 @@ func (f *fileSafe) load(aead cipher.AEAD) (map[string]string, error) {
 	}
 	var file sealedFile
 	if err := json.Unmarshal(data, &file); err != nil || file.Version != sealedVersion {
-		return nil, errors.New("password safe: the sealed file is unreadable")
+		return nil, fmt.Errorf("password safe: %w: the sealed file is unreadable", ErrUnopenable)
 	}
 	plain, err := aead.Open(nil, file.Nonce, file.Sealed, sealedLabel)
 	if err != nil {
-		return nil, errors.New("password safe: the sealed file does not open with this system's secret")
+		return nil, fmt.Errorf("password safe: %w: the sealed file does not open with this system's secret", ErrUnopenable)
 	}
 	values := map[string]string{}
 	if err := json.Unmarshal(plain, &values); err != nil {
-		return nil, errors.New("password safe: the sealed file is unreadable")
+		return nil, fmt.Errorf("password safe: %w: the sealed file is unreadable", ErrUnopenable)
 	}
 	return values, nil
 }
@@ -104,6 +106,10 @@ func (f *fileSafe) store(aead cipher.AEAD, values map[string]string) error {
 func (f *fileSafe) Get(name string) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	// Nothing sealed yet: no secret to ask the system for.
+	if _, err := os.Stat(f.path); errors.Is(err, fs.ErrNotExist) {
+		return "", ErrNotFound
+	}
 	aead, err := f.aead()
 	if err != nil {
 		return "", err
@@ -149,6 +155,31 @@ func (f *fileSafe) change(apply func(map[string]string) bool) error {
 		return nil
 	}
 	return f.store(aead, values)
+}
+
+// Reset starts the safe over: the file is renamed beside itself
+// (keys.sealed.unopenable-<time>), never deleted, as the secret that opens it
+// may come back. No file is nothing to reset.
+func (f *fileSafe) Reset() error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if _, err := os.Lstat(f.path); errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	stamp := time.Now().Format("2006-01-02-150405")
+	for n := 0; ; n++ {
+		target := f.path + ".unopenable-" + stamp
+		if n > 0 {
+			target += "-" + strconv.Itoa(n)
+		}
+		if _, err := os.Lstat(target); err == nil {
+			continue
+		}
+		if err := os.Rename(f.path, target); err != nil {
+			return fmt.Errorf("password safe: %w", err)
+		}
+		return nil
+	}
 }
 
 // writePrivate writes data readable by its owner only, through a temporary

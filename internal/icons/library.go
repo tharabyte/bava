@@ -96,11 +96,13 @@ func (l *Library) Add(paths []string) (added []string, problems []string, err er
 	added, problems = []string{}, []string{}
 	files, problems := expand(paths)
 	type pending struct {
-		path, svg string
+		name, path, svg string
 	}
-	icons := map[string]pending{}
+	// In the order given; two icons may share a name. A dark copy pairs with
+	// the icon of its own name in its own folder.
+	var icons []pending
 	darks := map[string]pending{}
-	var order []string
+	pairOf := func(p pending) string { return filepath.Dir(p.path) + "\x00" + p.name }
 	for _, path := range files {
 		name, dark, ok := iconName(filepath.Base(path))
 		if !ok {
@@ -117,32 +119,38 @@ func (l *Library) Add(paths []string) (added []string, problems []string, err er
 			problems = append(problems, fmt.Sprintf("%s: %v", filepath.Base(path), err))
 			continue
 		}
-		name = safeName(name)
+		p := pending{safeName(name), path, svg}
 		if dark {
-			darks[name] = pending{path, svg}
+			darks[pairOf(p)] = p
 		} else {
-			icons[name] = pending{path, svg}
-			order = append(order, name)
+			icons = append(icons, p)
 		}
 	}
 	if err := os.MkdirAll(l.dir, 0o755); err != nil {
 		return added, problems, err
 	}
-	for _, name := range order {
-		free := l.freeName(name)
-		if err := writeFile(filepath.Join(l.dir, free+extension), icons[name].svg); err != nil {
+	for _, icon := range icons {
+		free := l.freeName(icon.name)
+		if err := writeFile(filepath.Join(l.dir, free+extension), icon.svg); err != nil {
 			return added, problems, err
 		}
-		if dark, ok := darks[name]; ok {
+		if dark, ok := darks[pairOf(icon)]; ok {
 			if err := writeFile(filepath.Join(l.dir, free+darkMark+extension), dark.svg); err != nil {
 				return added, problems, err
 			}
-			delete(darks, name)
+			delete(darks, pairOf(icon))
 		}
 		added = append(added, free)
 	}
-	// A dark copy on its own joins an icon already in the library.
-	for name, dark := range darks {
+	// A dark copy on its own joins an icon already in the library, in the
+	// order given.
+	var alone []pending
+	for _, dark := range darks {
+		alone = append(alone, dark)
+	}
+	slices.SortFunc(alone, func(a, b pending) int { return strings.Compare(a.path, b.path) })
+	for _, dark := range alone {
+		name := dark.name
 		switch {
 		case !exists(filepath.Join(l.dir, name+extension)):
 			problems = append(problems, fmt.Sprintf("%s: no icon named %s to be its dark copy", filepath.Base(dark.path), name))

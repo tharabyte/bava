@@ -74,18 +74,18 @@ canvas), and nowhere while a dialog without an editor has focus or the canvas
 is hidden. In the Files tree, Undo takes back the AI's last rename or move,
 links repaired back; with none left, and for every other command, the
 command goes where it would without the tree focused. The user's own renames and moves are not on that
-list, and one that touches what the AI moved takes it off. Editors drop their own bindings for keys the menu owns.
+list, and one that touches what the AI moved takes it off. Editors drop their own bindings for keys the menu owns, except the Document, which keeps `⌘Z`, `⇧⌘Z`, `⌘Y` and `⌘A` for the same commands.
 
 ## Bound by native roles
 
 From the platform's own menu items, not the spec, but counted in its clash
-check (`RoleAccelerators` in `internal/app/menu/spec.go`).
+check (`RoleAccelerator` in `internal/app/menu/spec.go`).
 
 | Shortcut | Action |
 |---|---|
 | `⌘W` / `Ctrl+W` | Close window |
 | `⌘M` / `Ctrl+M` | Minimise |
-| `⌃⌘F` | Enter full screen |
+| `⌃⌘F` (macOS) / `F11` (Windows, Linux) | Full screen |
 | `⌘H` / `⌥⌘H` | Hide bava / hide others (macOS) |
 | `⌘Q` | Quit (macOS) |
 
@@ -155,8 +155,9 @@ The command palette (`⇧⌘P`) and search (`⇧⌘F`) work the same way.
 | `⇧⌥M` | Let `Tab` move focus out of the editor again, or back to indenting |
 | `Esc` | Close the dialog |
 
-In both, typing `{`, `[`, `(` or a quote adds its partner, and a typed `}`
-lines up with the line that opened it.
+In the D2 diagram's editor, and in a canvas code block set to D2, typing
+`{`, `[`, `(` or a quote adds its partner, and a typed `}` lines up with the
+line that opened it. A code block in any other language adds no partner.
 
 ## In the Document
 
@@ -168,6 +169,8 @@ Active while the page has focus. `Ctrl` for `⌘` on Windows and Linux.
 | `⇧⌘X` | Strikethrough |
 | `⌘E` | Inline code |
 | `⌘K` | Link the selection |
+| `⌘Z` / `⇧⌘Z` | Undo / redo in the page |
+| `⌘Y` / `Ctrl+Y` | Redo |
 | `⌘/` | Block menu for the caret's block |
 | `⌥F10` / `Alt+F10` | Into the formatting bubble; `←` `→` move, `Esc` back to the page |
 | `Tab` / `⇧Tab` | Indent / outdent a list item |
@@ -243,6 +246,31 @@ Typed at line start, then a space:
 | `Enter` in the rename field | Rename; an unusable name is shown under the field, which stays open |
 | `Esc` in the rename field | Cancel the rename; the dialog stays open |
 | `Esc` again | Close the dialog |
+| Arrow keys on a file | Move to the next file, choosing it; in the grid, `↑` `↓` move a row |
+
+## In fields and pickers
+
+| Where | Key | Action |
+|---|---|---|
+| A page's tags field | `↑` `↓` | Move between suggestions |
+| A page's tags field | `Enter` | Add the highlighted suggestion, or the tag as typed |
+| A page's tags field | `Esc` | Stop adding |
+| A page's tags field | `⌫` in an empty field | To the last tag's remove button |
+| The tag filter | `↑` `↓` | Move between tags |
+| The tag filter | `Enter` | Turn the highlighted tag on or off |
+| The tag filter | `Esc` | Close |
+| The Tags dialog, renaming | `Enter` / `Esc` | Rename / leave the rename; the dialog stays open |
+| The Templates dialog, renaming | `Enter` / `Esc` | Rename / leave the rename; the dialog stays open |
+| The frame picker | `↑` `↓` | Move between frames |
+| The frame picker | `Enter` | Pick the highlighted frame |
+| The frame picker | `Esc` | Close |
+| The Media section | `↑` `↓` | Move between files |
+| The Media section | `Enter` | Place the file |
+| The tool rail | `↑` `↓` | Move between tools |
+| An equation's field | `Enter` | Save (a display equation takes `⇧Enter` as a new line) |
+| An equation's field | `Esc` | Cancel |
+| A link's field | `Enter` / `Esc` | Apply / cancel |
+| A code block's caption | `Enter` / `Esc` | Keep the caption / put it back as it was |
 
 ## On the canvas
 

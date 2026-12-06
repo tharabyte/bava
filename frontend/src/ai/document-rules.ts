@@ -47,6 +47,7 @@ function describe(key: string): string {
   if (kind === 'kept') return 'raw HTML';
   if (kind === 'card') return 'a web card';
   if (kind === 'embed') return 'a canvas embed';
+  if (kind === 'image') return 'an image';
   return `a ${kind}`;
 }
 

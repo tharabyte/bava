@@ -9,6 +9,7 @@
     { "do": "click", "target": ".bava-section-tab[data-value='ai']" },
     { "do": "wait", "target": "[data-ai-settings]" },
     { "do": "click", "target": "[data-allow-edits] .bava-toggle" },
+    { "do": "wait", "target": "[data-allow-edits] .bava-toggle-track[data-state='checked']" },
     { "do": "click", "target": "[data-allow-agents] .bava-toggle" },
     { "do": "wait", "target": "[data-agent-code]", "timeoutMs": 45000 },
     { "do": "key", "text": "Escape" },

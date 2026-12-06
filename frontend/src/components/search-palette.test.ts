@@ -22,6 +22,18 @@ const rows = () => [...document.querySelectorAll<HTMLElement>('.search-palette [
 const key = (name: string) => flushSync(() => field().dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true })));
 
 describe('SearchPalette', () => {
+
+  // Enter picks an input method's candidate while it composes: nothing runs.
+  for (const [how, init] of [
+    ['isComposing', { isComposing: true }],
+    ['key code 229', { keyCode: 229 }],
+  ] as const) {
+    it(`Enter while composing runs nothing (${how})`, () => {
+      const props = setup();
+      flushSync(() => field().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, ...init })));
+      expect(props.onChoose).not.toHaveBeenCalled();
+    });
+  }
   it('shows only a hint before anything is typed', () => {
     setup({ query: '', hits: [] });
     expect(document.querySelector('.search-palette')!.textContent).toContain('Search pages, folders and canvases');

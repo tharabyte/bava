@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { caretOnWord, emit, fault, imagesLoaded, menu, openApp, openDialog, openDocument, openPage, openSpace, restPointer, sidePane, statusBar, statusMessage } from '../helpers';
+import { SPACE, caretOnWord, emit, fault, imagesLoaded, menu, openApp, openDialog, openDocument, openPage, openSpace, restPointer, sidePane, statusBar, statusMessage } from '../helpers';
 
 /** Autosave a moment after typing stops, as a person may have set it. */
 const AUTOSAVE = { settings: { autosave: 'afterDelay', autosaveDelayMs: 200 } };
@@ -29,6 +29,17 @@ test.describe('the window', () => {
     await expect(handle).not.toHaveAttribute('data-dragging', '');
     await restPointer(page);
     await imagesLoaded(sidePane(page));
+  });
+
+  test("the Space's page order could not be read: started afresh, the old file named", async ({ page }) => {
+    await openApp(page, 'light');
+    await openSpace(page);
+    // Another Space's file says nothing here.
+    await emit(page, 'space:fileSetAside', { root: '/elsewhere', name: 'space.json.unreadable-2026-12-06-101500' });
+    await emit(page, 'space:fileSetAside', { root: SPACE, name: 'space.json.unreadable-2026-12-06-101500' });
+    await expect(statusMessage(page)).toHaveText(
+      "This Space's page order could not be read, so it starts afresh. The old file is kept as space.json.unreadable-2026-12-06-101500 in .bava.",
+    );
   });
 
   test('autosave paused: the file changed on disk', async ({ page }) => {

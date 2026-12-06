@@ -5,13 +5,11 @@
  * work product, and losing it costs nothing but a click. Every access is
  * guarded because a private window makes localStorage throw.
  */
+import { browserStorage, type BrowserStorage } from '../shell/browser-storage';
 export const RECENTS_KEY = "bava.recents";
 export const RECENTS_LIMIT = 10;
 
-export type RecentsStorage = {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-};
+export type RecentsStorage = BrowserStorage;
 
 export type RecentKind = "space" | "file";
 export type Recent = { path: string; kind: RecentKind; openedAt: number };
@@ -57,7 +55,7 @@ function parse(raw: string | null): Recent[] {
 export function createRecents(
   options: { storage?: RecentsStorage; now?: () => number } = {},
 ) {
-  const storage = options.storage ?? safeLocalStorage();
+  const storage = options.storage ?? browserStorage();
   const now = options.now ?? (() => Date.now());
 
   let entries = $state.raw<Recent[]>(read());
@@ -136,12 +134,5 @@ export function createRecents(
         ),
       );
     },
-  };
-}
-
-function safeLocalStorage(): RecentsStorage {
-  return {
-    getItem: (key) => globalThis.localStorage.getItem(key),
-    setItem: (key, value) => globalThis.localStorage.setItem(key, value),
   };
 }

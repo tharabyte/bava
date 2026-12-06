@@ -73,8 +73,10 @@ export type Boot = {
   settings?: Record<string, unknown>;
   /** What Go tells the page once at launch: the last session ended unexpectedly, or the window was reloaded. */
   notices?: { kind: string; session: string }[];
-  /** Folders a store's sandbox no longer lets bava reach at launch. */
+  /** Folders a sandbox no longer lets bava reach at launch. */
   lost?: string[];
+  /** The password safe's keys no longer open on this computer, until forgotten. */
+  keysLost?: boolean;
 };
 
 const boot = (): Boot => (globalThis as { __bavaBoot?: Boot }).__bavaBoot ?? {};
@@ -165,6 +167,7 @@ export function createFakes(first: FakeSpace = seedSpace()) {
   let settingsRead = false;
   /** Online models' keys, as Go's password safe keeps them. */
   const keys = new Map<string, string>();
+  let keysLost = boot().keysLost ?? false;
   /** Chats as Go's ChatService keeps them, by Space then id. */
   const chats = new Map<string, { id: string; name: string; page: string; at: string; records: unknown[]; needsPicking: string[] }>();
   // Chats replying or holding pages, which Go will not delete.
@@ -522,6 +525,8 @@ export function createFakes(first: FakeSpace = seedSpace()) {
 
   const harness = {
     exports,
+    /** Pages saved so far: a test waits for this to grow rather than for a label that may already read "saved". */
+    saves: 0,
     /** The custom icon library, as Go would list it; and what Add icons picks next. */
     icons: [
       {
@@ -551,7 +556,7 @@ export function createFakes(first: FakeSpace = seedSpace()) {
     pdfs,
     spacePdfs,
     faults,
-    /** Paths a store's sandbox no longer lets bava reach. */
+    /** Paths a sandbox no longer lets bava reach. */
     lost: [...(boot().lost ?? [])] as string[],
     /** Where each folder dialog was asked to open, in order. */
     chosenNear: [] as string[],
@@ -575,8 +580,12 @@ export function createFakes(first: FakeSpace = seedSpace()) {
     agentClaims(pages: string[]) {
       sendAgent('agent:claims', pages.map((page) => ({ page, holder: 'agent' })));
     },
+    /** Folder grants forgotten, by path, as Go's SpaceService.Forget hears them. */
+    forgotten: [] as string[],
     /** Stops asked for, by page, as Go's StopClaim hears them. */
     stopped: [] as string[],
+    /** The idle minutes the plug was last configured with. */
+    agentIdle: 0,
     /** How many Space opens have answered. */
     spacesOpened: 0,
     /** Every page opened, by its path, in order. */
@@ -838,6 +847,9 @@ export function createFakes(first: FakeSpace = seedSpace()) {
         harness.lost = harness.lost.filter((p) => p !== path);
         return { path, error: '' };
       },
+      async Forget(path: string) {
+        harness.forgotten.push(path);
+      },
       // Everything is reachable unless a test marks it lost.
       async Reachable(paths: string[]) {
         return paths.map((p) => !harness.lost.includes(p));
@@ -864,6 +876,7 @@ export function createFakes(first: FakeSpace = seedSpace()) {
         return { path, source: page.source, scene: structuredClone(page.scene), stamp, error: '', canvasError };
       },
       async Save(path: string, source: string, scene: FakeSpace['pages'][string]['scene']) {
+        harness.saves += 1;
         if (faults.saveFails) throw new Error('the call to Save failed');
         if (path in loose) loose[path] = { source, scene: structuredClone(scene) };
         const found = pageAt(path);
@@ -1093,8 +1106,13 @@ export function createFakes(first: FakeSpace = seedSpace()) {
       async Withdraw() {
         keys.clear();
       },
-      async UsualAddress(kind: string) {
-        return kind === 'ollama' ? 'http://localhost:11434' : kind === 'lmstudio' ? 'http://localhost:1234' : '';
+      async SavedKeys() {
+        return keysLost ? 'keysLost' : '';
+      },
+      async ForgetSavedKeys() {
+        keysLost = false;
+        keys.clear();
+        return '';
       },
     },
     AgentService: {
@@ -1106,10 +1124,8 @@ export function createFakes(first: FakeSpace = seedSpace()) {
         harness.stopped.push(page);
         sendAgent('agent:claims', []);
       },
-      async Claims() {
-        return [];
-      },
-      async Configure(allowAgents: boolean, port: number, allowEdits: boolean) {
+      async Configure(allowAgents: boolean, port: number, allowEdits: boolean, idleMinutes: number) {
+        harness.agentIdle = idleMinutes;
         agent.editing = allowEdits;
         agent.on = allowAgents && !agent.portInUse;
         agent.port = port;
@@ -1118,9 +1134,6 @@ export function createFakes(first: FakeSpace = seedSpace()) {
       async NewCode() {
         agent.code = agent.code === 'K7Q2-9XFM-T4WD-3HNP' ? 'R8MV-2KXP-6TQB-WN4D' : 'K7Q2-9XFM-T4WD-3HNP';
         if (agent.on) agent.connected = 0;
-        return agentStatus();
-      },
-      async Status() {
         return agentStatus();
       },
     },

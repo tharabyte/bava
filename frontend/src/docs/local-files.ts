@@ -1,7 +1,7 @@
 /**
  * Whether a page shows something kept on disk beside it: a picture, a video,
  * an embed's picture or a file card at a relative address. A page opened on
- * its own inside a store's sandbox reaches its folder only once the user
+ * its own inside a sandbox reaches its folder only once the user
  * allows it, so the app offers to when this is true.
  */
 import { parseBody } from './markdown';

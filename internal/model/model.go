@@ -12,7 +12,6 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"time"
 
 	"github.com/zendev-sh/goai/provider"
 	"github.com/zendev-sh/goai/provider/compat"
@@ -35,22 +34,6 @@ const (
 	SeesNo      = "no"
 	SeesUnknown = "unknown"
 )
-
-// askTimeout bounds a question to the app; answering a chat has no bound
-// but the user's Stop.
-const askTimeout = 10 * time.Second
-
-// UsualAddress is where an app of that kind listens unless its user
-// changed it; Other has none.
-func UsualAddress(kind string) string {
-	switch kind {
-	case Ollama:
-		return "http://localhost:11434"
-	case LMStudio:
-		return "http://localhost:1234"
-	}
-	return ""
-}
 
 // base is the app's address as typed, without a trailing slash or the
 // common format's /v1, which bava adds itself.
@@ -240,8 +223,6 @@ func post(ctx context.Context, client *http.Client, u string, body, out any) err
 }
 
 func do(ctx context.Context, client *http.Client, method, u string, body io.Reader, out any) error {
-	ctx, cancel := context.WithTimeout(ctx, askTimeout)
-	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, method, u, body)
 	if err != nil {
 		return err
@@ -259,5 +240,3 @@ func do(ctx context.Context, client *http.Client, method, u string, body io.Read
 	}
 	return json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(out)
 }
-
-func jsonUnmarshal(raw []byte, out any) error { return json.Unmarshal(raw, out) }

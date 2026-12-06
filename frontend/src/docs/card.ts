@@ -12,8 +12,8 @@ import { formatBytes } from '../files/space-helpers';
 import { formatDay } from './dates';
 import { outsideTarget, resolveLink } from './links';
 import { isWeb, mediaRelinkAddress, type MediaPlace } from './media';
+import { ATTACHMENTS, decodeName } from '../files/attachments';
 
-const ATTACHMENTS = '.bava/attachments/';
 
 export type FileLook = { icon: 'file' | 'text' | 'sheet' | 'archive' | 'code' | 'slides' | 'image'; type: string };
 
@@ -38,14 +38,6 @@ export function fileLook(name: string): FileLook {
 function savedPicture(place: MediaPlace | null, name: string | null): string | null {
   if (!place || !name || /[/\\]/.test(name) || name.startsWith('.')) return null;
   return `/bava-file/?${new URLSearchParams({ root: place.root, path: ATTACHMENTS + name })}`;
-}
-
-function decodeName(name: string): string {
-  try {
-    return decodeURIComponent(name);
-  } catch {
-    return name;
-  }
 }
 
 /** `outside`: outside the opened folder and not chosen yet; opening it asks. */

@@ -1,9 +1,9 @@
 # Wails
 
-Traps in Wails v3 and the native shell.
+Traps in Wails v3 and the native shell, checked against v3.1.0.
 
 ## v3 only, pinned
-`v3/pkg/application` only; never v2 `runtime` or the alpha docs
+`v3/pkg/application` and `v3/pkg/events` only; never v2 `runtime` or the alpha docs
 (`v3alpha.wails.io`). The tag is pinned in `go.mod`; never float it, and never
 take a nightly. `@wailsio/runtime` is pinned to the same version
 (`frontend/tooling/wails-pins.test.ts`).
@@ -34,7 +34,9 @@ A punctuation shortcut is a spec `shortcut` handled by the page
 
 ## Native roles bind keys you did not write
 Hide, Hide Others, Quit, Close Window, Minimise, Full Screen: recorded in
-`RoleAccelerators` (`internal/app/menu/spec.go`). **The `Delete` role binds
+`RoleAccelerators` and read per platform through `RoleAccelerator`
+(`internal/app/menu/spec.go`); Full Screen is `⌃⌘F` on macOS and `F11`
+elsewhere. **The `Delete` role binds
 bare Backspace: never use it.** Cut, Copy and Paste roles never reach a canvas,
 so those are commands.
 
@@ -85,9 +87,11 @@ On macOS `Run` never returns: shutdown belongs in `Options.PostShutdown` or
 skips both and `Run` returns, so repeat it after `Run`, idempotently.
 
 ## Files reach the page through the asset server
-Never base64 through a bound call. `/bava-file/` (`app.FileRoute`) checks each
-request against `app.OpenedFolders`; new file kinds go through it. Wails'
-clipboard reads text only.
+Files the page shows reach it through `/bava-file/` (`app.FileRoute`), never
+base64; it checks each request against `app.OpenedFolders`, and new file kinds
+go through it. Two bound calls carry base64 by design: `ClipboardImage` (bava
+reads the image itself, as Wails' clipboard reads text only) and
+`ExportService.Save` (bytes the page drew).
 
 ## PDF printing reaches into Wails on Windows
 `internal/pdfprint` reads unexported `WebviewWindow.impl` and its `chromium`
@@ -98,4 +102,5 @@ check.
 A bound call's own `cancel()` rejects its promise at once (a `CancelError`)
 and drops whatever Go returns, while Go may still be undoing. A long task the
 user can stop takes a `run` name instead, and `SpaceService.Cancel(run)`
-stops it (`internal/app/runs.go`): the call then answers how it really ended.
+(`space.go`, through `Runs.Stop` in `runs.go`) stops it: the call then answers
+how it really ended.

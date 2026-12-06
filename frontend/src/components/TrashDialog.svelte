@@ -12,6 +12,7 @@
   import Dialog from './Dialog.svelte';
   import ToolIcon from './ToolIcon.svelte';
   import { t } from '../i18n/t';
+  import { ATTACHMENTS } from '../files/attachments';
 
   type Item = { id: string; path: string; kind: 'page' | 'folder' | 'attachment'; deletedAt: string; size: string };
 
@@ -34,7 +35,7 @@
   const nameOf = (path: string) => path.split('/').pop()!.replace(/\.md$/i, '');
   // An attachment came from Media, not from a folder anyone sees.
   const folderOf = (path: string) =>
-    path.startsWith('.bava/attachments/') ? t('pane.media') : path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : t('trash.top');
+    path.startsWith(ATTACHMENTS) ? t('pane.media') : path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : t('trash.top');
   const when = (iso: string) => {
     const date = new Date(iso);
     return Number.isNaN(date.getTime()) ? iso : date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });

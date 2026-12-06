@@ -20,6 +20,7 @@
   import { formatBytes } from '../files/space-helpers';
   import { formatDay } from '../docs/dates';
   import { t } from '../i18n/t';
+  import { composing } from '../shell/keys';
 
   type Props = {
     open: boolean;
@@ -79,7 +80,7 @@
    * comes first, so the key is claimed there.
    */
   function escapeRename(event: KeyboardEvent) {
-    if (event.key !== 'Escape' || event.isComposing || !open || renaming === null) return;
+    if (event.key !== 'Escape' || composing(event) || !open || renaming === null) return;
     if (!(event.target instanceof Node) || !root?.contains(event.target)) return;
     event.preventDefault();
     const hadFocus = document.activeElement === renameField;
@@ -88,6 +89,8 @@
   }
 
   async function renameKey(event: KeyboardEvent, item: MediaItem) {
+    // Keys an input method is composing with are its own.
+    if (composing(event)) return;
     if (event.key !== 'Enter' || renaming === null) return;
     event.preventDefault();
     const next = renaming.trim();

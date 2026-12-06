@@ -10,6 +10,7 @@
    */
   import ToolIcon from './ToolIcon.svelte';
   import { t } from '../i18n/t';
+  import { composing } from '../shell/keys';
 
   type Props = {
     count: number;
@@ -40,6 +41,8 @@
   let replacement = $state('');
 
   function keydown(event: KeyboardEvent) {
+    // Keys an input method is composing with are its own.
+    if (composing(event)) return;
     if (event.key === 'Escape') {
       event.preventDefault();
       onClose();

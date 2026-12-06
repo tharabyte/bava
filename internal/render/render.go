@@ -62,6 +62,9 @@ type Result struct {
 	Layout Layout `json:"layout"`
 }
 
+// ErrCancelled: the render was stopped by its caller before it finished.
+var ErrCancelled = errors.New("render cancelled")
+
 // Render compiles, lays out and renders source.
 //
 // A returned error means the request itself was malformed: an unknown engine,
@@ -115,6 +118,10 @@ func Render(ctx context.Context, source string, opts Options) (Result, error) {
 		// source comes from typing or an agent, and an unrooted FS over its
 		// paths would let a diagram read anywhere on disk.
 	}, renderOpts)
+	if ctx.Err() != nil {
+		// Whatever came back was cut short: never a diagnostic to show.
+		return Result{}, ErrCancelled
+	}
 	if err != nil {
 		if diags := diagnostics(err); len(diags) > 0 {
 			// The diagram did not compile. That is an expected state, not a

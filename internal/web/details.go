@@ -16,7 +16,9 @@ import (
 	"mime"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -64,17 +66,18 @@ type Details struct {
 }
 
 // newClient follows a few redirects, on the web only, and keeps no cookies.
-// Unless the pasted page is itself on a private network (an intranet),
-// nothing it names or redirects to may reach one: a page on the web cannot
-// send bava into the user's own network.
-func newClient(allowPrivate bool) *http.Client {
+// Nothing a page names or redirects to may reach a private network, except
+// the addresses its own host has there (own, for a pasted intranet page): a
+// page cannot send bava anywhere else in the user's own network.
+func newClient(own []net.IP) *http.Client {
 	dialer := &net.Dialer{
 		Control: func(_, address string, _ syscall.RawConn) error {
 			host, _, err := net.SplitHostPort(address)
 			if err != nil {
 				return err
 			}
-			if ip := net.ParseIP(host); !allowPrivate && (ip == nil || isPrivate(ip)) {
+			ip := net.ParseIP(host)
+			if ip == nil || (isPrivate(ip) && !slices.ContainsFunc(own, ip.Equal)) {
 				return fmt.Errorf("refused: %s is on a private network", host)
 			}
 			return nil
@@ -97,27 +100,48 @@ func newClient(allowPrivate bool) *http.Client {
 	}
 }
 
-// isPrivate reports an address on the user's own machine or network.
-func isPrivate(ip net.IP) bool {
-	return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified()
-}
+// notTheWeb are ranges that are never the public web beyond what net.IP
+// reports: shared carrier space (which some private networks use) and
+// "this network".
+var notTheWeb = []netip.Prefix{netip.MustParsePrefix("100.64.0.0/10"), netip.MustParsePrefix("0.0.0.0/8")}
 
-// pagePrivate reports whether a pasted page's host is on a private network;
-// a host that cannot be looked up counts as on the web.
-var pagePrivate = func(ctx context.Context, host string) bool {
-	if ip := net.ParseIP(host); ip != nil {
-		return isPrivate(ip)
+// isPrivate reports an address on the user's own machine or network, or one
+// that is not a single host on the web.
+func isPrivate(ip net.IP) bool {
+	if ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsMulticast() || ip.IsUnspecified() {
+		return true
 	}
-	ips, err := net.DefaultResolver.LookupIP(ctx, "ip", host)
-	if err != nil {
-		return false
-	}
-	for _, ip := range ips {
-		if isPrivate(ip) {
-			return true
+	if addr, ok := netip.AddrFromSlice(ip); ok {
+		addr = addr.Unmap()
+		for _, prefix := range notTheWeb {
+			if prefix.Contains(addr) {
+				return true
+			}
 		}
 	}
 	return false
+}
+
+// pagePrivate is a pasted page's host's addresses on a private network: none
+// for a page on the web, and none for a host that cannot be looked up.
+var pagePrivate = func(ctx context.Context, host string) []net.IP {
+	if ip := net.ParseIP(host); ip != nil {
+		if isPrivate(ip) {
+			return []net.IP{ip}
+		}
+		return nil
+	}
+	ips, err := net.DefaultResolver.LookupIP(ctx, "ip", host)
+	if err != nil {
+		return nil
+	}
+	var own []net.IP
+	for _, ip := range ips {
+		if isPrivate(ip) {
+			own = append(own, ip)
+		}
+	}
+	return own
 }
 
 // get fetches an address on the web, as bava does: no cookies, the plain

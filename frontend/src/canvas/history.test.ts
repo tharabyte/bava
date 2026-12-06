@@ -171,6 +171,25 @@ describe('containment follows a change through history', () => {
     expect(frameOf(history.current, 'out')).toBe('f');
   });
 
+  // Membership is read from where the arrow runs after it follows its shapes.
+  it('an arrow rerouted wholly into a frame joins it', () => {
+    const history = createHistory({
+      elements: [
+        { id: 'f', type: 'frame', x: 0, y: 0, w: 400, h: 400, z: 1 },
+        { id: 'a', type: 'rect', x: 20, y: 20, w: 60, h: 40, z: 2, frame: 'f' },
+        { id: 'b', type: 'rect', x: 600, y: 20, w: 60, h: 40, z: 3 },
+        { id: 'arrow', type: 'arrow', x: 80, y: 40, w: 520, h: 0, z: 4, points: [0, 0, 520, 0], startBinding: 'a', endBinding: 'b' },
+      ] as never[],
+    });
+    history.mutate((draft) => {
+      const b = draft.elements.find((e) => e.id === 'b')!;
+      b.x = 200;
+      b.y = 200;
+    });
+    expect(frameOf(history.current, 'b')).toBe('f');
+    expect(frameOf(history.current, 'arrow')).toBe('f');
+  });
+
   it('puts membership back with the change that caused it', () => {
     const history = createHistory(framed());
     history.mutate((draft) => {

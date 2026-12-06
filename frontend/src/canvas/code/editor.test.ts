@@ -244,6 +244,18 @@ describe('the edit commands inside a code editor', () => {
     editor.destroy();
   });
 
+  // The menu's Delete takes the selection, as in any text field, in one undo step.
+  it('Edit ▸ Delete deletes in a code block', async () => {
+    const editor = tracked(new CodeEditor(host()));
+    await editor.open({ code: 'abc', rect: { x: 0, y: 0, width: 10, height: 10 }, onCommit: vi.fn() });
+    editor.selectAll();
+    editor.deleteSelection();
+    expect(editor.text()).toBe('');
+    editor.undo();
+    expect(editor.text()).toBe('abc');
+    editor.destroy();
+  });
+
   it('does nothing at all when it is not open', () => {
     const editor = tracked(new CodeEditor(host()));
     expect(() => {

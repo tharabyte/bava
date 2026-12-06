@@ -189,6 +189,7 @@
   import { t } from './i18n/t';
   import { createSearch } from './files/search.svelte';
   import type { SearchHit } from './files/space.svelte';
+  import { ATTACHMENTS } from './files/attachments';
   import SearchPalette from './components/SearchPalette.svelte';
   import CommandPalette from './components/CommandPalette.svelte';
   import { createRecent, paletteCommands, paletteGroups } from './shell/palette';
@@ -392,8 +393,12 @@
   // D2 diagram: its own render client, so previewing a diagram being
   // written never disturbs the document's own render, and the debounce and
   // staleness rules come with it.
-  const d2DiagramClient = createRenderClient();
+  const d2DiagramClient = createRenderClient({ debounceMs: () => settingsState.debounceMs });
   let d2DiagramOpen = $state.raw(false);
+  // A closed editor wants no diagram: the render under way stops.
+  $effect(() => {
+    if (!d2DiagramOpen) d2DiagramClient.cancel();
+  });
   // What the dialog's preview is laid out with, and so what Insert uses.
   const d2DiagramDialog = createD2DiagramDialog({
     request: (source, layout) => d2DiagramClient.request(source, layout),
@@ -574,6 +579,8 @@
         const r = await ModelService.CheckSavedKey(id);
         return { models: r.models ?? [], rooms: (r.rooms ?? {}) as Record<string, number>, problem: r.problem, cause: r.cause };
       },
+      savedKeys: () => ModelService.SavedKeys(),
+      forgetSavedKeys: () => ModelService.ForgetSavedKeys(),
     },
     {
       get online() {
@@ -752,16 +759,20 @@
     'Geist Mono': new URL('/fonts/GeistMono-Variable.woff2', location.href).href,
   });
   let lastEditAt = 0;
-  /** The plug follows AI settings: allowed or not, its port, whether the AI may edit. */
+  /** The plug follows AI settings: allowed or not, its port, whether the AI may edit, its idle time. */
   async function configureAgent() {
     try {
       await agentView.configure(
-        async () => (await AgentService.Configure(settingsState.allowAgents, settingsState.agentPort, settingsState.allowAIEdits)) as AgentStatus,
+        async () => (await AgentService.Configure(settingsState.allowAgents, settingsState.agentPort, settingsState.allowAIEdits, settingsState.agentIdleMinutes)) as AgentStatus,
       );
     } catch (error) {
       void report(error, 'agent-configure');
     }
   }
+  // Settings opening ask again whether the saved keys still open.
+  $effect(() => {
+    if (settingsOpen) void untrack(() => onlineModels.readSavedKeys()).catch(() => {});
+  });
   // The right-click menu, and where it opens.
   let contextMenu = $state.raw<{ items: MenuNode[]; anchor: { x: number; y: number } } | null>(null);
 
@@ -1381,7 +1392,7 @@
   });
 
   // A page opened on its own whose pictures and files need its folder,
-  // which a store's sandbox has not been allowed to reach: the bar above the
+  // which a sandbox has not been allowed to reach: the bar above the
   // page offers it. Null when nothing is needed.
   let folderNeeded = $state.raw<string | null>(null);
 
@@ -1411,7 +1422,7 @@
 
   // The open Space, and the last one, reopened at launch.
   const LAST_SPACE_KEY = 'bava.lastSpace';
-  // Spaces that failed to open this session, or that a store's sandbox no
+  // Spaces that failed to open this session, or that a sandbox no
   // longer lets bava reach: the start screen and switcher mark them, and
   // choosing one finds it again.
   let missingSpaces = $state.raw<string[]>([]);
@@ -2919,9 +2930,8 @@
     try {
       const result = await space.apply({ kind: 'renameAttachment', attachment: name, name: next }, { refresh: false });
       if (result.error) return result.error;
-      const folder = '.bava/attachments/';
       const renamed = result.name ?? next;
-      await relinkAfter([{ from: folder + name, to: folder + renamed }], openRel);
+      await relinkAfter([{ from: ATTACHMENTS + name, to: ATTACHMENTS + renamed }], openRel);
       await renamePictures(name, renamed);
       await refreshMedia();
       return null;
@@ -2981,6 +2991,8 @@
       if (refusal) notify(refusal);
     }
     recents.removePrefix(path);
+    // The folder grant kept for it goes too: bava may reach it again only when picked.
+    void SpaceService.Forget(path);
     missingSpaces = missingSpaces.filter((each) => each !== path);
     let last: string | null = null;
     try {
@@ -3634,6 +3646,7 @@
         source: fieldCommand('delete'),
         document: () => docPane?.deleteSelection(),
         field: fieldCommand('delete'),
+        code: () => codeEditor?.deleteSelection(),
         canvas: () => {
           // In point editing, the selected points (none: nothing), as the key does.
           if (pointer.deletePoints()) {
@@ -3797,6 +3810,7 @@
     invalidateAdvanceOnFontLoad();
     // The online services' names, for a chat error's "model · service".
     void onlineModels.loadServices().catch(() => {});
+    void onlineModels.readSavedKeys().catch(() => {});
     canvas.mount(diagramHost);
     canvas.render(history.current);
     // Custom icons are drawn once the library has been read.
@@ -4255,6 +4269,11 @@
       if (step.task === 'import' && importing?.progress) importing = { ...importing, progress: { done: step.done, total: step.total } };
       if (step.task === 'zip' && zipExport?.writing) zipExport = { ...zipExport, writing: { done: step.done, total: step.total } };
     });
+    // The Space's page order could not be read, so it starts afresh; the old file is kept.
+    const offSetAside = Events.On('space:fileSetAside', (event) => {
+      const kept = event.data as { root: string; name: string };
+      if (kept.root === space.root) notify(t('space.fileSetAside').replace('{name}', kept.name));
+    });
     const offDrop = Events.On('files:dropped', (event) => {
       const drop = event.data as { paths: string[]; x: number; y: number };
       const files = drop.paths.map((path) => ({ path }));
@@ -4377,6 +4396,7 @@
       offAppError();
       offQuit();
       offProgress();
+      offSetAside();
       offDrop();
       offMenu();
       window.removeEventListener('keydown', onShortcut, true);
@@ -4614,10 +4634,14 @@
     allowEdits={settingsState.allowAIEdits}
     allowAgents={settingsState.allowAgents}
     port={settingsState.agentPort}
+    idleMinutes={settingsState.agentIdleMinutes}
+    waitSeconds={settingsState.modelWaitSeconds}
     status={agentView.current}
     onAllowEditsChange={(on) => void settingsState.setAllowAIEdits(on).then(reportSettingsError).then(configureAgent)}
     onAllowAgentsChange={(on) => void settingsState.setAllowAgents(on).then(reportSettingsError).then(configureAgent)}
     onPortChange={(port) => void settingsState.setAgentPort(port).then(reportSettingsError).then(configureAgent)}
+    onIdleChange={(minutes) => void settingsState.setAgentIdleMinutes(minutes).then(reportSettingsError).then(configureAgent)}
+    onWaitChange={(seconds) => void settingsState.setModelWaitSeconds(seconds).then(reportSettingsError)}
     onNewCode={() => void AgentService.NewCode().then((status) => agentView.status(status as AgentStatus))}
     onCopy={(text) => void copyText(text, t('settings.ai.copied'))}
     local={settingsState.local}

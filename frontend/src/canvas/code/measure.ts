@@ -37,7 +37,7 @@ export { columnsIn } from './wrap';
 /**
  * The narrowest a block is, in columns: room to type into. A new block is
  * empty, and one sized to a single column showed one character of anything
- * typed (`docs/file-format.md`, "Code blocks"). A count, not a length, so a
+ * typed (`docs/file-format.md`, "Frames and code"). A count, not a length, so a
  * constant rather than a token.
  */
 export const MIN_COLUMNS = 20;
@@ -47,7 +47,7 @@ export const MIN_RESIZE_COLUMNS = 4;
 
 /**
  * The size of the panel that holds `code`. With a `width`, the block is that
- * wide and its lines wrap to it (`docs/file-format.md`, "Code blocks"); without,
+ * wide and its lines wrap to it (`docs/file-format.md`, "Frames and code"); without,
  * it is as wide as its longest line, which is how a new block is sized.
  */
 export function measureCode(code: string, metrics: CodeMetrics, width?: number): { width: number; height: number } {

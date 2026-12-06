@@ -53,7 +53,6 @@ vi.mock('../bindings/github.com/tharabyte/bava/internal/app', () => ({
   ModelService: {
     Connect: vi.fn().mockResolvedValue({ models: [], problem: '' }),
     Read: vi.fn().mockResolvedValue({ room: 4096, roomTold: false, sees: 'unknown' }),
-    UsualAddress: vi.fn().mockResolvedValue(''),
     Services: vi.fn().mockResolvedValue([]),
     CheckKey: vi.fn().mockResolvedValue({ models: [], rooms: {}, problem: '', cause: '' }),
     AddOnline: vi.fn().mockResolvedValue({ id: '', kept: true, problem: '' }),

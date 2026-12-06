@@ -126,6 +126,11 @@ func (s Space) identical(size int64, sum []byte) (string, error) {
 		return "", fmt.Errorf("read attachments: %w", err)
 	}
 	for _, entry := range entries {
+		// Hidden files are never attachments: a save cut short leaves its
+		// temporary file here.
+		if strings.HasPrefix(entry.Name(), ".") {
+			continue
+		}
 		info, err := entry.Info()
 		if err != nil || !info.Mode().IsRegular() || info.Size() != size {
 			continue

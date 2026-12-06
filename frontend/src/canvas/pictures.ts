@@ -6,7 +6,7 @@
  * A picture is an attachment of the open Space, loaded through the route the
  * page's pictures use, once per file.
  */
-const ATTACHMENTS = '.bava/attachments/';
+import { ATTACHMENTS } from '../files/attachments';
 
 /** Where the app serves an attachment of the Space at `root`. */
 export function pictureAddress(root: string, file: string): string {

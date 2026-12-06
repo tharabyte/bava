@@ -15,7 +15,17 @@ var (
 	ErrNoSafe = errors.New("no password safe on this system")
 	// ErrNotFound means the safe holds no value under that name.
 	ErrNotFound = errors.New("not in the password safe")
+	// ErrUnopenable means the safe's file is there but no longer opens on
+	// this system (its secret changed, or the file was damaged): nothing in
+	// it can be read or changed until it is reset.
+	ErrUnopenable = errors.New("the saved keys no longer open on this system")
 )
+
+// Resetter is a safe that can start over when it no longer opens, keeping
+// what it held aside rather than deleting it.
+type Resetter interface {
+	Reset() error
+}
 
 // Safe keeps values by name. Deleting a name the safe does not hold is not
 // an error.

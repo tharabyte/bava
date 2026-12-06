@@ -28,15 +28,9 @@ func (e edit) createPage(ctx context.Context, in createIn) (string, error) {
 	if name == "" {
 		return "", refuse("Give the page a name.")
 	}
-	folder := strings.Trim(path.Clean("/"+strings.ReplaceAll(in.Folder, `\`, "/")), "/")
-	if strings.HasPrefix(path.Clean(in.Folder), "..") {
-		return "", refuse("%s is outside the Space.", in.Folder)
-	}
-	if folder != "" {
-		if _, err := s.List(folder); err != nil {
-			return "", refuse("There is no folder %s.", folder)
-		}
-		folder = spelt(s, folder)
+	folder, err := e.folderOf(s, in.Folder)
+	if err != nil {
+		return "", err
 	}
 	taken := func(file string) bool {
 		abs, err := s.Abs(path.Join(folder, file))

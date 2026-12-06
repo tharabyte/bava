@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -51,7 +52,7 @@ func started(t *testing.T, tools ...Tool) (*Server, int) {
 	s := NewServer()
 	s.SetTools(tools)
 	port := freePort(t)
-	if err := s.Start(port, testCode); err != nil {
+	if err := s.Start(port, testCode, 0); err != nil {
 		t.Fatalf("Start: %v", err)
 	}
 	t.Cleanup(func() { _ = s.Stop() })
@@ -164,6 +165,35 @@ func TestServerNewCodeDropsAgentsUsingTheOld(t *testing.T) {
 	}
 }
 
+// An agent dropped by a new code is told gone once: closing it uncounts it,
+// and hearing it end later tells nothing more.
+func TestServerTellsADroppedAgentGoneOnce(t *testing.T) {
+	s, port := started(t, pingTool())
+	var mu sync.Mutex
+	var told []int
+	s.OnSessions(func() {
+		mu.Lock()
+		told = append(told, s.Connected())
+		mu.Unlock()
+	})
+	if _, err := connect(t, port, testCode); err != nil {
+		t.Fatalf("Connect: %v", err)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for s.Connected() != 1 && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	s.SetCode("NEWC-ODE2-3456-789A")
+	// The session's own end is heard on another goroutine with no signal of
+	// its own: what must not come is given a tenth of a second to come.
+	time.Sleep(100 * time.Millisecond)
+	mu.Lock()
+	defer mu.Unlock()
+	if len(told) != 2 || told[0] != 1 || told[1] != 0 {
+		t.Fatalf("told %v, want [1 0]", told)
+	}
+}
+
 func TestServerListensOnLoopbackOnly(t *testing.T) {
 	s, port := started(t)
 	addr := s.Addr()
@@ -180,7 +210,7 @@ func TestServerBusyPortIsErrPortInUse(t *testing.T) {
 	}
 	defer ln.Close()
 	s := NewServer()
-	err = s.Start(ln.Addr().(*net.TCPAddr).Port, testCode)
+	err = s.Start(ln.Addr().(*net.TCPAddr).Port, testCode, 0)
 	if !errors.Is(err, ErrPortInUse) {
 		t.Fatalf("Start on a busy port: got %v, want ErrPortInUse", err)
 	}
@@ -240,7 +270,7 @@ func TestServerStopRightAfterStartClosesThePort(t *testing.T) {
 	s := NewServer()
 	for range 200 {
 		port := freePort(t)
-		if err := s.Start(port, testCode); err != nil {
+		if err := s.Start(port, testCode, 0); err != nil {
 			t.Fatal(err)
 		}
 		if err := s.Stop(); err != nil {
@@ -258,13 +288,9 @@ func TestServerStopRightAfterStartClosesThePort(t *testing.T) {
 // counting as connected. One that keeps calling stays.
 func TestServerClosesAnIdleSession(t *testing.T) {
 	s := NewServer()
-	if s.idle != 0 {
-		t.Fatalf("an idle limit of %v by default; there is none unless the user sets one", s.idle)
-	}
 	s.SetTools([]Tool{pingTool()})
-	s.idle = 300 * time.Millisecond
 	port := freePort(t)
-	if err := s.Start(port, testCode); err != nil {
+	if err := s.Start(port, testCode, 300*time.Millisecond); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = s.Stop() })

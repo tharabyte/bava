@@ -11,6 +11,7 @@
   import Select from './Select.svelte';
   import Toggle from './Toggle.svelte';
   import { t } from '../i18n/t';
+  import type { MessageKey } from '../i18n/messages';
   import { PAPERS, UNIT_STEP, inUnit, type MarginName, type PdfSettings, type Unit } from '../files/export-pdf';
 
   type Props = { settings: PdfSettings };
@@ -28,7 +29,14 @@
     choices.unit = next;
   }
 
-  const paperOptions = PAPERS.map((paper) => ({ value: paper, label: paper === 'Custom' ? t('export.pdf.custom') : paper }));
+  // A and B sizes read the same in every language; the named papers are worded.
+  const NAMED: Partial<Record<(typeof PAPERS)[number], MessageKey>> = {
+    Letter: 'export.pdf.paper.Letter',
+    Legal: 'export.pdf.paper.Legal',
+    Tabloid: 'export.pdf.paper.Tabloid',
+    Custom: 'export.pdf.custom',
+  };
+  const paperOptions = PAPERS.map((paper) => ({ value: paper, label: NAMED[paper] ? t(NAMED[paper]) : paper }));
   const marginOptions = (['none', 'narrow', 'normal', 'wide', 'custom'] as MarginName[]).map((name) => ({ value: name, label: t(`export.pdf.margins.${name}`) }));
   const sides = ['top', 'right', 'bottom', 'left'] as const;
 </script>

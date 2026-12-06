@@ -96,6 +96,16 @@ export function FetchCard(root: string, address: string): $CancellablePromise<$m
 }
 
 /**
+ * Forget drops the folder grant kept for path, as the user removes it from
+ * the recent list: inside a sandbox a later launch cannot reach it until it is
+ * picked again. Nothing to forget is not a failure; a grant that cannot be
+ * dropped is logged and stays.
+ */
+export function Forget(path: string): $CancellablePromise<void> {
+    return $Call.ByID(866927171, path);
+}
+
+/**
  * Import brings sources into the folder into, planned afresh, telling the
  * page how far it has got. Cancel(run) stops it and removes what it made:
  * the result's Code is then CodeCancelled.
@@ -138,7 +148,7 @@ export function Open(dir: string): $CancellablePromise<$models.SpaceInfo> {
 
 /**
  * Reachable reports, for each path, whether bava may reach it now: inside a
- * store's sandbox only what the user allowed, elsewhere whatever exists.
+ * sandbox only what the user allowed, elsewhere whatever exists.
  * The start screen and the switcher mark a recent Space that cannot be.
  */
 export function Reachable(paths: string[] | null): $CancellablePromise<boolean[] | null> {

@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"errors"
 	"path/filepath"
 	"testing"
 
@@ -8,7 +9,7 @@ import (
 	"github.com/tharabyte/bava/internal/app"
 )
 
-// sandbox stands in for a store's sandbox: a path is the token.
+// sandbox stands in for a sandbox: a path is the token.
 type sandbox struct{}
 
 func (sandbox) Sandboxed() bool                        { return true }
@@ -75,5 +76,47 @@ func TestAFolderDialogStartsAtTheNearestPlaceStillThere(t *testing.T) {
 	}
 	if got := app.StartFolder(""); got != "" {
 		t.Errorf("start = %q; want none", got)
+	}
+}
+
+// Removing a Space from the recent list forgets the folder grant kept for
+// it: a later launch cannot reach it until the user picks it again.
+func TestRemovingASpaceForgetsItsGrant(t *testing.T) {
+	state := filepath.Join(t.TempDir(), "access.json")
+	grants, err := access.Open(state, sandbox{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	if err := grants.Allow(dir); err != nil {
+		t.Fatal(err)
+	}
+	app.NewSpaceService(app.SpaceServiceOptions{Access: grants}).Forget(dir)
+	again, err := access.Open(state, sandbox{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.Reachable(dir) {
+		t.Error("the grant of a removed Space was kept")
+	}
+	// Without a store there is nothing to forget, and nothing fails.
+	app.NewSpaceService(app.SpaceServiceOptions{}).Forget(dir)
+}
+
+// The file the user picks to open is answered and kept, so a later launch
+// may reach it inside a sandbox; a failed dialog says why and keeps nothing.
+func TestTheFileChosenToOpenIsKept(t *testing.T) {
+	grants := sandboxed(t)
+	picked := filepath.Join(t.TempDir(), "Plan.md")
+	files := app.NewFileService(app.FileServiceOptions{Access: grants, ChooseOpen: func() (string, error) { return picked, nil }})
+	if got := files.ChooseFileToOpen(); got.Error != "" || got.Path != picked {
+		t.Fatalf("ChooseFileToOpen = %+v", got)
+	}
+	if !grants.Reachable(picked) {
+		t.Errorf("%s was not kept", picked)
+	}
+	failed := app.NewFileService(app.FileServiceOptions{Access: grants, ChooseOpen: func() (string, error) { return "", errors.New("no dialog") }})
+	if got := failed.ChooseFileToOpen(); got.Error != "no dialog" || got.Path != "" {
+		t.Errorf("a failed dialog: %+v", got)
 	}
 }

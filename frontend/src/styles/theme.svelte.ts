@@ -6,6 +6,7 @@
  * (it lives in localStorage, never in a document), and every access is guarded,
  * because a private window or blocked site data makes localStorage throw.
  */
+import { browserStorage, type BrowserStorage } from '../shell/browser-storage';
 
 export type ThemeChoice = 'light' | 'dark' | 'system';
 export type ResolvedTheme = 'light' | 'dark';
@@ -15,10 +16,7 @@ export const THEME_STORAGE_KEY = 'bava.theme';
 const DARK_QUERY = '(prefers-color-scheme: dark)';
 
 /** The parts of localStorage this module uses, so tests can supply their own. */
-export type ThemeStorage = {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-};
+export type ThemeStorage = BrowserStorage;
 
 type MediaQuery = {
   matches: boolean;
@@ -36,7 +34,7 @@ function isChoice(value: unknown): value is ThemeChoice {
 }
 
 export function createTheme(options: ThemeOptions = {}) {
-  const storage = options.storage ?? safeLocalStorage();
+  const storage = options.storage ?? browserStorage();
   const matchMedia = options.matchMedia ?? globalThis.matchMedia?.bind(globalThis);
 
   let mql: MediaQuery | undefined = matchMedia?.(DARK_QUERY);
@@ -101,11 +99,4 @@ function readChoice(storage: ThemeStorage): ThemeChoice {
   } catch {
     return 'system';
   }
-}
-
-function safeLocalStorage(): ThemeStorage {
-  return {
-    getItem: (key) => globalThis.localStorage.getItem(key),
-    setItem: (key, value) => globalThis.localStorage.setItem(key, value),
-  };
 }

@@ -5,6 +5,7 @@
  */
 import { t } from '../i18n/t';
 import type { Attachment } from './chat.svelte';
+import { composing } from '../shell/keys';
 
 export type Selection = { shapes: number; text: string };
 
@@ -24,8 +25,8 @@ export function selectionChip(selection: Selection): SelectionChip | null {
 }
 
 /** Enter sends; Shift+Enter, or Enter while composing a character, does not. */
-export function keyAction(event: { key: string; shiftKey: boolean; isComposing: boolean }): 'send' | null {
-  return event.key === 'Enter' && !event.shiftKey && !event.isComposing ? 'send' : null;
+export function keyAction(event: { key: string; shiftKey: boolean; isComposing: boolean; keyCode?: number }): 'send' | null {
+  return event.key === 'Enter' && !event.shiftKey && !composing(event) ? 'send' : null;
 }
 
 /** Chips that fit `room` places: past it, the last place reads "+N more". */

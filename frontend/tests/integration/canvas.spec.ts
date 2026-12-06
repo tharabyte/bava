@@ -1657,7 +1657,7 @@ test.describe('pictures added to the canvas', () => {
     await expect(dialog.locator('[data-name="brand.png"]')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
-    expect((await pictures(page)).map((p) => p.file)).toEqual(['brand.png']);
+    await expect.poll(async () => (await pictures(page)).map((p) => p.file)).toEqual(['brand.png']);
     const elsewhere = await page.evaluate(
       ([root, path]) => (window as unknown as { __bava: { fakes: { harness: { scene(r: string, p: string): { elements: { file: string }[] } } } } }).__bava.fakes.harness.scene(root, path),
       [SPACE, other] as const,

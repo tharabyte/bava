@@ -29,6 +29,17 @@ export type Point = { x: number; y: number };
  */
 export const BINDING_GAP = 6;
 
+/** What an attached end keeps, by side: its shape, the spot on it, how it meets it, and the table row. */
+export const END_KEYS = {
+  start: ['startBinding', 'startAnchor', 'startMode', 'startRow'],
+  end: ['endBinding', 'endAnchor', 'endMode', 'endRow'],
+} as const;
+
+/** Lets one end of an arrow go free: every key of that end goes. */
+export function letGoEnd(arrow: Record<string, unknown>, side: 'start' | 'end'): void {
+  for (const key of END_KEYS[side]) delete arrow[key];
+}
+
 /** The gap an end keeps from `shape`'s outline (`BINDING_GAP` at the default width). */
 export function gapOf(shape?: SceneElement): number {
   return 5 + (shape ? strokeOf(shape) : 2) / 2;

@@ -233,24 +233,14 @@ type pathIn struct {
 }
 
 func (l look) readPage(ctx context.Context, in pathIn) (string, error) {
-	s, open, err := l.space(ctx)
+	// The Space refuses a path outside it, hidden or through a link, and a
+	// page that is not there.
+	at, err := l.pagePath(ctx, in.Path)
 	if err != nil {
 		return "", err
 	}
-	if filepath.IsAbs(in.Path) {
-		return "", refuse("Give the page's path in the Space, as list_pages gives it.")
-	}
-	// The Space refuses a path outside it, hidden or through a link, and a
-	// page that is not there.
-	source, err := s.ReadPage(in.Path)
-	if err != nil {
-		return "", refuse("%s", spaceRefusal(err, in.Path))
-	}
-	path := spelt(s, in.Path)
-	if open == nil || open.Path != path {
-		return l.closedPageText(ctx, path, source)
-	}
-	answer, err := ask[textAnswer](ctx, l.page, askPageText, pageTextArgs{Path: path})
+	// A page not on screen is read from its file, in the page worker.
+	answer, err := ask[textAnswer](ctx, l.page, askPageText, pageTextArgs{Path: at.path, File: at.file})
 	if err != nil {
 		return "", err
 	}

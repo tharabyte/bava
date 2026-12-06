@@ -10,10 +10,24 @@ import { formatDay, isDay, plainDateWords } from './dates';
 import { Schema, type DOMOutputSpec, type Node } from 'prosemirror-model';
 import { tableNodes } from 'prosemirror-tables';
 import { calloutLook } from './callout-look';
+import { SWATCHES } from '../canvas/palette';
+
+/** A cell's alignment as bava writes it, or null for any other. */
+export function cellAlign(value: unknown): string | null {
+  const align = typeof value === 'string' ? value.toLowerCase() : '';
+  return align === 'left' || align === 'center' || align === 'right' ? align : null;
+}
+
+/** A cell's colour when it is one of the swatches, or null. */
+export function cellBackground(value: unknown): string | null {
+  return typeof value === 'string' && (SWATCHES as readonly string[]).includes(value) ? value : null;
+}
 
 /**
  * Tables: a cell holds one paragraph of formatted text, with a colour from
  * the swatches and an alignment; spans and widths are the table package's.
+ * Pasted from elsewhere, any other colour or alignment is dropped, so the
+ * page reopens with the table.
  */
 const tables = tableNodes({
   tableGroup: 'block',
@@ -21,14 +35,14 @@ const tables = tableNodes({
   cellAttributes: {
     background: {
       default: null,
-      getFromDOM: (dom) => dom.getAttribute('data-background'),
+      getFromDOM: (dom) => cellBackground(dom.getAttribute('data-cell-background') ?? dom.getAttribute('data-background')),
       setDOMAttr: (value, attrs) => {
         if (value) attrs['data-cell-background'] = value;
       },
     },
     align: {
       default: null,
-      getFromDOM: (dom) => dom.getAttribute('align'),
+      getFromDOM: (dom) => cellAlign(dom.getAttribute('align') ?? dom.getAttribute('data-align') ?? (dom as HTMLElement).style?.textAlign),
       setDOMAttr: (value, attrs) => {
         if (value) attrs['data-align'] = value;
       },

@@ -1,10 +1,12 @@
 package space_test
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/tharabyte/bava/internal/testutil"
 )
@@ -129,9 +131,15 @@ func TestPageWidthIsSavedInTheSpace(t *testing.T) {
 // restore.
 func TestAFailedTrashLeavesNoSlot(t *testing.T) {
 	s := newSpace(t, "a.md")
-	testutil.WriteTree(t, s.Root, map[string]string{".bava/space.json": "not json"})
+	// A folder where space.json should be: it can be neither read nor kept
+	// aside and replaced, so the trash's write fails.
+	file := filepath.Join(s.Root, ".bava", "space.json")
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	testutil.WriteTree(t, s.Root, map[string]string{".bava/space.json/x": ""})
 	if _, err := s.Trash("a.md"); err == nil {
-		t.Fatal("trash reported no error with a broken space.json")
+		t.Fatal("trash reported no error with a space.json that cannot be written")
 	}
 	if !exists(s.Root, "a.md") {
 		t.Error("the page left without being trashed")
@@ -139,5 +147,39 @@ func TestAFailedTrashLeavesNoSlot(t *testing.T) {
 	slots, _ := os.ReadDir(filepath.Join(s.Root, ".bava", "trash"))
 	if len(slots) != 0 {
 		t.Errorf("%d orphan slots left", len(slots))
+	}
+}
+
+// item.json is what the Trash reads back: where the item came from, its
+// kind and when it was deleted, and nothing else (docs/file-format.md,
+// "Spaces").
+func TestTrashItemFileHoldsPathKindAndDeletedAt(t *testing.T) {
+	s := newSpace(t, "F/x.md")
+	item, err := s.Trash("F/x.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(s.Root, ".bava", "trash", item.ID, "item.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var stored map[string]any
+	if err := json.Unmarshal(raw, &stored); err != nil {
+		t.Fatalf("item.json is not a JSON object: %v", err)
+	}
+	testutil.AssertJSONKeys(t, stored, "deletedAt", "kind", "path")
+	if stored["path"] != "F/x.md" || stored["kind"] != "page" {
+		t.Errorf("item.json = %s", raw)
+	}
+	at, _ := stored["deletedAt"].(string)
+	if _, err := time.Parse(time.RFC3339, at); err != nil {
+		t.Errorf("deletedAt %q is not RFC 3339: %v", at, err)
+	}
+	items, err := s.TrashItems()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 1 || items[0].Path != "F/x.md" || items[0].Kind != "page" || items[0].DeletedAt != at {
+		t.Errorf("TrashItems = %+v, want what item.json holds", items)
 	}
 }

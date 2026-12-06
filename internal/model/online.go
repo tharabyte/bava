@@ -2,7 +2,7 @@ package model
 
 import (
 	"context"
-	"errors"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -88,12 +88,6 @@ type CodeError struct {
 
 func (e *CodeError) Error() string { return e.Code + ": " + e.Cause }
 
-// IsCode says whether err carries code.
-func IsCode(err error, code string) bool {
-	var c *CodeError
-	return errors.As(err, &c) && c.Code == code
-}
-
 // Classify gives a service's answer its code: the HTTP status, and the
 // words of the error body where a status means more than one thing.
 func Classify(status int, body string) string {
@@ -151,8 +145,6 @@ func CheckKey(ctx context.Context, client *http.Client, service, address, key st
 	if formatOf(service) == FormatAnthropic {
 		modelsURL = b + "/v1/models"
 	}
-	ctx, cancel := context.WithTimeout(ctx, askTimeout)
-	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, modelsURL, nil)
 	if err != nil {
 		return Checked{}, &CodeError{Code: ErrUnreachable, Cause: err.Error()}
@@ -182,7 +174,7 @@ func CheckKey(ctx context.Context, client *http.Client, service, address, key st
 			ContextLength int    `json:"context_length"`
 		} `json:"data"`
 	}
-	if err := jsonUnmarshal(raw, &list); err != nil {
+	if err := json.Unmarshal(raw, &list); err != nil {
 		return Checked{}, &CodeError{Code: ErrUnreachable, Cause: "the service's answer could not be read"}
 	}
 	c := Checked{Rooms: map[string]int{}}

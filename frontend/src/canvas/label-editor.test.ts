@@ -80,7 +80,7 @@ describe('finding what to edit', () => {
   });
 
   // A locked element is inert: no edit reaches it, typing included
-  // (`.ai/rules/canvas.md`, "A locked element is skipped by everything that
+  // (`.ai/rules/canvas.md`, "Locked elements are skipped by everything that
   // selects"). Without this, a double-click still opened its label editor.
   it('passes through a locked element to what is beneath', () => {
     const locked: SceneData = {
@@ -229,7 +229,7 @@ describe('LabelEditor lifecycle', () => {
 });
 
 // A rotated shape is typed into where it is drawn, and the field sits on it
-// (.ai/rules/canvas.md, "A rotated element is tested where it is drawn").
+// (.ai/rules/canvas.md, "Rotated elements are tested where drawn").
 describe('editing a rotated element', () => {
   const rotated: SceneData = {
     elements: [{ id: 'r', type: 'rect', x: 0, y: 0, w: 100, h: 20, z: 1, angle: 90, label: 'Old' } as never],

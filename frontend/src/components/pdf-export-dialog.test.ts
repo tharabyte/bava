@@ -4,6 +4,7 @@ import { flushSync } from 'svelte';
 import { render } from '../test/render';
 import PageExportDialog from './PageExportDialog.svelte';
 import NumberField from './NumberField.svelte';
+import { messages } from '../i18n/messages';
 
 const plan = { files: [{ path: 'Launch plan.md', size: 1024 }], error: '' };
 const page = { html: '<div class="bava-print"><h1>Launch plan</h1></div>', css: '', widthPx: 640 };
@@ -30,6 +31,22 @@ const item = (text: string) => [...document.querySelectorAll<HTMLElement>('[data
 const field = (name: string) => document.querySelector<HTMLInputElement>(`input[aria-label="${name}"]`);
 
 describe('PageExportDialog as a PDF', () => {
+  // A paper's name is worded by the messages, so a translation can give its own.
+  it("Letter's label comes from the messages", async () => {
+    const words = messages as Record<string, string>;
+    const was = words['export.pdf.paper.Letter'];
+    words['export.pdf.paper.Letter'] = 'US Letter';
+    try {
+      open();
+      await vi.waitFor(() => expect(dialog()).not.toBeNull());
+      const papers = [...dialog().querySelectorAll('select option')].map((option) => option.textContent?.trim());
+      expect(papers).toContain('US Letter');
+      expect(papers).not.toContain('Letter');
+    } finally {
+      words['export.pdf.paper.Letter'] = was;
+    }
+  });
+
   it('starts on PDF and reports the setup, what is included, the theme and numbers', async () => {
     const { onExportPdf } = open();
     await vi.waitFor(() => expect(dialog()).not.toBeNull());

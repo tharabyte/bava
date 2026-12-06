@@ -10,6 +10,7 @@
   import Portal from './Portal.svelte';
   import { pressAway } from './press-away';
   import { t } from '../i18n/t';
+  import { composing } from '../shell/keys';
 
   type Props = {
     /** The equation on screen; the field opens under it. */
@@ -45,6 +46,8 @@
   $effect(() => pressAway(() => box, () => onSave(tex)));
 
   function keydown(event: KeyboardEvent) {
+    // Keys an input method is composing with are its own.
+    if (composing(event)) return;
     // An equation in a line is one line: Shift+Enter saves it too.
     if (event.key === 'Enter' && (!event.shiftKey || !display)) {
       event.preventDefault();

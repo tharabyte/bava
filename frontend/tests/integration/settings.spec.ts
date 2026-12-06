@@ -76,6 +76,44 @@ test.describe('settings changed', () => {
     await expect.poll(() => savedSettings(page)).toMatchObject({ verboseLogging: true });
   });
 
+  // The agent's idle time and the model wait are saved; the plug is told the idle time.
+  test('AI: an idle time for agents and a longer wait', async ({ page }) => {
+    await openApp(page, 'light');
+    await menu(page, 'app.settings');
+    await page.getByRole('tab', { name: 'AI' }).click();
+    const dialog = openDialog(page);
+    const idle = dialog.locator('[data-agent-idle] .bava-select-trigger');
+    await expect(idle).toHaveText('Never');
+    await idle.click();
+    await page.locator(".bava-select-item[data-value='30']").click();
+    await expect(idle).toHaveText('30 minutes');
+    const wait = dialog.locator('[data-model-wait] .bava-select-trigger');
+    await expect(wait).toHaveText('10 seconds');
+    await wait.click();
+    await page.locator(".bava-select-item[data-value='60']").click();
+    await expect(wait).toHaveText('1 minute');
+    await expect.poll(() => savedSettings(page)).toMatchObject({ agentIdleMinutes: 30, modelWaitSeconds: 60 });
+    const told = () => page.evaluate(() => (window as unknown as { __bava: { fakes: { harness: { agentIdle: number } } } }).__bava.fakes.harness.agentIdle);
+    await expect.poll(told).toBe(30);
+  });
+
+  // On Linux the saved keys can stop opening: AI settings say so, and the button forgets them.
+  test('AI: saved keys that no longer open are forgotten when asked', async ({ page }) => {
+    const settings = { aiConsent: true, onlineModels: [{ id: 'w', name: 'Work account', service: 'anthropic', address: 'https://api.anthropic.com', model: 'claude-sonnet-4-5', room: 200000, roomSet: false }] };
+    await openApp(page, 'light', {}, { settings, keysLost: true });
+    await menu(page, 'app.settings');
+    await page.getByRole('tab', { name: 'AI' }).click();
+    const dialog = openDialog(page);
+    await expect(dialog.locator('[data-keys-lost]')).toHaveText(
+      'The saved keys can no longer be opened on this computer, so these models cannot be used. Forget them, then remove each model and add it again with its key.',
+    );
+    await dialog.locator('[data-forget-keys]').click();
+    await expect(dialog.locator('[data-keys-lost]')).toHaveCount(0);
+    await expect(dialog.locator('[data-forget-keys]')).toHaveCount(0);
+    // The models stay listed, to be removed and added again.
+    await expect(dialog.locator('[data-online-models]')).toContainText('Work account');
+  });
+
   // A service can offer dozens of models: typing finds one, and the list stays on screen.
   test('AI: a long list of models is searched, and stays on screen', async ({ page }) => {
     await openApp(page, 'light');

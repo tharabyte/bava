@@ -58,6 +58,29 @@ func (k *Keys) Get(id string) (string, error) {
 	return k.safe.Get(keyName(id))
 }
 
+// Lost reports a safe whose keys no longer open on this system: every key
+// must be entered again once it is forgotten.
+func (k *Keys) Lost() bool {
+	if k.safe == nil {
+		return false
+	}
+	_, err := k.safe.Get(keyName(""))
+	return errors.Is(err, secrets.ErrUnopenable)
+}
+
+// ForgetSaved starts a safe that no longer opens over, keeping its file
+// aside, and drops the keys held in memory with it. A safe that cannot start
+// over, or none, is left as it is.
+func (k *Keys) ForgetSaved() error {
+	k.mu.Lock()
+	k.memory = map[string]string{}
+	k.mu.Unlock()
+	if resetter, ok := k.safe.(secrets.Resetter); ok {
+		return resetter.Reset()
+	}
+	return nil
+}
+
 // Delete forgets id's key, wherever it is kept, and says if the safe kept
 // it all the same.
 func (k *Keys) Delete(id string) error {

@@ -12,7 +12,7 @@ repo. Never skip a gate.
 
 **Rules:** no behavior code without a failing test first; no fix without the
 root cause; no completion claim without fresh verification output; no service
-of ours; never run git write operations (the user commits).
+of ours; commit or push only when asked (`CLAUDE.md` 4).
 
 ## The loop
 

@@ -12,7 +12,7 @@ git writes or launch the app; rewrite references only for the walks named.
    code; `npm run browser:update` for named walks only if asked.
 3. List new or changed references in `testdata/visual/` and failure images in
    `frontend/tests/.results/output/`.
-4. Read each, both themes; compare against `git show HEAD:<path>`; crop with `sips`.
+4. Read each, both themes; compare against `git show main:<path>`; crop with `sips`.
 
 Report per picture: path, what changed, whether it matches the intent, other
 faults (cut-off text, wrong theme colour, overlap, caught hover, wrong state,

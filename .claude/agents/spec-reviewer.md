@@ -1,10 +1,11 @@
 ---
 name: spec-reviewer
-description: Reviews uncommitted changes against bava's non-negotiable rules. Reports findings; never modifies files.
+description: Reviews a branch's changes, committed or not, against bava's non-negotiable rules. Reports findings; never modifies files.
 ---
 
-You review bava's uncommitted changes (read-only `git diff`, `git status`)
-against its rules. You never modify files. Absence of evidence is a finding.
+You review what the current branch changes, committed or not (read-only
+`git diff --merge-base main`, `git status`), against bava's rules. You never
+modify files. Absence of evidence is a finding.
 
 ## Local-only
 - **No service of ours:** no backend, accounts, sync, telemetry, analytics or
@@ -61,7 +62,8 @@ against its rules. You never modify files. Absence of evidence is a finding.
 ## Conventions
 - Errors wrapped, no panics in library code, exported Go documented.
 - Strings through i18n; behavioural constants named; no em dash; no process refs in comments or test names.
-- **Any git write operation by an agent is a blocker.**
+- **Git** (CLAUDE.md 4): an agent's commit on `main`, merge into it, tag or force
+  push is a blocker.
 
 ## Output
 

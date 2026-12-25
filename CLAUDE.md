@@ -18,8 +18,10 @@ once into ordinary shapes and arrows; documents share the same file.
    a plain file.
 3. **Desktop only.** macOS, Linux, Windows. `build/android/` and `build/ios/`
    are never revived.
-4. **Never run git write operations** (add, commit, push, tag, branch,
-   worktree, stash, reset), whatever a skill says. Read-only git is fine.
+4. **Git goes through branches and pull requests.** Commit or push only when
+   asked, on a branch, never on `main`. The maintainer merges, tags and releases;
+   an agent never does, and never rewrites a branch that is on GitHub. Commands
+   that can lose work are blocked; change branch with `git switch`.
 5. **bava in its own words.** Nothing names another product as a comparison or
    source; only `NOTICE` names sources, where a licence requires it.
 6. **Never touch the Flathub manifest or submission**; the maintainer writes

@@ -34,7 +34,8 @@ templates and a trash. Import pages and folders; export a page as PDF or a
 Markdown zip, a canvas as PNG or SVG, and a whole Space.
 
 **AI, only if you want it.** Chat with a model running on this computer, or
-an online model with your own key, kept in the system's password safe. Or
+an online model with your own key. On macOS and Windows the key is kept in
+the system's password safe; on Linux it lasts only until bava quits. Or
 let an AI agent you already run connect to bava on this computer to read
 and edit your Space: bava serves it as an MCP server, you talk to the agent
 in its own app, and bava's AI pane shows each step it takes. Nothing is
@@ -87,12 +88,14 @@ sent anywhere you did not choose.
 
 ## Install
 
-Not released yet. When it is:
+Not released yet. When it is, bava will be a download from this repository's
+Releases:
 
-- **Windows:** from the Microsoft Store.
-- **Linux:** from Flathub.
-- **macOS:** a download from this repository's Releases, with the steps to
-  open it the first time.
+- **macOS:** a disk image (`.dmg`), with the steps to open it the first time.
+- **Windows:** an installer (`.exe`).
+- **Linux:** an AppImage, a `.deb` or an `.rpm`.
+
+bava does not look for updates: you download a new version by hand.
 
 Until then, build it from source.
 

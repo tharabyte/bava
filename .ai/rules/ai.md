@@ -8,10 +8,10 @@ credentials. No proxy, relay, default remote URL or hosted fallback: no local
 endpoint means the feature is off.
 
 ## Credentials live in the OS secret store
-Keychain, Credential Manager; on Flathub, a file encrypted with the Secret
-portal's per-app lock (the shared secret service would show bava every
-saved password). Never a plain file, config file, transcript, log or error
-message.
+Keychain, Credential Manager; inside Flatpak, a file encrypted with the Secret
+portal's per-app lock. Other Linux builds keep none (the shared secret service
+would show bava every saved password): a key lasts until bava quits. Never a
+plain file, config file, transcript, log or error message.
 
 ## Model output is compiled before the user sees it
 Generated D2 is compiled in-process; on a diagnostic the error is fed back,

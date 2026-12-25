@@ -7,8 +7,9 @@ that could have gone another way, and says why it went this way.
 
 | Decision | Why |
 |---|---|
-| bava is licensed Apache-2.0 | It keeps MIT dependencies and store distribution open, and adds a patent grant and a trademark clause. |
-| bava ships through the Microsoft Store and Flathub, and on macOS as a download from GitHub Releases | All three cost nothing to publish. The stores update bava; the Mac download has no updater or update check, so a new release is fetched by hand. |
+| bava is licensed Apache-2.0 | It keeps MIT dependencies and store distribution open (bava is in no store today), and adds a patent grant and a trademark clause. |
+| bava is a download from its GitHub Releases on macOS, Windows and Linux, and is in no store | Every system gets a release from the same place. There is no updater or update check, so a new version is downloaded by hand. The Flatpak and MSIX code stays in the repository, unused by the downloads. |
+| Replaced by the row above: bava ships through the Microsoft Store and Flathub, and on macOS as a download from GitHub Releases | All three cost nothing to publish, and the stores would have updated bava. |
 | Work reaches `main` through a branch and a pull request, merged once CI passes; a release is a version tag on `main` | `main` stays green, and every change has its CI run before it lands. |
 | Canvas code adapted from MIT-licensed sources keeps its attribution in `NOTICE` | That is the usual way to reuse such code; rewriting it would risk the canvas's most delicate parts for no gain. |
 | Third-party licences are listed in a generated file for release builds, not kept by hand in `NOTICE` | Every bundled package keeps its own licence, and a hand-kept list would drift. The generator is not built yet; `NOTICE` says the list will ship. |
@@ -313,7 +314,7 @@ that could have gone another way, and says why it went this way.
 |---|---|
 | `@wailsio/runtime` is pinned exactly, matching the Go module's tag | A floating version drifted a beta ahead of the Go side. |
 | The module is `github.com/tharabyte/bava` and the app ID `com.tharabyte.bava` | Both are fixed from the first release. |
-| bava ships as packages for macOS, Windows and Linux, with no updater and no update check | The package's own source updates it, so bava makes no network call of its own. |
+| bava ships as packages for macOS, Windows and Linux, with no updater and no update check | A new version is downloaded by hand, so bava makes no network call of its own. |
 | Help ▸ Report Issue is built but hidden (`REPORT_ISSUE_ENABLED`) until the public issue tracker is confirmed | It opens a new issue with a template in the browser and sends nothing itself, so it needs a tracker people can reach. |
 | Each CI build is kept as a download for 14 days | The real app on real files, to try before a release. |
 

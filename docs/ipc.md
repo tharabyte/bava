@@ -383,7 +383,7 @@ The models AI settings set up: a model app on this computer, and online services
 | `AddOnline(m, key)` | `{id, kept, problem}`: the key kept in the password safe as `online:<id>` (`kept` false where there is none: it lasts until bava quits); `noConsent` before the user agreed. The window then saves the model, without its key |
 | `RemoveOnline(id)` | why the password safe kept the model's key, or empty once it is deleted |
 | `Withdraw()` | why the password safe kept a key, or empty once every online model's key is deleted; only then does the window clear the models and the consent |
-| `SavedKeys()` | `keysLost` while the password safe's keys no longer open on this system (on Flathub, the Secret portal's secret changed or the sealed file is damaged), else empty; the window asks at launch and as settings open |
+| `SavedKeys()` | `keysLost` while the password safe's keys no longer open on this system (inside Flatpak, the Secret portal's secret changed or the sealed file is damaged), else empty; the window asks at launch and as settings open |
 | `ForgetSavedKeys()` | `keysStuck` when the old file could not be set aside, or empty once the safe starts over (keys that still open are left alone): the old sealed file is kept as `keys.sealed.unopenable-<time>`, never deleted, and every online model needs removing and adding again with its key |
 | `Read(kind, address, name)` | `{room, roomTold, sees}`: the room the app runs the model `name` with and whether it sees pictures (`yes`, `no`, `unknown`), where the app says (Ollama `/api/ps` and `/api/show`, LM Studio `/api/v0/models`, llama.cpp `/props`); else 4,096 and `unknown` |
 

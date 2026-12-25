@@ -66,8 +66,8 @@ Windows, so the same D2 must give the same bytes on every system;
 `.gitattributes` keeps `*.svg` at LF line endings for that. A `password safe`
 step runs `go test ./internal/secrets -run TestSystemSafe` with
 `BAVA_SYSTEM_SAFE=1` against the real Keychain and Credential Manager, which
-the ordinary run skips; Linux has a safe only inside Flatpak, which the
-store walk covers.
+the ordinary run skips; Linux has a safe only inside Flatpak, which no job
+runs.
 
 ## End-to-end
 
@@ -116,29 +116,8 @@ The Mac download ships as an `.app` without a sandbox. The
 and runs the same walks from `bin/bava.app`. What it leaves is kept as
 `app-walks-macos`.
 
-The `store walks (macos)` job walks the Mac sandbox, which is not shipped;
-it is kept so a sandboxed build still works. It packs the end-to-end build
-as an `.app`, signs it ad hoc with `build/darwin/entitlements.sandbox.plist`
-and runs the same walks with `BAVA_E2E_SANDBOX=1`: the build lays each walk
-out in its own container (its scenarios and fixtures are built in) and
-leaves its result there. Screenshots the sandbox refuses are skipped, not
-failures.
-
-The `store walks (windows)` job packs
-the end-to-end build as an MSIX (`build/windows/msix/app_manifest.xml`),
-signs it with a certificate it makes, installs it and starts it through
-Windows. A package starts without the shell's environment, so each walk is
-named in `~/.bava-e2e` and lays itself out in the home.
-
-The `store walks (linux)` job packs the end-to-end
-build with a test-only manifest (`tests/flatpak/bava-ci.yml`, ID
-`com.tharabyte.bava.Devel`, never submitted), installs it and runs the walks
-with `flatpak run`; each lays itself out in the app's own folder,
-`~/.var/app/com.tharabyte.bava.Devel`.
-
-What each store walk leaves (results, screenshots, logs) is kept as
-`store-walks-<os>`; the browser tests' results, on a failure, as
-`browser-<part>`, and the joined report as `browser-report`.
+The browser tests' results are kept, on a failure, as `browser-<part>`, and the
+joined report as `browser-report`.
 `main` waits for one job, `all checks`, which passes when every other job did.
 In a pull request of notes alone (`docs/` but `docs/shortcuts.md`, `.claude/`,
 `.tharabyte-factory/`, the issue templates, `README.md`, `CLAUDE.md`) the test

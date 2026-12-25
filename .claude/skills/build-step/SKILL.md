@@ -154,17 +154,16 @@ pdfcpu `v0.16.4`, stateless mode. npm installs nothing published in the last
 tests only in Docker (`tests/scripts/browser.sh`; OrbStack must be running).
 The real app only on CI: `-tags e2e` walks every scenario in `tests/e2e/`
 (the workflow's `WALKS`, which `internal/e2e/ci_test.go` holds equal to the
-folder) on all three platforms (`walks`), from the packaged Mac `.app` as the
-download ships (`app walks`), and again inside the Windows (MSIX) and Linux
-(Flatpak) packages and the unshipped Mac sandbox (`store walks`). A `bindings`
+folder) on all three platforms (`walks`), and from the packaged Mac `.app` as the
+download ships (`app walks`). A `bindings`
 job fails when `frontend/bindings` differ from the bound Go. CI runs the browser tests in four parts at once (`browser (n/4)`), joined by `browser report`; a pull request touching only notes skips the test jobs, and `all checks` gives the one result `main` waits for. Jobs share their setup through
 `.github/actions/setup`. Never `wails3 dev` locally.
 
 **Gates:** all green on the host (go vet, also `GOOS=windows` and `-tags e2e`;
 go test 20 packages, `-race` on the changed ones; 2 golden fixtures; check,
 lint, `npm test` 3,695 passed (1 skipped), build); `npm run browser` 688 tests,
-388 references in `testdata/visual/`; CI end-to-end green, inside each
-package and the Mac sandbox too. `npm run build`'s minifier rejects some CSS the browser
+388 references in `testdata/visual/`; CI end-to-end green, from the
+Mac `.app` too. `npm run build`'s minifier rejects some CSS the browser
 tests accept (WebKit-only selectors).
 
 **Owed at a running window:** `docs/release-checklist.md`, the one list of
@@ -177,7 +176,7 @@ there, in the same change.
 - Picture tests in `canvas.spec.ts` failed about 8 in 120 under load: `saveNow` waited on autosave after a change landed mid-save. Fixed (120 of 120 repeated); green on CI once (run 47647242547).
 - Dark dialogs (`dialogs.spec.ts`, a page's PDF export, renaming in Media) and the folded Files section (`space.spec.ts`) each failed once in a full run and passed alone; so did three canvas tests (`canvas.spec.ts`) while other gates ran beside it.
 - The agent plug counted a session that never introduced itself (fixed: only introduced agents count) and kept counting a session dropped by a new code until its end was heard (fixed: uncounted at once, told once). If `TestPlugTellsWhenAgentsComeAndGo` fails again, its message names every session; read that first.
-- The `agent` walk in the Mac sandbox (`store walks (macos)`) failed once at step 9 and passed on the next run: the connection code never showed after allowing agents, so the plug did not come on in 45 seconds. Not investigated: the failure does not say whether the port was taken or the password safe was slow.
+- The `agent` walk in the Mac sandbox (a job that is gone) failed once at step 9 and passed on the next run: the connection code never showed after allowing agents, so the plug did not come on in 45 seconds. Not investigated: the failure does not say whether the port was taken or the password safe was slow.
 
 **Traps:**
 - Headless WebKit can keep painting a menu's first state; assert rows from the page.

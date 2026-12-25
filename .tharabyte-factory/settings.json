@@ -14,8 +14,6 @@
   "protectedFiles": ["com.tharabyte.bava."],
   "releaseSteps": [
     "A person goes through docs/release-checklist.md on every package.",
-    "The maintainer submits the Windows package to the Microsoft Store.",
-    "The maintainer writes the Flathub manifest and submits it.",
-    "The maintainer adds the Mac download to the GitHub release."
+    "The maintainer adds the downloads for macOS, Windows and Linux to the GitHub release."
   ]
 }

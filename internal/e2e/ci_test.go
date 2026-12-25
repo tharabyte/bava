@@ -9,6 +9,35 @@ import (
 	"testing"
 )
 
+// main waits for one job, `all checks`: a job it did not wait for could fail
+// without anyone being told.
+func TestCIResultWaitsForEveryJob(t *testing.T) {
+	raw, err := os.ReadFile("../../.github/workflows/ci.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, jobs, found := strings.Cut(string(raw), "\njobs:\n")
+	if !found {
+		t.Fatal("ci.yml has no jobs")
+	}
+	m := regexp.MustCompile(`(?s)\n  result:\n    name: all checks\n.*?\n    needs: \[([^\]]+)\]`).FindStringSubmatch(jobs)
+	if m == nil {
+		t.Fatal("ci.yml has no job named `all checks` that needs the others")
+	}
+	waited := strings.FieldsFunc(m[1], func(r rune) bool { return r == ',' || r == ' ' || r == '\n' })
+	var others []string
+	for _, job := range regexp.MustCompile(`(?m)^  ([a-z0-9-]+):$`).FindAllStringSubmatch(jobs, -1) {
+		if job[1] != "result" {
+			others = append(others, job[1])
+		}
+	}
+	slices.Sort(waited)
+	slices.Sort(others)
+	if !slices.Equal(waited, others) {
+		t.Errorf("`all checks` waits for %v; ci.yml has %v", waited, others)
+	}
+}
+
 // CI walks every scenario in tests/e2e, in every job that walks: the list is
 // written once, as the workflow's WALKS, and each job loops over it.
 func TestCIRunsEveryScenario(t *testing.T) {

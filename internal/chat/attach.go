@@ -29,7 +29,7 @@ const (
 )
 
 // Picked is what the user chose through the system picker in this run of
-// bava. A sandbox lets bava read only those, until it quits; an
+// bava. Files and folders on disk are read only when they are in it; an
 // attachment from an earlier run must be picked again.
 type Picked struct {
 	mu    sync.Mutex

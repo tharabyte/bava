@@ -5,8 +5,8 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"log/slog"
 	"net/url"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -40,8 +40,8 @@ type SpaceServiceOptions struct {
 	Folders *OpenedFolders
 	// Fetch reads a web page's details for a card; nil is web.Fetch.
 	Fetch func(ctx context.Context, address string, pictures bool) (web.Details, error)
-	// Access keeps what the user picks, for a sandbox; nil keeps
-	// nothing and counts whatever exists as reachable.
+	// Access learns what the user picks, so an import reads nothing else;
+	// nil keeps nothing and refuses nothing.
 	Access *access.Store
 	// Progress hears how far a long task has got; nil hears nothing. The
 	// app sends each step to the page as a ProgressEvent.
@@ -437,28 +437,23 @@ func (s *SpaceService) ChooseFolder(title, near string) DialogResult {
 	return DialogResult{Path: path}
 }
 
-// Reachable reports, for each path, whether bava may reach it now: inside a
-// sandbox only what the user allowed, elsewhere whatever exists.
-// The start screen and the switcher mark a recent Space that cannot be.
+// Reachable reports, for each path, whether it is there now.
+// The start screen and the switcher mark a recent Space that is not.
 func (s *SpaceService) Reachable(paths []string) []bool {
 	out := make([]bool, len(paths))
 	for i, p := range paths {
-		out[i] = reachable(s.options.Access, p)
+		_, err := os.Stat(p)
+		out[i] = err == nil
 	}
 	return out
 }
 
-// Forget drops the folder grant kept for path, as the user removes it from
-// the recent list: inside a sandbox a later launch cannot reach it until it is
-// picked again. Nothing to forget is not a failure; a grant that cannot be
-// dropped is logged and stays.
+// Forget takes back the folder grant for path, as the user removes it from
+// the recent list: bava reads nothing in it by that choice until it is picked
+// again. Nothing to forget is not a failure.
 func (s *SpaceService) Forget(path string) {
-	if s.options.Access == nil {
-		return
-	}
-	if err := s.options.Access.Forget(path); err != nil {
-		// Never the error's text: it names the file.
-		slog.Warn("forget folder grant failed")
+	if s.options.Access != nil {
+		s.options.Access.Forget(path)
 	}
 }
 

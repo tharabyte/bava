@@ -96,17 +96,14 @@ func TestIconServiceWithoutItsFolderSaysSo(t *testing.T) {
 	}
 }
 
-// What is picked is kept, as every picked path is, so a sandbox lets bava reach it again.
+// What is picked is kept as chosen, as every picked path is.
 func TestIconServiceKeepsWhatWasPicked(t *testing.T) {
 	from := t.TempDir()
 	chosen := filepath.Join(from, "acme.svg")
 	if err := os.WriteFile(chosen, []byte(anIcon), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	grants, err := access.Open(filepath.Join(t.TempDir(), "access.json"), access.None{})
-	if err != nil {
-		t.Fatal(err)
-	}
+	grants := access.New()
 	service := app.NewIconService(app.IconServiceOptions{
 		Dir:         func() (string, error) { return filepath.Join(t.TempDir(), "icons"), nil },
 		ChooseFiles: func(string) ([]string, error) { return []string{chosen}, nil },

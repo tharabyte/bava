@@ -1,5 +1,6 @@
+import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { PARENT, SPACE, editor, expectNothingCovering, menu, newLineAtEnd, openApp, openDialog, openLoosePage, openPage, openSpace, statusBar } from '../helpers';
+import { PARENT, SPACE, editor, expectNothingCovering, menu, newLineAtEnd, openApp, openDialog, openPage, openSpace, statusBar } from '../helpers';
 
 // Closed dialogs once covered the window at launch with every logic test
 // green: nothing may show until something is opened.
@@ -8,6 +9,7 @@ test('nothing covers the window at launch', async ({ page }) => {
   await expectNothingCovering(page);
 });
 
+const LOGO = fileURLToPath(new URL('../../../testdata/fixtures/media/logo.png', import.meta.url));
 const THESIS = '/Users/you/Documents/Thesis';
 const RECENTS = [
   { path: SPACE, kind: 'space', openedAt: Date.UTC(2026, 8, 26) },
@@ -32,7 +34,7 @@ test.describe('removing a Space from the list', () => {
     await dialog.getByRole('button', { name: 'Remove' }).click();
     await expect(recentNames(page)).toHaveText(['Acme Product']);
     expect(await kept(page, 'bava.recents')).not.toContain('Thesis');
-    // Its folder grant goes too, so a sandboxed bava cannot reach it unasked.
+    // Its folder grant goes too, so bava reads nothing in it unasked.
     const forgotten = () => page.evaluate(() => (window as unknown as { __bava: { fakes: { harness: { forgotten: string[] } } } }).__bava.fakes.harness.forgotten);
     await expect.poll(forgotten).toEqual([THESIS]);
   });
@@ -102,8 +104,8 @@ test('a last Space whose folder is gone is marked on the start screen, without a
   await expect(statusBar(page)).not.toContainText('not a Space');
 });
 
-// A sandbox can forget a Space; the start screen offers to find it
-// again, opening the folder dialog where it last was.
+// A Space's folder can be moved or deleted; the start screen offers to find
+// it again, opening the folder dialog where it last was.
 test('a recent Space bava cannot reach is found again from the start screen', async ({ page }) => {
   await openApp(page, 'light', { 'bava.recents': JSON.stringify(RECENTS) }, { lost: [SPACE] });
   const row = page.locator('.recent', { hasText: 'Acme Product' });
@@ -114,25 +116,15 @@ test('a recent Space bava cannot reach is found again from the start screen', as
   expect(near).toEqual([SPACE]);
 });
 
-// A page opened on its own, in a sandbox: its pictures need its
-// folder, which the user allows from a bar above the page.
-test('a page on its own asks for its folder when it shows pictures from it', async ({ page }) => {
-  await openApp(page, 'light', {}, { lost: [PARENT] });
+// A page opened on its own, in no Space, shows the pictures beside it: the
+// route answers for that one file, so any other address reads as missing.
+test('a page on its own shows a picture from the folder it is in', async ({ page }) => {
+  await openApp(page, 'light');
+  await page.route(
+    (url) => url.pathname === '/bava-file/' && url.searchParams.get('root') === PARENT && url.searchParams.get('path') === 'logo.png',
+    (route) => route.fulfill({ path: LOGO, contentType: 'image/png' }),
+  );
   await page.evaluate((path) => Object.assign((window as unknown as { __bava: { fakes: { harness: object } } }).__bava.fakes.harness, { fileToOpen: path }), `${PARENT}/Photos.md`);
   await menu(page, 'file.open');
-  const bar = page.getByRole('region', { name: 'Folder access' });
-  await expect(bar).toContainText('need access to Documents');
-  // Not missing: waiting, with nothing to relink.
-  await expect(page.locator('figure.media')).toHaveAttribute('data-state', 'waiting');
-  await expect(page.locator('figure.media')).toContainText('Waiting for folder access');
-  await bar.getByRole('button', { name: 'Allow access' }).click();
-  await expect(bar).toHaveCount(0);
-  const near = await page.evaluate(() => (window as unknown as { __bava: { fakes: { harness: { chosenNear: string[] } } } }).__bava.fakes.harness.chosenNear);
-  expect(near).toEqual([PARENT]);
-});
-
-test('a page on its own that shows nothing from its folder asks for nothing', async ({ page }) => {
-  await openApp(page, 'light', {}, { lost: [PARENT] });
-  await openLoosePage(page);
-  await expect(page.getByRole('region', { name: 'Folder access' })).toHaveCount(0);
+  await expect(editor(page).locator('figure.media')).toHaveAttribute('data-state', 'ready');
 });

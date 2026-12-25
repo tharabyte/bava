@@ -699,12 +699,6 @@ Every file pages show or link to, one folder per Space.
   with AES-GCM under a key drawn (HKDF-SHA256) from the Secret portal's
   secret for bava, a fresh nonce on every write, readable by its owner only.
   Linux outside Flatpak keeps no credentials.
-- Folders and files the user allowed bava to reach, inside a sandbox
-  (Flatpak's, or the Mac sandbox, which is not shipped but kept so a
-  sandboxed build still works): `access.json` beside the settings, each a
-  path and, in the Mac sandbox, a security-scoped bookmark. Deleting it
-  only means choosing them again. The Mac download is not sandboxed and
-  keeps none.
 - Settings: `settings.json` in bava's config folder, `bava/` in the
   platform config directory (inside a sandbox, under that sandbox's own
   home: `~/.var/app/com.tharabyte.bava/config/bava` in Flatpak).

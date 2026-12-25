@@ -76,6 +76,11 @@ test.describe('import', () => {
     // The dialog gives focus to what comes in a moment after it opens: once
     // it has, it cannot take focus from the list opened next.
     await expect(dialog(page).locator('.zip-contents')).toBeFocused();
+    // And until the page is inert the dialog does not count as open to Ark: a
+    // list opened before then lies under it, and closing the list closes the
+    // dialog, losing the pick. Focus and this come in one frame in the app, but
+    // the tests' clock (`page.clock`) runs a frame's callbacks one at a time.
+    await expect(page.locator('body')).toHaveAttribute('data-inert', '');
     await into.focus();
     await page.keyboard.press('Enter');
     // Chosen by keys, as a list that floats can still be settling under a click.

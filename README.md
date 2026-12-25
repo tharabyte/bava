@@ -98,44 +98,14 @@ Until then, build it from source.
 
 ## Building from source
 
-Needs Go 1.27+, Node 24 and the [Wails v3](https://v3.wails.io/) CLI at the
-version `go.mod` pins (currently `v3.1.0`):
-
-```
-go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
-```
-
-On Linux, also install the GTK 4 and WebKitGTK 6.0 development packages. On
-Ubuntu:
-
-```
-sudo apt-get install build-essential pkg-config libgtk-4-dev \
-  libwebkitgtk-6.0-dev libsoup-3.0-dev libglib2.0-dev libx11-dev
-```
-
-Then, from the repository root:
-
-```
-wails3 build      # the app lands in bin/
-wails3 task dev   # runs it in development mode, reloading on change
-```
-
-The tasks are defined in `Taskfile.yml` and `build/`.
-
-## Tests
-
-```
-go test ./internal/... .
-cd frontend && npm run check && npm run lint && npm test
-```
-
-Browser tests run in Docker (`npm run browser`); see
-[`docs/testing.md`](docs/testing.md).
+[`docs/setup.md`](docs/setup.md) lists the tools bava needs on macOS, Linux
+and Windows, and says how to build, run and test it.
 
 ## Docs
 
 For people reading or changing the code:
 
+- [`docs/setup.md`](docs/setup.md): how to build, run and test bava
 - [`docs/file-format.md`](docs/file-format.md): what bava writes to disk
 - [`docs/ipc.md`](docs/ipc.md): the calls between the Go side and the window
 - [`docs/shortcuts.md`](docs/shortcuts.md): keyboard shortcuts

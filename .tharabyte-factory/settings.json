@@ -1,0 +1,21 @@
+{
+  "productOwner": ["tenesh"],
+  "maintainer": ["tenesh"],
+  "check": "sh .tharabyte-factory/check.sh",
+  "issuesAtOnce": 1,
+  "reviewFocus": [
+    "No service of tharabyte's own: no backend, accounts, sync, telemetry, analytics, crash reporting or update check.",
+    "The network is used only where the user configured or triggered it.",
+    "The user's work is plain files on disk: no document state in browser storage, no database, no hidden state.",
+    "Credentials go only to the system's password store, never to a file, a log or an error message.",
+    "The canvas lives outside Svelte's reactivity: never one component per element.",
+    "Nothing names another product as a comparison or a source, except NOTICE where a licence requires it."
+  ],
+  "protectedFiles": ["com.tharabyte.bava."],
+  "releaseSteps": [
+    "A person goes through docs/release-checklist.md on every package.",
+    "The maintainer submits the Windows package to the Microsoft Store.",
+    "The maintainer writes the Flathub manifest and submits it.",
+    "The maintainer adds the Mac download to the GitHub release."
+  ]
+}

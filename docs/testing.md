@@ -13,6 +13,9 @@ How bava is checked, where each check runs, and how to run it.
 
 Unit tests run without real layout or styles, so they are blind to drawing.
 
+`sh .tharabyte-factory/check.sh` runs all that can run on one machine, in about
+15 minutes; Docker must be running. CI has jobs of its own.
+
 Integration areas: `agent`, `canvas`, `chat`, `components`, `dialogs`,
 `document`, `export`, `import`, `palette`, `search`, `settings`, `shell`,
 `space`, `start`.

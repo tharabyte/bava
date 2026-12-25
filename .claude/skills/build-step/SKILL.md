@@ -157,7 +157,7 @@ The real app only on CI: `-tags e2e` walks every scenario in `tests/e2e/`
 folder) on all three platforms (`walks`), from the packaged Mac `.app` as the
 download ships (`app walks`), and again inside the Windows (MSIX) and Linux
 (Flatpak) packages and the unshipped Mac sandbox (`store walks`). A `bindings`
-job fails when `frontend/bindings` differ from the bound Go. CI runs the browser tests in four parts at once (`browser (n/4)`), joined by `browser report`; a push touching only notes runs no CI. Jobs share their setup through
+job fails when `frontend/bindings` differ from the bound Go. CI runs the browser tests in four parts at once (`browser (n/4)`), joined by `browser report`; a pull request touching only notes skips the test jobs, and `all checks` gives the one result `main` waits for. Jobs share their setup through
 `.github/actions/setup`. Never `wails3 dev` locally.
 
 **Gates:** all green on the host (go vet, also `GOOS=windows` and `-tags e2e`;

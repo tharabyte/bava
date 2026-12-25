@@ -9,8 +9,9 @@
 # LF for `*.svg`, so a Windows checkout must still compare byte-for-byte.
 name: ci
 
-# A change to notes alone runs nothing: no test reads them, but for
-# docs/shortcuts.md, which a unit test holds to the menus.
+# Every pull request gets a result, because main takes none without one: for
+# notes alone, only the first and the last job do anything. Notes merged into
+# main start nothing, as that would cancel the run for the code before them.
 on:
   push:
     branches: [main]
@@ -18,19 +19,12 @@ on:
       - '**'
       - '!docs/**'
       - 'docs/shortcuts.md'
-      - '!.ai/**'
       - '!.claude/**'
+      - '!.tharabyte-factory/**'
+      - '!.github/ISSUE_TEMPLATE/**'
       - '!README.md'
       - '!CLAUDE.md'
   pull_request:
-    paths:
-      - '**'
-      - '!docs/**'
-      - 'docs/shortcuts.md'
-      - '!.ai/**'
-      - '!.claude/**'
-      - '!README.md'
-      - '!CLAUDE.md'
   workflow_dispatch:
 
 # A newer push to the same branch makes an in-flight run irrelevant.
@@ -47,9 +41,43 @@ env:
   WALKS: create reopen canvas export-proof import agent chat online
 
 jobs:
+  changes:
+    name: what changed
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.look.outputs.code }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # A pull request is checked out merged into main: the commit before it
+          # is main.
+          fetch-depth: 2
+      - name: code, or notes alone
+        id: look
+        run: |
+          # The paths are those above: a push of notes alone never gets here.
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit
+          fi
+          changed=$(git diff --name-only --no-renames HEAD^1 HEAD)
+          echo "$changed"
+          code=false
+          while read -r file; do
+            case "$file" in
+              docs/shortcuts.md) code=true ;; # a unit test holds it to the menus
+              docs/* | .claude/* | .tharabyte-factory/*) ;;
+              .github/ISSUE_TEMPLATE/* | README.md | CLAUDE.md) ;;
+              *) code=true ;;
+            esac
+          done <<< "$changed"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
   test:
     name: test (${{ matrix.os }})
     runs-on: ${{ matrix.runner }}
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     strategy:
       # One system failing must not hide the others; that is the whole point
       # of a matrix here.
@@ -186,6 +214,8 @@ jobs:
   browser:
     name: browser (${{ matrix.part }}/4)
     runs-on: ubuntu-24.04-arm
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -222,8 +252,8 @@ jobs:
     runs-on: ubuntu-latest
     needs: browser
     # Joined even when a part failed, so the report shows every failure; not
-    # for a run cancelled by a newer push.
-    if: ${{ !cancelled() }}
+    # for a run cancelled by a newer push, nor when no part had to run.
+    if: ${{ !cancelled() && needs.browser.result != 'skipped' }}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
@@ -603,6 +633,8 @@ jobs:
   bindings:
     name: bindings
     runs-on: ubuntu-latest
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
@@ -642,3 +674,22 @@ jobs:
           if grep -rl "data-force" dist; then
             echo "::error::the release bundle contains the browser tests' forced states"; exit 1
           fi
+
+  # The one job main waits for, whatever the others are called. A skipped job is
+  # fine only when the change was notes alone.
+  result:
+    name: all checks
+    runs-on: ubuntu-latest
+    if: ${{ always() }}
+    needs: [changes, test, build, browser, browser-report, walks, app-walks-macos,
+      store-walks-macos, store-walks-windows, store-walks-linux, bindings, release-check]
+    steps:
+      - name: every job passed
+        env:
+          JOBS: ${{ toJSON(needs) }}
+          CODE: ${{ needs.changes.outputs.code }}
+        run: |
+          echo "$JOBS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$JOBS" | jq -e --arg code "$CODE" \
+            'all(.[]; .result == "success" or (.result == "skipped" and $code == "false"))' > /dev/null ||
+            { echo "::error::a job above did not pass"; exit 1; }

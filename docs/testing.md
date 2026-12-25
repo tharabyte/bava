@@ -136,8 +136,10 @@ with `flatpak run`; each lays itself out in the app's own folder,
 What each store walk leaves (results, screenshots, logs) is kept as
 `store-walks-<os>`; the browser tests' results, on a failure, as
 `browser-<part>`, and the joined report as `browser-report`.
-A push or pull request that changes only notes (`docs/` but `docs/shortcuts.md`, `.ai/`,
-`.claude/`, `README.md`, `CLAUDE.md`) runs no CI.
+`main` waits for one job, `all checks`, which passes when every other job did.
+In a pull request of notes alone (`docs/` but `docs/shortcuts.md`, `.claude/`,
+`.tharabyte-factory/`, the issue templates, `README.md`, `CLAUDE.md`) the test
+jobs are skipped and it passes at once; merged, it starts no run on `main`.
 Every job's setup but the browser parts' (which run in their container) is
 `.github/actions/setup`: Linux packages, Go, Node, `npm ci`, the `wails3`
 CLI at the version `go.mod` pins, each job asking for what it needs.

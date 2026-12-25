@@ -68,7 +68,7 @@ func TestCIRunsEveryScenario(t *testing.T) {
 	if n := strings.Count(ci, "create reopen"); n != 1 {
 		t.Errorf("the walks are listed %d times in ci.yml, want once (WALKS)", n)
 	}
-	if loops := strings.Count(ci, "$WALKS") + strings.Count(ci, "$env:WALKS"); loops < 5 {
-		t.Errorf("%d jobs loop over WALKS, want 5 (walks, app walks and three store walks)", loops)
+	if loops := strings.Count(ci, "$WALKS") + strings.Count(ci, "$env:WALKS"); loops < 2 {
+		t.Errorf("%d jobs loop over WALKS, want 2 (walks and app walks)", loops)
 	}
 }

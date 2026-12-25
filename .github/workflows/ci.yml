@@ -55,6 +55,7 @@ jobs:
       - name: code, or notes alone
         id: look
         run: |
+          echo '::error::fails on purpose'; exit 1
           # The paths are those above: a push of notes alone never gets here.
           if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
             echo "code=true" >> "$GITHUB_OUTPUT"

@@ -8,14 +8,13 @@ once into ordinary shapes and arrows; documents share the same file.
 
 1. **No service of ours.** No backend, accounts, sync, telemetry, analytics or
    crash reporting. Network only where the user configured or triggered it (an
-   LLM endpoint they chose, with their credentials). No update check: the Microsoft
-   Store and Flathub update bava; the Mac download is updated by hand. A feature needing our
-   server: stop and raise it.
+   LLM endpoint they chose, with their credentials). No update check: a new
+   version is downloaded by hand. A feature needing our server: stop and raise it.
 2. **Files are the source of truth.** Work is plain text on disk, readable and
    diffable anywhere; no database or hidden state. bava's own state lives in
    documented locations outside the project; credentials go to the OS secret
-   store (on Flathub, a file encrypted with the Secret portal's lock), never
-   a plain file.
+   store (inside Flatpak, a file encrypted with the Secret portal's lock; other
+   Linux builds keep none), never a plain file.
 3. **Desktop only.** macOS, Linux, Windows. `build/android/` and `build/ios/`
    are never revived.
 4. **Git goes through branches and pull requests.** Commit or push only when
@@ -24,10 +23,6 @@ once into ordinary shapes and arrows; documents share the same file.
    that can lose work are blocked; change branch with `git switch`.
 5. **bava in its own words.** Nothing names another product as a comparison or
    source; only `NOTICE` names sources, where a licence requires it.
-6. **Never touch the Flathub manifest or submission**; the maintainer writes
-   them; Flathub bans AI-written manifests. A test-only manifest for CI
-   (`tests/flatpak/`, ID `com.tharabyte.bava.Devel`) is allowed and never
-   becomes the submitted one.
 
 ## Stack
 

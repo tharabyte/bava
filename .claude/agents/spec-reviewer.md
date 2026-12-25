@@ -16,8 +16,6 @@ modify files. Absence of evidence is a finding.
 - No remote fonts, icons or stylesheets; everything bundled.
 - **Own words** (CLAUDE.md 5): another product named as a comparison or
   source is a finding.
-- **Flathub** (CLAUDE.md 6): an agent change to `com.tharabyte.bava.*` is a
-  blocker.
 
 ## Files as truth
 - No document state in browser storage; UI conveniences only, in try/catch.

@@ -17,6 +17,14 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as $models from "./models.js";
 
 /**
+ * Build answers which bava this is: About shows it, and a reported issue
+ * names it.
+ */
+export function Build(): $CancellablePromise<$models.Build> {
+    return $Call.ByID(3007571366);
+}
+
+/**
  * Diagnostics returns a plain-text report for the user to copy: the build,
  * the platform, and the session's recent log lines, already redacted.
  */

@@ -429,7 +429,9 @@ func TestRemovingAModelWhoseSafeIsGoneSaysItsKeyMayStay(t *testing.T) {
 // awaySafe is there, and does not answer.
 type awaySafe struct{ noSafe }
 
-func (awaySafe) Get(string) (string, error) { return "", errors.New("no answer") }
+func (awaySafe) Get(string) (string, error) { return "", secrets.ErrNoAnswer }
+func (awaySafe) Set(string, string) error   { return secrets.ErrNoAnswer }
+func (awaySafe) Delete(string) error        { return secrets.ErrNoAnswer }
 
 // A safe that did not answer is not a key that is gone: adding the model
 // again would leave a second key in it.
@@ -438,5 +440,11 @@ func TestASafeThatDoesNotAnswerIsNotAMissingKey(t *testing.T) {
 	settings.OnlineModels = []config.OnlineModel{{ID: "m1", Service: "anthropic", Address: "https://example.invalid", Model: "x"}}
 	if got := s.CheckSavedKey("m1"); got.Problem != ProblemKeysAway {
 		t.Errorf("CheckSavedKey = %+v, want keysAway", got)
+	}
+	if got := s.AddOnline(config.OnlineModel{Name: "n"}, "sk"); got.Problem != ProblemKeysAway {
+		t.Errorf("AddOnline = %+v, want keysAway", got)
+	}
+	if got := s.RemoveOnline("m1"); got != ProblemKeysAway {
+		t.Errorf("RemoveOnline = %q, want keysAway: the key may be there", got)
 	}
 }

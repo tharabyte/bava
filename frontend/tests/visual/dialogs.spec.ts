@@ -412,7 +412,17 @@ for (const theme of THEMES) {
     test('About', async ({ page }) => {
       await openApp(page, theme);
       await menu(page, 'help.about');
+      await expect(openDialog(page)).toContainText('Version 1.0.0');
       await shotDialog(page, shot('dialogs', 'about', 'default', theme));
+    });
+
+    // The list itself changes with every package: its first lines, NOTICE, do not.
+    test('Licences', async ({ page }) => {
+      await openApp(page, theme);
+      await menu(page, 'help.about');
+      await openDialog(page).getByRole('button', { name: 'Licences' }).click();
+      await expect(page.locator('[data-licences]')).toContainText('Licensed under the Apache License');
+      await shotDialog(page, shot('dialogs', 'licences', 'default', theme));
     });
 
     test('an unexpected error', async ({ page }) => {

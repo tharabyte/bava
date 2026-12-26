@@ -145,6 +145,10 @@ CLI at the version `go.mod` pins, each job asking for what it needs.
 
 ## Trying a build, and what needs a person
 
+The downloads of a release come from the `release` workflow ([`setup.md`](setup.md),
+"Release"). It makes them without the walks' driver, installs each on its own
+system, and checks that it starts and stays open.
+
 Each CI run on `main` keeps `bava-macos-<commit>`, `bava-windows-<commit>` and
 `bava-linux-<commit>` under Artifacts for 14 days. For a branch, start the
 workflow `ci` on it by hand. They are unsigned: on macOS

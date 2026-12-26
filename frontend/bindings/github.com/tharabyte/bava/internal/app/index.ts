@@ -29,6 +29,7 @@ export {
 export type {
     AddResult,
     AttachmentList,
+    Build,
     CardDetails,
     CheckResult,
     ConnectResult,

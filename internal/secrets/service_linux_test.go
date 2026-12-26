@@ -484,8 +484,8 @@ func TestSecretServiceThatDoesNotAnswer(t *testing.T) {
 	safe.call = 100 * time.Millisecond
 	_, getErr := safe.Get("online:m1")
 	for call, err := range map[string]error{"Get": getErr, "Set": safe.Set("online:m1", "sk"), "Delete": safe.Delete("online:m1")} {
-		if err == nil || errors.Is(err, ErrNoSafe) || errors.Is(err, ErrNotFound) {
-			t.Errorf("%s: %v, want an error of its own", call, err)
+		if !errors.Is(err, ErrNoAnswer) || errors.Is(err, ErrNoSafe) {
+			t.Errorf("%s: %v, want ErrNoAnswer", call, err)
 		}
 	}
 }

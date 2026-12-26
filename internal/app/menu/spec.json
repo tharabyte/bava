@@ -246,6 +246,7 @@
         { "kind": "separator" },
         { "kind": "command", "id": "help.openLogs", "label": "Open Logs Folder" },
         { "kind": "command", "id": "help.copyDiagnostics", "label": "Copy Diagnostics" },
+        { "kind": "command", "id": "help.reportIssue", "label": "Report Issue" },
         { "kind": "separator", "platforms": ["windows", "linux"] },
         { "kind": "command", "id": "help.about", "label": "About bava", "platforms": ["windows", "linux"] }
       ]

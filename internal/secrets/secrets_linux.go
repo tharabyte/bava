@@ -335,6 +335,9 @@ func (o *openStore) answer(prompt dbus.ObjectPath) (dbus.Variant, error) {
 
 // storeError is a call's error as the callers of this package know it.
 func storeError(err error) error {
+	if errors.Is(err, context.DeadlineExceeded) {
+		return ErrNoAnswer
+	}
 	var e dbus.Error
 	if errors.As(err, &e) {
 		switch e.Name {

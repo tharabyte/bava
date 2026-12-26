@@ -337,7 +337,18 @@ func (s *ChatService) start(space, id string, run answer, draft chat.Draft) stri
 	// The system may ask the user to unlock the safe and wait for the answer,
 	// so the reply counts as running by now: Stop ends it, and nothing goes out.
 	if target.set.Online {
-		target.set.Key, problem = savedKey(s.opts.Keys, target.model)
+		type found struct{ key, problem string }
+		read := make(chan found, 1)
+		Go(s.opts.Logger, s.opts.EmitError, func() {
+			f := found{problem: ProblemKeysAway}
+			defer func() { read <- f }()
+			f.key, f.problem = savedKey(s.opts.Keys, target.model)
+		})
+		select {
+		case f := <-read:
+			target.set.Key, problem = f.key, f.problem
+		case <-ctx.Done():
+		}
 		if ctx.Err() != nil {
 			finish()
 			s.stopped(id)

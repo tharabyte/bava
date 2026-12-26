@@ -43,6 +43,7 @@ export const IN_SCREENS: Record<string, string> = {
   PdfOptions: 'dialogs',
   SpaceExportDialog: 'dialogs',
   ImportDialog: 'dialogs',
+  LicencesDialog: 'dialogs',
   ZipContents: 'dialogs',
   SaveTemplateDialog: 'dialogs',
   TemplatesDialog: 'dialogs',

@@ -322,6 +322,7 @@ The frontend's way into bava's own log. Nothing leaves the machine.
 | Method | Returns |
 |---|---|
 | `Report(entry)` | nothing. `entry` is `{level, kind, stack, source}`, **never the message** (it can quote input). Kind capped at 200 characters, stack at 8,000. At most 20 per 10 seconds; the dropped count is noted on the next report |
+| `Build()` | `{version, os}`: which bava this is and what it runs on, for About and a reported issue |
 | `Diagnostics(userAgent)` | text to copy: build, OS, webview, whether the last session ended unexpectedly, last 200 log lines, redacted |
 | `OpenLogsFolder()` | error message, empty on success |
 | `TakeNotices()` | pending notices, once: `{kind: "unexpectedExit" \| "webviewReloaded", session}` |

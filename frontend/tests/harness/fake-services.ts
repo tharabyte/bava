@@ -1192,6 +1192,9 @@ export function createFakes(first: FakeSpace = seedSpace()) {
       async TakeNotices() {
         return boot().notices ?? [];
       },
+      async Build() {
+        return { version: '1.0.0', os: 'darwin 26.1 (arm64)' };
+      },
       async Diagnostics(_userAgent: string) {
         return '';
       },

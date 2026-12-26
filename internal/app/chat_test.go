@@ -620,8 +620,10 @@ func TestStopWhileTheSafeAsksSendsNothing(t *testing.T) {
 	go func() { sent <- s.Send("/S", id, chat.Draft{Text: "hi"}) }()
 	<-safe.asking
 	s.Stop(id)
+	// Stopped at once, not when the question is answered.
+	problem := <-sent
 	close(safe.answer)
-	if problem := <-sent; problem != "" {
+	if problem != "" {
 		t.Errorf("Send = %q, want nothing: the user stopped it", problem)
 	}
 	waitIdle(t, s, id)

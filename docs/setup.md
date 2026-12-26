@@ -109,6 +109,27 @@ What they do on a computer:
   [`release-checklist.md`](release-checklist.md) lists where settings and logs
   are.
 
+## Release
+
+The version is in `build/config.yml`, `internal/app/version.go` and the
+packaging files; `go test .` fails while any of them differs. Its notes are
+`docs/releases/<version>.md`.
+
+1. Try the downloads: start the `release` workflow by hand (Actions ▸ release
+   ▸ Run workflow). It makes all five on their own systems, and leaves them on
+   the run's page for 14 days.
+2. Go through [`release-checklist.md`](release-checklist.md) on them.
+3. Tag the commit on `main` and push the tag:
+
+   ```
+   git tag v1.0.0
+   git push origin v1.0.0
+   ```
+
+   The workflow makes the downloads again and puts them, with their checksums
+   and the notes, in a draft release.
+4. Publish the draft on the repository's Releases page.
+
 ## Test
 
 The frontend's types, lint and unit tests:

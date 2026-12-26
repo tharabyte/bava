@@ -8,7 +8,7 @@ that could have gone another way, and says why it went this way.
 | Decision | Why |
 |---|---|
 | bava is licensed Apache-2.0 | It keeps MIT dependencies and store distribution open (bava is in no store today), and adds a patent grant and a trademark clause. |
-| bava is a download from its GitHub Releases on macOS, Windows and Linux, and is in no store | Every system gets a release from the same place. There is no updater or update check, so a new version is downloaded by hand. The Flatpak and MSIX packaging files and Flatpak's way of saving keys stay in the repository, unused by the downloads. |
+| bava is a download from its GitHub Releases on macOS, Windows and Linux, and is in no store | Every system gets a release from the same place. There is no updater or update check, so a new version is downloaded by hand. Flatpak's way of saving keys stays in the code, unused by the downloads. |
 | Replaced by the row above: bava ships through the Microsoft Store and Flathub, and on macOS as a download from GitHub Releases | All three cost nothing to publish, and the stores would have updated bava. |
 | Work reaches `main` through a branch and a pull request, merged once CI passes; a release is a version tag on `main` | `main` stays green, and every change has its CI run before it lands. |
 | Canvas code adapted from MIT-licensed sources keeps its attribution in `NOTICE` | That is the usual way to reuse such code; rewriting it would risk the canvas's most delicate parts for no gain. |

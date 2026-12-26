@@ -15,7 +15,7 @@ while IFS= read -r file; do
   file="${file#\"}" # git quotes a name with unusual letters in it
   case "$file" in
     docs/shortcuts.md) ;; # a unit test holds it to the menus
-    README.md | docs/releases/*) ;; # and these to the downloads made (release_test.go)
+    README.md) ;; # and this to the downloads made (release_test.go)
     docs/* | .claude/* | .tharabyte-factory/*) continue ;;
     .github/ISSUE_TEMPLATE/* | CLAUDE.md) continue ;;
   esac

@@ -19,7 +19,6 @@ on:
       - '**'
       - '!docs/**'
       - 'docs/shortcuts.md'
-      - 'docs/releases/**'
       - '!.claude/**'
       - '!.tharabyte-factory/**'
       - '!.github/ISSUE_TEMPLATE/**'

@@ -18,7 +18,7 @@
   ],
   "protectedFiles": ["com.tharabyte.bava."],
   "releaseSteps": [
-    "A person goes through docs/release-checklist.md on every package.",
-    "The maintainer adds the downloads for macOS, Windows and Linux to the GitHub release."
+    "Start the `release` workflow on `main` (Actions, release, Run workflow). It makes the downloads for macOS, Windows and Linux and adds them to the draft.",
+    "Go through docs/release-checklist.md on every download."
   ]
 }

@@ -324,7 +324,7 @@ that could have gone another way, and says why it went this way.
 | The Windows installer is for the current user, not for everyone on the computer | It needs no administrator, and neither does the next version. |
 | The Windows uninstaller deletes bava's own files by name, and its folder only when that is empty | The user picks the folder and may keep a Space in it. Settings and the window's own storage stay, as on macOS and Linux. |
 | Help ▸ Report Issue opens a new issue in the browser, with a template naming the version and the system | bava sends nothing itself: the user reads the words, adds to them and submits them, or does not. |
-| A version tag makes the downloads and a draft release; a person publishes it | Each system makes its own downloads, so no one needs all three, and nothing is public before a person has tried it. |
+| A release is drafted first, with its notes from `CHANGELOG.md`; a workflow adds the downloads to the draft, and publishing makes the tag | Each system makes its own downloads, so no one needs all three. Nothing is public before a person has tried exactly what will be published, not even the tag. |
 | The Linux downloads are made on the oldest Ubuntu bava supports | Made on a newer one, they could ask for a newer C library than an older system has. |
 | Each CI build on `main` is kept as a download for 14 days | The real app on real files, to try before a release. A pull request makes none: its walks package the app already. |
 | CI walks the app installed from its download on every system, never the bare program | It is what people run, and a fault in the installer or the package shows before a release. |

@@ -513,6 +513,9 @@ for (const theme of THEMES) {
       await menu(page, 'insert.d2Diagram');
       const code = openDialog(page).locator('.cm-content');
       await expect(code).toBeFocused();
+      // The preview the dialog opens with stays beside the error: waited for,
+      // as a fast machine would have replaced the code before it was drawn.
+      await expect(openDialog(page).locator('.bava-d2-diagram-preview svg').first()).toBeVisible();
       await page.keyboard.press('ControlOrMeta+a');
       // In one go, as a paste: typed, the editor would close the brace.
       await page.keyboard.insertText('api -> db\ndb: {\n  shape: cylinder\n');

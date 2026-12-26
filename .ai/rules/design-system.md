@@ -116,7 +116,7 @@ Toast, ToggleGroup. Build when a screen needs.
 | `BlockHandle` | + and grip left of a hovered block |
 | `CanvasControls` | Zoom readout and buttons |
 | `CanvasSection` | Settings ▸ Canvas (lives in `settings/`) |
-| `ConfirmDialog` | Fixed answers; dismiss is cancel; `tone: 'danger'`, optional `check` |
+| `ConfirmDialog` | Fixed answers; dismiss is cancel; `tone: 'danger'`, optional `files` (a list of paths) and `check` |
 | `Combobox` | A choice from a long list, found by typing: filters, marks the match, "n of total" (Combobox) |
 | `ContextMenu` | Menu at a point, nested (Menu); `within` inside a dialog; items can be `disabled` with a `note` under them; look in `styles/menus.scss` |
 | `DatePicker` | Calendar under a date chip, gives `YYYY-MM-DD` (DatePicker) |

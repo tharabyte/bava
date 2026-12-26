@@ -5,9 +5,9 @@
  * this rewrites, in each imported page, only the addresses that must change:
  * a picture, video or file that came in (now in `.bava/attachments`, maybe
  * under a numbered name), a picture from outside the import (copied in
- * first), and a page of the same import (which may have been numbered). A
- * link to anything else stays as written. Links are read with `pageLinks`,
- * the page's own reader, as moves are.
+ * first, once the user agreed), and a page of the same import (which may have
+ * been numbered). A link to anything else stays as written. Links are read
+ * with `pageLinks`, the page's own reader, as moves are.
  */
 import { addressOf, markFileKey, markFileOf, markPageKey, markPageOf, mediaKind, pageLinks } from '../docs/markdown';
 import { linkTo } from '../docs/links';
@@ -152,4 +152,75 @@ export async function importedText(
   let out = text;
   for (const [start, edit] of sorted) out = out.slice(0, start) + edit.with + out.slice(edit.end);
   return out === text ? null : out;
+}
+
+/** A picture or video from outside an import that is there, as `SpaceService.ImportOutside` finds it. */
+export type OutsideFile = {
+  /** Where the page's address leads. */
+  path: string;
+  /** Where the file really is, links followed: what the user is shown, and what is copied. */
+  file: string;
+  /** It is in what the user picked: nothing to ask. */
+  picked: boolean;
+};
+
+/** What addressing an import works on: the Space it went into, the files around it, and the user. */
+export type ImportIO = {
+  /** The Space's pages as they read now, by path. */
+  read(): Promise<Map<string, string>>;
+  /** Writes each page that still reads as `before`. */
+  write(edits: { path: string; before: string; after: string }[]): Promise<void>;
+  /** Which of these files from outside the import are there. */
+  find(paths: string[]): Promise<OutsideFile[]>;
+  /** One question for them all, by where they are; whether the user agreed. */
+  ask(files: string[]): Promise<boolean>;
+  /** Tells Go what the user agreed to: `attach` is refused anything else. */
+  agree(files: string[]): Promise<void>;
+  /** Copies a file into the attachments and gives its name, or null when bava could not. */
+  attach(file: string): Promise<string | null>;
+};
+
+/**
+ * Rewrites the imported pages' addresses where they must change. A picture or
+ * video from outside what the user picked is copied in only once they agreed;
+ * otherwise its address stays as written. All that needs no answer is written
+ * before the question: it can stay open for long, and bava be quit meanwhile.
+ */
+export async function addressImport(brought: ImportBrought, io: ImportIO): Promise<void> {
+  const rewrite = async (by: ImportBrought, attach: (path: string) => Promise<string | null>) => {
+    const texts = await io.read();
+    const edits: { path: string; before: string; after: string }[] = [];
+    for (const page of brought.pages) {
+      const before = texts.get(page.path);
+      const after = before === undefined ? null : await importedText(page, before, by, attach);
+      if (before !== undefined && after !== null) edits.push({ path: page.path, before, after });
+    }
+    if (edits.length > 0) await io.write(edits);
+  };
+
+  const wanted = new Set<string>();
+  await rewrite(brought, async (path) => {
+    wanted.add(path);
+    return null;
+  });
+  if (wanted.size === 0) return;
+
+  // What the import brought is addressed by now. Read again as an address from
+  // before it, `Goals 2.md` could be another page: only these files are looked for.
+  const outsideOnly = { ...brought, pages: [], attached: {} };
+  const copyIn = async (files: OutsideFile[]) => {
+    const at = new Map(files.map((f) => [f.path, f.file]));
+    if (at.size === 0) return;
+    await rewrite(outsideOnly, async (path) => {
+      const file = at.get(path);
+      return file === undefined ? null : io.attach(file);
+    });
+  };
+  const found = await io.find([...wanted]);
+  await copyIn(found.filter((f) => f.picked));
+  const unpicked = found.filter((f) => !f.picked);
+  const files = [...new Set(unpicked.map((f) => f.file))];
+  if (files.length === 0 || !(await io.ask(files))) return;
+  await io.agree(files);
+  await copyIn(unpicked);
 }

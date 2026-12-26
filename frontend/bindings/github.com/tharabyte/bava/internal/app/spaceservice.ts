@@ -24,6 +24,14 @@ import * as space$0 from "../space/models.js";
 import * as $models from "./models.js";
 
 /**
+ * AgreeOutside notes files the user agreed to have copied in, as
+ * ImportOutside named them: attach then takes these, and nothing beside them.
+ */
+export function AgreeOutside(files: string[] | null): $CancellablePromise<void> {
+    return $Call.ByID(2852158665, files);
+}
+
+/**
  * Apply runs one operation on a Space.
  */
 export function Apply(root: string, op: $models.Operation): $CancellablePromise<$models.OpResult> {
@@ -111,6 +119,17 @@ export function Forget(path: string): $CancellablePromise<void> {
  */
 export function Import(root: string, run: string, sources: string[] | null, into: string): $CancellablePromise<$models.ImportResult> {
     return $Call.ByID(3264950783, root, run, sources, into);
+}
+
+/**
+ * ImportOutside finds which of paths, the pictures and videos imported pages
+ * show that importing sources did not bring, are there, so the user can be
+ * asked about those outside what was picked. Nothing is copied. A link counts
+ * as what it leads to, and the import's limits hold there: only pictures and
+ * videos, and never from a hidden folder.
+ */
+export function ImportOutside(sources: string[] | null, paths: string[] | null): $CancellablePromise<$models.OutsideFile[] | null> {
+    return $Call.ByID(939113946, sources, paths);
 }
 
 /**

@@ -16,6 +16,7 @@ import type { Operation } from "../../bindings/github.com/tharabyte/bava/interna
 import { t } from "../i18n/t";
 import { newRun } from "../ipc/runs";
 import { spaceMessage } from "./space-helpers";
+import type { OutsideFile } from "./import-links";
 import type { TemplateRef } from "./templates";
 import type { Scene } from "../../bindings/github.com/tharabyte/bava/internal/format/models";
 import type { ImportPlan as GoImportPlan, ImportResult as GoImported } from "../../bindings/github.com/tharabyte/bava/internal/space/models";
@@ -106,6 +107,10 @@ export type SpaceIO = {
   importPlan(root: string, sources: string[], into: string): Promise<{ plan: GoImportPlan; error: string; code?: string }>;
   /** Imports as the run named `run`: `cancel(run)` stops it, and Go removes what it made. */
   import(root: string, run: string, sources: string[], into: string): Promise<{ result: GoImported; error: string; code?: string }>;
+  /** Which of `paths`, pictures and videos an import of `sources` did not bring, are there, and where each really is. */
+  importOutside(sources: string[], paths: string[]): Promise<OutsideFile[] | null>;
+  /** Tells Go the user agreed to have these copied in, by where they really are. */
+  agreeOutside(files: string[]): Promise<void>;
   /** Stops the run named `run`; its call then answers `cancelled`, once nothing it began is left. */
   cancel(run: string): Promise<void>;
   trash(
@@ -202,6 +207,8 @@ const overIPC: SpaceIO = {
   exportZip: (root, run, scope, out) => SpaceService.ExportZip(root, run, scope, out),
   importPlan: (root, sources, into) => SpaceService.ImportPlan(root, sources, into),
   import: (root, run, sources, into) => SpaceService.Import(root, run, sources, into),
+  importOutside: (sources, paths) => SpaceService.ImportOutside(sources, paths),
+  agreeOutside: (files) => SpaceService.AgreeOutside(files),
   cancel: (run) => SpaceService.Cancel(run),
   trash: (root) =>
     SpaceService.Trash(root) as unknown as ReturnType<SpaceIO["trash"]>,
@@ -475,17 +482,20 @@ export function createSpace(
      * Run an operation, then show the tree as it now is. `before` sees the
      * outcome ahead of the refresh, so the open page can follow a move before
      * anything else touches it; `refresh: false` skips re-reading, for an
-     * operation that changes the root itself.
+     * operation that changes the root itself; `root` is the Space it is for,
+     * when the user may have opened another since.
      */
     async apply(
       op: SpaceOp,
       options: {
         before?: (outcome: OpOutcome) => void | Promise<void>;
         refresh?: boolean;
+        root?: string;
       } = {},
     ): Promise<OpOutcome> {
-      if (!root) return { path: "", error: t("space.noneOpen") };
-      const result = await io.apply(root, op);
+      const at = options.root ?? root;
+      if (!at) return { path: "", error: t("space.noneOpen") };
+      const result = await io.apply(at, op);
       if (result.error) return { path: "", error: spaceMessage(result) };
       const outcome = {
         path: result.path,
@@ -503,11 +513,12 @@ export function createSpace(
     /**
      * Every page in the Space, with its text when `withText` is set. Null when
      * they could not be read: not knowing is not "no pages", which would mark
-     * every link to a page missing.
+     * every link to a page missing. `at` is the Space to read, when the user
+     * may have opened another since.
      */
-    async index(withText: boolean): Promise<IndexPage[] | null> {
-      if (!root) return [];
-      const result = await io.index(root, withText).catch(() => null);
+    async index(withText: boolean, at: string | null = root): Promise<IndexPage[] | null> {
+      if (!at) return [];
+      const result = await io.index(at, withText).catch(() => null);
       if (!result || result.error) return null;
       return result.pages ?? [];
     },
@@ -560,6 +571,11 @@ export function createSpace(
       );
       return { done, cancel: () => void io.cancel(run) };
     },
+
+    /** Which pictures and videos the imported pages show from outside the import are there, and where. */
+    importOutside: async (sources: string[], paths: string[]): Promise<OutsideFile[]> => (await io.importOutside(sources, paths)) ?? [],
+    /** The user agreed to have these files copied in, as `importOutside` named them. */
+    agreeOutside: (files: string[]) => io.agreeOutside(files),
 
     /** Starts writing the Markdown zip of `scope` to `out`; `cancel` stops it, leaving nothing there. */
     startExportZip(scope: ZipScope, out: string): RunningZip {

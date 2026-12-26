@@ -312,7 +312,8 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           webview: 'true'
-          packages: xvfb imagemagick fonts-dejavu-core file
+          # `file` and ibus-gtk4 are for the AppImage (docs/setup.md).
+          packages: xvfb imagemagick fonts-dejavu-core file ibus-gtk4
           userns: 'true'
           install: 'false'
           wails: 'true'
@@ -419,7 +420,7 @@ jobs:
           path: |
             ${{ runner.temp }}/smoke-out/
             ${{ runner.temp }}/appimage-out/
-            ~/Library/Logs/bava/
+            ${{ runner.os == 'macOS' && '~/Library/Logs/bava/' || '' }}
           if-no-files-found: warn
           retention-days: 14
 

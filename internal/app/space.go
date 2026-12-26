@@ -40,8 +40,8 @@ type SpaceServiceOptions struct {
 	Folders *OpenedFolders
 	// Fetch reads a web page's details for a card; nil is web.Fetch.
 	Fetch func(ctx context.Context, address string, pictures bool) (web.Details, error)
-	// Access learns what the user picks, so an import reads nothing else;
-	// nil keeps nothing and refuses nothing.
+	// Access learns what the user picks, so an import reads and attach
+	// copies nothing else; nil keeps nothing and refuses nothing.
 	Access *access.Store
 	// Progress hears how far a long task has got; nil hears nothing. The
 	// app sends each step to the page as a ProgressEvent.
@@ -102,7 +102,8 @@ type Operation struct {
 	// Edits are relink's pages: each written only if it still reads as
 	// Before.
 	Edits []PageEdit `json:"edits"`
-	// Source is the file attach copies in, from anywhere on disk.
+	// Source is the file attach copies in, from anywhere on disk: one the
+	// user chose, or agreed to (AgreeOutside).
 	Source string `json:"source"`
 	// Data is what attachData saves, in base64, under Name.
 	Data string `json:"data"`
@@ -257,7 +258,12 @@ func (s *SpaceService) Apply(root string, op Operation) OpResult {
 	case "setPageWidth":
 		err = sp.SetPageWidth(op.Width)
 	case "attach":
-		res.Name, err = sp.Attach(op.Source)
+		// A page cannot have bava read a file the user never picked.
+		if s.options.Access != nil && !s.options.Access.Copyable(op.Source) {
+			err = fmt.Errorf("%s was not chosen: %w", op.Source, space.ErrOutside)
+		} else {
+			res.Name, err = sp.Attach(op.Source)
+		}
 	case "attachData":
 		var data []byte
 		if data, err = base64.StdEncoding.DecodeString(op.Data); err == nil {

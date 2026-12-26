@@ -19,7 +19,7 @@ import {
   ofType,
   onScreen,
   statusMessage,
-  emit,
+  dropFiles,
   SPACE,
   openCanvas,
   openKinds,
@@ -1600,7 +1600,7 @@ test.describe('pictures added to the canvas', () => {
     // The window sends a drop only over an element marked to take one.
     await expect(page.locator('.canvas-region')).toHaveAttribute('data-file-drop-target');
     const spot = await onScreen(page, { x: 300, y: 200 });
-    await emit(page, 'files:dropped', { paths: ['/Users/you/Pictures/logo.png', '/Users/you/notes.pdf'], x: spot.x, y: spot.y });
+    await dropFiles(page, ['/Users/you/Pictures/logo.png', '/Users/you/notes.pdf'], spot);
     await expect.poll(async () => (await pictures(page)).length).toBe(1);
     const [picture] = await pictures(page);
     expect(picture.file).toBe('logo.png');

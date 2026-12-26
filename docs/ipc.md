@@ -20,9 +20,25 @@ dialog returns an empty path, not an error.
 (`internal/access`). A file card's file outside the opened folders is read or
 opened only when it, or a folder holding it, was chosen this way: its card
 says `outside` until then, and opening it asks with the system's dialog. An
-import refuses a source that was not chosen. Nothing is written, so a new
-launch starts with nothing chosen. `ChatService.Pick` keeps its picks in a
-list of its own.
+import refuses a source that was not chosen, and `attach` refuses (`outside`) a
+file that was neither chosen nor agreed to. For `attach`, a file is in a chosen
+folder only when it really is there: a link in that folder leading out of it is
+refused, while a link the user picked itself is a choice of what it leads to.
+Nothing is written, so a new launch starts with nothing chosen.
+`ChatService.Pick` keeps its picks in a list of its own.
+
+**A picture from outside an import is copied in only once the user agrees.**
+An imported page can show a picture or video that did not come in with it: one
+elsewhere on the disk, beside a page picked on its own, or behind a link. Once
+the pages are in, the frontend first writes every address that needs no answer
+(`relink`), so quitting later leaves those working. It then asks
+`ImportOutside` which of these files are there, shows the user those outside
+what was picked, by where they really are, in one question for them all, and
+passes a yes to `AgreeOutside`. `attach` then takes exactly those files:
+nothing beside them, and they do not count as chosen for a file card or an
+import. A second `relink`, from the pages as they read by then, writes the
+addresses that lead to them. On a no nothing is copied and those addresses stay
+as written.
 
 **Long tasks are stopped by name.** `Import`, `ExportZip` and `SpacePDF`
 take a `run`, a random name the frontend gives the task, so it stays unique
@@ -167,6 +183,8 @@ A Space on disk (`docs/file-format.md`, "Spaces"), changed through one
 | `ExportZip(root, run, scope, out)` | `Problem`: writes that zip to `out` via a temporary file renamed into place, sending `progress` (`task: "zip"`). `Cancel(run)` leaves nothing at `out`, `code` `cancelled` |
 | `ImportPlan(root, sources, into)` | `ImportPlanResult`: `plan` (`into`; `origins`, each pick's `path` and the `root` its entries' `from` start in, `""` for a zip; `entries`, each `kind` (`page`, `folder`, `file`, `template`), `origin`, `from`, `entry` (its path in a zip), `to` (a path in the Space, a file's name for the attachments, a template's path under the templates folder) and `size`; `renames` (`from`, `to`) for what is numbered to keep both, names inside what comes in that differ only in case included; `skipped`, what stays behind because a Space cannot hold its name, by its path in its pick, a folder once (never what is hidden or a link); `pages`, `files`, `templates`, `bytes`). `sources`: pages, folders or zips the user picked, refused (`outside`) if not; anything else is `notImport`. A folder comes in whole, pages land in `into`, a zip keeps its folders; hidden files, links (a linked `.bava` or its folders too) and names a Space cannot hold as they are (one it would trim) stay behind, while a page or folder picked by such a name lands under the name the Space holds; a zip's file at its top goes to the attachments; a Space's or bava zip's attachments and templates come, never its settings or Trash. Writes nothing |
 | `Import(root, run, sources, into)` | `ImportResult`: `result` (`plan` as carried out, `pages` written with their `path`, `origin` and `from`, `attached` mapping `"<origin>:<from>"` to the attachment each file became). Planned afresh, so a name taken since is numbered, never overwritten. Pages byte for byte; identical bytes reuse an attachment. Sends `progress` (`task: "import"`). `Cancel(run)` removes what it made, folders it made included, and the result's `code` is `cancelled` |
+| `ImportOutside(sources, paths)` | `[]OutsideFile`: which of `paths` (whole paths imported pages show that the import of `sources` did not bring) are there, each with its `path` as asked, `file`, where it really is with links followed, and `picked` when that is in one of `sources`, so nothing has to be asked. Only pictures and videos, never in a hidden folder, both judged by `file`; the rest are left out. Copies nothing |
+| `AgreeOutside(files)` | nothing: the user agreed to have these copied in, each a `file` that `ImportOutside` gave; until bava quits, `attach` takes them. Anything `ImportOutside` would leave out, or a link, is ignored |
 | `Cancel(run)` | nothing: stops the `Import`, `ExportZip` or `SpacePDF` named `run`, now or as it starts; that call answers `cancelled` |
 | `Trash(root)` | `TrashList`: items (`id`, `path`, `kind`, `deletedAt`, `size`) and total size |
 | `ChooseFolder(title, near)` | `DialogResult`: native folder picker (can make a folder), opening at `near` or the nearest folder above it still there; empty when cancelled |
@@ -181,7 +199,7 @@ A Space on disk (`docs/file-format.md`, "Spaces"), changed through one
 | `createPage`, `createFolder`, `rename`, `duplicate`, `trash`, `restore`, `deleteForever`, `emptyTrash`, `renameSpace`, `setPageWidth` | as named: `createPage` and `createFolder` take `folder` and `name`; `rename` takes `path` and `name`; `duplicate` and `trash` take `path`; `restore` and `deleteForever` take the Trash item's `id`; `renameSpace` takes `name`; `setPageWidth` takes `width`; `emptyTrash` takes nothing |
 | `move` | `path` moved into `folder` at `index` (-1 for the end) |
 | `relink` | `edits`: each page's `path`, `before`, `after`; a page is written only if it still reads as `before`; `missed` lists the rest |
-| `attach`, `attachData` | `source` (any file, by its whole path; a relative one is refused) copied into `.bava/attachments`, or `data` (base64) saved as `name` or `Pasted image <date> <time>.png` |
+| `attach`, `attachData` | `source` (any file, by its whole path; a relative one is refused, and one the user neither chose nor agreed to is `outside`) copied into `.bava/attachments`, or `data` (base64) saved as `name` or `Pasted image <date> <time>.png` |
 | `renameAttachment`, `trashAttachment` | `attachment` renamed to `name` (extension kept), or to the Trash (back with `restore`) |
 | `savePicture` | a canvas embed's picture, `data` in base64: saved under `name`, numbered when taken, never sharing a file with the same bytes; with `replace`, written to `name` itself (made if gone, untouched if identical). Returns the name used |
 | `deleteSpaceData` | deletes `.bava` for good (Trash included); pages in the Space's folders kept; a `.bava` that is a link is `throughLink` |

@@ -73,7 +73,7 @@ export type Boot = {
   settings?: Record<string, unknown>;
   /** What Go tells the page once at launch: the last session ended unexpectedly, or the window was reloaded. */
   notices?: { kind: string; session: string }[];
-  /** Folders a sandbox no longer lets bava reach at launch. */
+  /** Folders that are not there at launch. */
   lost?: string[];
   /** The password safe's keys no longer open on this computer, until forgotten. */
   keysLost?: boolean;
@@ -556,7 +556,7 @@ export function createFakes(first: FakeSpace = seedSpace()) {
     pdfs,
     spacePdfs,
     faults,
-    /** Paths a sandbox no longer lets bava reach. */
+    /** Paths that are not there. */
     lost: [...(boot().lost ?? [])] as string[],
     /** Where each folder dialog was asked to open, in order. */
     chosenNear: [] as string[],
@@ -850,7 +850,7 @@ export function createFakes(first: FakeSpace = seedSpace()) {
       async Forget(path: string) {
         harness.forgotten.push(path);
       },
-      // Everything is reachable unless a test marks it lost.
+      // Everything is there unless a test marks it lost.
       async Reachable(paths: string[]) {
         return paths.map((p) => !harness.lost.includes(p));
       },

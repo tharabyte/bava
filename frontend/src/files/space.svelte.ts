@@ -627,7 +627,7 @@ export function createSpace(
       return result.error ? spaceMessage(result) : "";
     },
     chooseFolder: (title: string, near = '') => io.chooseFolder(title, near),
-    /** Whether bava may reach each path now (a sandbox may have forgotten it). */
+    /** Whether each path is there now. */
     reachable: (paths: string[]) => io.reachable(paths),
 
     /** Make a new folder named `name` in `parent`, ready to open as a Space. */

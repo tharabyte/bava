@@ -8,7 +8,7 @@ that could have gone another way, and says why it went this way.
 | Decision | Why |
 |---|---|
 | bava is licensed Apache-2.0 | It keeps MIT dependencies and store distribution open (bava is in no store today), and adds a patent grant and a trademark clause. |
-| bava is a download from its GitHub Releases on macOS, Windows and Linux, and is in no store | Every system gets a release from the same place. There is no updater or update check, so a new version is downloaded by hand. The Flatpak and MSIX code stays in the repository, unused by the downloads. |
+| bava is a download from its GitHub Releases on macOS, Windows and Linux, and is in no store | Every system gets a release from the same place. There is no updater or update check, so a new version is downloaded by hand. The Flatpak and MSIX packaging files and Flatpak's way of saving keys stay in the repository, unused by the downloads. |
 | Replaced by the row above: bava ships through the Microsoft Store and Flathub, and on macOS as a download from GitHub Releases | All three cost nothing to publish, and the stores would have updated bava. |
 | Work reaches `main` through a branch and a pull request, merged once CI passes; a release is a version tag on `main` | `main` stays green, and every change has its CI run before it lands. |
 | Canvas code adapted from MIT-licensed sources keeps its attribution in `NOTICE` | That is the usual way to reuse such code; rewriting it would risk the canvas's most delicate parts for no gain. |
@@ -46,6 +46,7 @@ that could have gone another way, and says why it went this way.
 | Tag commands (rename, merge, delete) rewrite only the pages' `tags` key | Nothing else in a page changes. |
 | Preferences live in the platform config folder | They are bava's state, not the user's work; an unreadable or bad value falls back to its default, value by value. |
 | Recent Spaces and files stay in browser storage | A convenience, not work product: losing them costs a click. |
+| What the user chose is remembered until bava quits, and never written | No download runs in a sandbox, so nothing has to be regained at the next launch; the list holds file cards and imports to what the user chose. An `access.json` an earlier sandboxed build left is ignored, not deleted. |
 | Autosave is off by default | Writing to someone's files unasked is their choice. Modes: `off`, `afterDelay` (1000 ms, 200 to 60000), `onFocusChange`. |
 | Autosave never writes an untitled document | That would need a save dialog or an invented path. |
 | A conflict, or a save Go refuses, pauses autosave without a prompt | A dialog mid-sentence is worse. The status bar says why, and a manual save resumes. |

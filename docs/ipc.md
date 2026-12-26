@@ -16,11 +16,13 @@ permission, malformed block, bad D2) comes back in the result's `error`. A
 returned Go `error` means the request itself was malformed. Cancelling a
 dialog returns an empty path, not an error.
 
-**Every path the user picks or drops is kept** for a sandbox
-(`internal/access`): Flatpak's, or the Mac sandbox (not shipped; kept so a
-sandboxed build still works). So bava can reach it again;
-`SpaceService.Reachable` says whether a path opens now. `ChatService.Pick`
-is the exception: its picks are readable only until bava quits.
+**Every path the user picks or drops is remembered until bava quits**
+(`internal/access`). A file card's file outside the opened folders is read or
+opened only when it, or a folder holding it, was chosen this way: its card
+says `outside` until then, and opening it asks with the system's dialog. An
+import refuses a source that was not chosen. Nothing is written, so a new
+launch starts with nothing chosen. `ChatService.Pick` keeps its picks in a
+list of its own.
 
 **Long tasks are stopped by name.** `Import`, `ExportZip` and `SpacePDF`
 take a `run`, a random name the frontend gives the task, so it stays unique
@@ -168,8 +170,8 @@ A Space on disk (`docs/file-format.md`, "Spaces"), changed through one
 | `Cancel(run)` | nothing: stops the `Import`, `ExportZip` or `SpacePDF` named `run`, now or as it starts; that call answers `cancelled` |
 | `Trash(root)` | `TrashList`: items (`id`, `path`, `kind`, `deletedAt`, `size`) and total size |
 | `ChooseFolder(title, near)` | `DialogResult`: native folder picker (can make a folder), opening at `near` or the nearest folder above it still there; empty when cancelled |
-| `Reachable(paths)` | `[]bool`: whether bava may reach each path now |
-| `Forget(path)` | nothing: drops the folder grant kept for `path` as the user removes it from the recent list; inside a sandbox a later launch cannot reach it until it is picked again. Nothing kept is not a failure |
+| `Reachable(paths)` | `[]bool`: whether each path is there now; it grants nothing |
+| `Forget(path)` | nothing: takes back the folder grant for `path` as the user removes it from the recent list, until it is picked again. Nothing to forget is not a failure |
 | `Reveal(root, path)` | `Problem` (`error`, `code`), empty on success: the Space folder, or an item selected in it (an attachment as `.bava/attachments/<name>`; other hidden paths refused); `revealUnavailable` with no file manager |
 
 `Apply` operations (`op.kind`, with its fields):

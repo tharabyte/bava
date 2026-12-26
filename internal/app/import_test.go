@@ -20,16 +20,11 @@ func importing(t *testing.T, progress func(app.Progress)) (*app.SpaceService, sp
 	if err != nil {
 		t.Fatal(err)
 	}
-	grants, err := access.Open(filepath.Join(t.TempDir(), "access.json"), access.None{})
-	if err != nil {
-		t.Fatal(err)
-	}
+	grants := access.New()
 	src := t.TempDir()
 	testutil.WriteTree(t, src, map[string]string{"Notes/A.md": "# A\n", "Notes/B.md": "# B\n"})
 	notes := filepath.Join(src, "Notes")
-	if err := grants.Allow(notes); err != nil {
-		t.Fatal(err)
-	}
+	grants.Allow(notes)
 	return app.NewSpaceService(app.SpaceServiceOptions{Access: grants, Progress: progress}), s, notes
 }
 
@@ -94,10 +89,7 @@ func TestACancelledImportSaysSoOnceUndone(t *testing.T) {
 }
 
 func TestTheImportPickerOffersPagesAndZipsAndKeepsThePick(t *testing.T) {
-	grants, err := access.Open(filepath.Join(t.TempDir(), "access.json"), access.None{})
-	if err != nil {
-		t.Fatal(err)
-	}
+	grants := access.New()
 	picked := filepath.Join(t.TempDir(), "Export.zip")
 	var asked string
 	svc := app.NewFileService(app.FileServiceOptions{Access: grants, ChooseFiles: func(kind string) ([]string, error) {

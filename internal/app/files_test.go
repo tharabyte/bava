@@ -301,10 +301,7 @@ func TestAFileOutsideTheSpaceIsAskedForOnce(t *testing.T) {
 	deal := filepath.Join(parent, "Contracts", "deal.pdf")
 	folders := app.NewOpenedFolders()
 	folders.Allow(root)
-	grants, err := access.Open(filepath.Join(t.TempDir(), "access.json"), access.None{})
-	if err != nil {
-		t.Fatal(err)
-	}
+	grants := access.New()
 	var asked []string
 	answer := ""
 	var opened []string

@@ -96,10 +96,9 @@ export function FetchCard(root: string, address: string): $CancellablePromise<$m
 }
 
 /**
- * Forget drops the folder grant kept for path, as the user removes it from
- * the recent list: inside a sandbox a later launch cannot reach it until it is
- * picked again. Nothing to forget is not a failure; a grant that cannot be
- * dropped is logged and stays.
+ * Forget takes back the folder grant for path, as the user removes it from
+ * the recent list: bava reads nothing in it by that choice until it is picked
+ * again. Nothing to forget is not a failure.
  */
 export function Forget(path: string): $CancellablePromise<void> {
     return $Call.ByID(866927171, path);
@@ -147,9 +146,8 @@ export function Open(dir: string): $CancellablePromise<$models.SpaceInfo> {
 }
 
 /**
- * Reachable reports, for each path, whether bava may reach it now: inside a
- * sandbox only what the user allowed, elsewhere whatever exists.
- * The start screen and the switcher mark a recent Space that cannot be.
+ * Reachable reports, for each path, whether it is there now.
+ * The start screen and the switcher mark a recent Space that is not.
  */
 export function Reachable(paths: string[] | null): $CancellablePromise<boolean[] | null> {
     return $Call.ByID(2745398921, paths);

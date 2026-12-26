@@ -9,27 +9,12 @@ import (
 	"github.com/tharabyte/bava/internal/app"
 )
 
-// sandbox stands in for a sandbox: a path is the token.
-type sandbox struct{}
-
-func (sandbox) Sandboxed() bool                        { return true }
-func (sandbox) Keep(path string) ([]byte, error)       { return []byte(path), nil }
-func (sandbox) Restore(t []byte) (string, bool, error) { return string(t), false, nil }
-
-func sandboxed(t *testing.T) *access.Store {
-	t.Helper()
-	s, err := access.Open(filepath.Join(t.TempDir(), "access.json"), sandbox{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return s
-}
-
-// Whatever the user picks through a dialog is kept, so a later launch may
-// reach it inside a sandbox.
-func TestWhatTheUserPicksIsKept(t *testing.T) {
-	grants := sandboxed(t)
+// Whatever the user picks through a dialog, or drops, is granted: bava may
+// read it until it quits.
+func TestWhatTheUserPicksIsGranted(t *testing.T) {
+	grants := access.New()
 	folder, file, saved := t.TempDir(), filepath.Join(t.TempDir(), "logo.png"), filepath.Join(t.TempDir(), "Plan.pdf")
+	dropped := filepath.Join(t.TempDir(), "Notes.md")
 	spaces := app.NewSpaceService(app.SpaceServiceOptions{Access: grants, ChooseFolder: func(string) (string, error) { return folder, nil }})
 	files := app.NewFileService(app.FileServiceOptions{
 		Access:      grants,
@@ -39,27 +24,25 @@ func TestWhatTheUserPicksIsKept(t *testing.T) {
 	spaces.ChooseFolder("Open Space", "")
 	files.ChooseMedia("image")
 	files.ChooseFileToSave("Plan.pdf")
-	for _, p := range []string{folder, file, saved} {
-		if !grants.Reachable(p) {
-			t.Errorf("%s was not kept", p)
+	app.AllowDropped(grants, []string{dropped})
+	for _, p := range []string{folder, file, saved, dropped} {
+		if !grants.Granted(p) {
+			t.Errorf("%s was not granted", p)
 		}
 	}
 }
 
-// The frontend asks which recent Spaces can be opened.
+// The frontend asks which recent Spaces can be opened: those still there.
+// Asking grants nothing.
 func TestWhichPathsAreReachable(t *testing.T) {
-	grants := sandboxed(t)
-	open := t.TempDir()
-	if err := grants.Allow(open); err != nil {
-		t.Fatal(err)
-	}
-	got := app.NewSpaceService(app.SpaceServiceOptions{Access: grants}).Reachable([]string{open, t.TempDir()})
+	grants := access.New()
+	there := t.TempDir()
+	got := app.NewSpaceService(app.SpaceServiceOptions{Access: grants}).Reachable([]string{there, filepath.Join(there, "gone")})
 	if len(got) != 2 || !got[0] || got[1] {
 		t.Errorf("reachable = %v; want [true false]", got)
 	}
-	// Without a store, whatever exists is reachable.
-	if got := app.NewSpaceService(app.SpaceServiceOptions{}).Reachable([]string{open, "/no/such/folder"}); !got[0] || got[1] {
-		t.Errorf("without a store: %v", got)
+	if grants.Granted(there) {
+		t.Error("asking whether a folder is there granted it")
 	}
 }
 
@@ -79,41 +62,31 @@ func TestAFolderDialogStartsAtTheNearestPlaceStillThere(t *testing.T) {
 	}
 }
 
-// Removing a Space from the recent list forgets the folder grant kept for
-// it: a later launch cannot reach it until the user picks it again.
+// Removing a Space from the recent list takes back its folder's grant: bava
+// cannot read files in it until the user picks it again.
 func TestRemovingASpaceForgetsItsGrant(t *testing.T) {
-	state := filepath.Join(t.TempDir(), "access.json")
-	grants, err := access.Open(state, sandbox{})
-	if err != nil {
-		t.Fatal(err)
-	}
+	grants := access.New()
 	dir := t.TempDir()
-	if err := grants.Allow(dir); err != nil {
-		t.Fatal(err)
-	}
+	grants.Allow(dir)
 	app.NewSpaceService(app.SpaceServiceOptions{Access: grants}).Forget(dir)
-	again, err := access.Open(state, sandbox{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if again.Reachable(dir) {
+	if grants.Granted(dir) {
 		t.Error("the grant of a removed Space was kept")
 	}
 	// Without a store there is nothing to forget, and nothing fails.
 	app.NewSpaceService(app.SpaceServiceOptions{}).Forget(dir)
 }
 
-// The file the user picks to open is answered and kept, so a later launch
-// may reach it inside a sandbox; a failed dialog says why and keeps nothing.
-func TestTheFileChosenToOpenIsKept(t *testing.T) {
-	grants := sandboxed(t)
+// The file the user picks to open is answered and granted; a failed dialog
+// says why and grants nothing.
+func TestTheFileChosenToOpenIsGranted(t *testing.T) {
+	grants := access.New()
 	picked := filepath.Join(t.TempDir(), "Plan.md")
 	files := app.NewFileService(app.FileServiceOptions{Access: grants, ChooseOpen: func() (string, error) { return picked, nil }})
 	if got := files.ChooseFileToOpen(); got.Error != "" || got.Path != picked {
 		t.Fatalf("ChooseFileToOpen = %+v", got)
 	}
-	if !grants.Reachable(picked) {
-		t.Errorf("%s was not kept", picked)
+	if !grants.Granted(picked) {
+		t.Errorf("%s was not granted", picked)
 	}
 	failed := app.NewFileService(app.FileServiceOptions{Access: grants, ChooseOpen: func() (string, error) { return "", errors.New("no dialog") }})
 	if got := failed.ChooseFileToOpen(); got.Error != "no dialog" || got.Path != "" {

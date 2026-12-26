@@ -47,8 +47,8 @@ type FileServiceOptions struct {
 	Open func(path string) error
 	// Reveal shows a file in its folder; nil uses the platform's file manager.
 	Reveal func(path string) error
-	// Access keeps what the user picks, for a sandbox; nil keeps
-	// nothing.
+	// Access learns what the user picks, so a file card's file outside the
+	// opened folders is read only once chosen; nil keeps nothing.
 	Access *access.Store
 	// ChooseFile answers the dialog asking for a file outside the opened
 	// folder, as ChooseFiles does the media picker. Nil shows the native one.

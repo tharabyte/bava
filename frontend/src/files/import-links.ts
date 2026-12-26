@@ -86,8 +86,8 @@ const escapeAttr = (text: string) => text.replace(/&/g, '&amp;').replace(/"/g, '
 /**
  * The imported page's text with its addresses rewritten, or null when none
  * has to change. `attach` copies a file from outside the import into the
- * attachments and gives its name, or null when bava cannot reach it (inside
- * a sandbox): that address then stays as written.
+ * attachments and gives its name, or null when bava cannot reach it: that
+ * address then stays as written.
  */
 export async function importedText(
   page: ImportBrought['pages'][number],

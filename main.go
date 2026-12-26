@@ -10,7 +10,6 @@ import (
 	"io/fs"
 	"log/slog"
 	"os"
-	"path/filepath"
 	"runtime"
 	"sync/atomic"
 
@@ -43,9 +42,6 @@ var assets embed.FS
 const recentLogLines = 40
 
 func main() {
-	// Inside the Mac sandbox, temporary files belong in its container,
-	// whatever the launcher passed down. Before anything makes one.
-	tempErr := access.UseContainerTemp()
 	// Logging starts first, so everything after it (including Wails' own
 	// errors, which a release build would otherwise discard) is kept.
 	// It never fails: without a usable folder the session simply records nothing.
@@ -53,9 +49,6 @@ func main() {
 	// bava's own packages log through slog's default logger, so it must be
 	// the session's too.
 	slog.SetDefault(session.Logger)
-	if tempErr != nil {
-		slog.Warn("the sandbox's temporary folder could not be used")
-	}
 
 	// Set once the application exists. Wails may call these closures from its
 	// own goroutines during New, so the pointer is atomic and checked.
@@ -89,8 +82,9 @@ func main() {
 	folders := app.NewOpenedFolders()
 	// The import, zip or PDF under way that the page can stop.
 	runs := app.NewRuns()
-	// What the user allowed bava to reach, kept for a sandbox.
-	grants := openGrants()
+	// What the user chose since bava started: file cards and imports read
+	// nothing else outside the opened folders.
+	grants := access.New()
 	menus := app.NewMenuService()
 	// The agent plug's questions to the page: what only the page knows.
 	asker := agent.NewAsker(func(a agent.Ask) bool {
@@ -272,20 +266,6 @@ type pickers struct {
 	chooseSave   func(suggestedName string) (string, error)
 	// pdfFailed shows the end-to-end run why a PDF failed.
 	pdfFailed func(error)
-}
-
-// openGrants opens the grants kept beside the settings. One that cannot be
-// read starts empty: the user is asked for folders again, nothing worse.
-func openGrants() *access.Store {
-	path := ""
-	if settings, err := config.Path(); err == nil {
-		path = filepath.Join(filepath.Dir(settings), "access.json")
-	}
-	grants, err := access.Open(path, access.ForSystem())
-	if err != nil {
-		slog.Warn("access grants unreadable; starting empty")
-	}
-	return grants
 }
 
 // appFiles are the frontend's built files, as the app serves them: the

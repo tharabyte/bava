@@ -271,12 +271,6 @@
     </div>
     {#if onlineModels.length > 0}<p class="hint">{t('settings.ai.online.agreed')}</p>{/if}
     {#if !online.kept}<p class="hint">{t('settings.ai.online.notKept')}</p>{/if}
-    {#if online.keysLost}
-      <p class="hint problem" role="alert" data-keys-lost>{t('settings.ai.online.keysLost')}</p>
-      <div class="row">
-        <button type="button" class="bava-button" data-forget-keys onclick={() => void online.forgetSavedKeys()}>{t('settings.ai.online.forgetKeys')}</button>
-      </div>
-    {/if}
     {#if online.problem}<p class="hint problem" role="alert" data-online-problem={online.problem}>{problemText(online.problem)}</p>{/if}
   {:else}
     {@const form = online.form}

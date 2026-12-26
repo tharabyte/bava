@@ -2,7 +2,6 @@ package secrets
 
 import (
 	"errors"
-	"runtime"
 	"testing"
 )
 
@@ -45,6 +44,3 @@ func roundTrip(t *testing.T, safe Safe) {
 func TestMemoryRoundTrip(t *testing.T) {
 	roundTrip(t, NewMemory())
 }
-
-// runtimeCanCheckModes: Windows has no Unix file modes to compare.
-func runtimeCanCheckModes() bool { return runtime.GOOS != "windows" }

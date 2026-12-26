@@ -578,16 +578,18 @@ func TestConsentWithdrawnAsAReplyStartsSendsNothing(t *testing.T) {
 	}
 }
 
-// A chat with an online model whose saved key no longer opens says so, and
-// sends nothing.
-func TestAChatWithKeysThatNoLongerOpenSaysSo(t *testing.T) {
+// A chat with an online model whose key is in a safe that stayed locked says
+// so, and sends nothing.
+func TestAChatWithALockedKeySaysSo(t *testing.T) {
 	address, _ := wordsApp(t, true, "never")
 	settings := onlineSettings(address)
+	safe := lockedSafe{secrets.NewMemory()}
+	_ = safe.Memory.Set(keyName(settings.ActiveModel), "sk")
 	h := &heard{}
 	s := NewChatService(ChatServiceOptions{Store: chat.Store{Dir: t.TempDir()}, Settings: func() config.Settings { return settings },
-		Keys: NewKeys(&lostSafe{lost: true, values: map[string]string{}}), Emit: h.emit, Claims: agent.NewClaims(nil)})
-	if problem := s.Send("/S", s.New(), chat.Draft{Text: "hi"}); problem != ProblemKeysLost {
-		t.Fatalf("Send = %q, want %q", problem, ProblemKeysLost)
+		Keys: NewKeys(safe), Emit: h.emit, Claims: agent.NewClaims(nil)})
+	if problem := s.Send("/S", s.New(), chat.Draft{Text: "hi"}); problem != ProblemKeysLocked {
+		t.Fatalf("Send = %q, want %q", problem, ProblemKeysLocked)
 	}
 }
 

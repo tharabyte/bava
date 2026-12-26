@@ -47,24 +47,3 @@ for (const theme of THEMES) {
     await shotDialog(page, shot('settings', 'ai', 'wait', theme));
   });
 }
-
-for (const theme of THEMES) {
-  test(`Settings, AI, saved keys that no longer open, ${theme}`, async ({ page }) => {
-    const settings = {
-      aiConsent: true,
-      onlineModels: [
-        { id: 'w', name: 'Work account', service: 'anthropic', address: 'https://api.anthropic.com', model: 'claude-sonnet-4-5', room: 200000, roomSet: false },
-        { id: 'p', name: 'Personal', service: 'openai', address: 'https://api.openai.com/v1', model: 'gpt-5', room: 400000, roomSet: false },
-      ],
-    };
-    await openApp(page, theme, {}, { settings, keysLost: true });
-    await menu(page, 'app.settings');
-    await page.getByRole('tab', { name: 'AI' }).click();
-    const dialog = openDialog(page);
-    const forget = dialog.locator('[data-forget-keys]');
-    await forget.scrollIntoViewIfNeeded();
-    await expect(dialog.locator('[data-keys-lost]')).toBeVisible();
-    await restPointer(page);
-    await shotDialog(page, shot('settings', 'ai', 'keys-lost', theme));
-  });
-}

@@ -303,104 +303,52 @@ func TestModelWaitFollowsTheSetting(t *testing.T) {
 	}
 }
 
-// lostSafe no longer opens until it is reset, as a sealed file whose secret
-// changed.
-type lostSafe struct {
-	lost   bool
-	values map[string]string
-}
+// lockedSafe is a safe the user will not unlock: what it holds stays there,
+// and nothing goes in.
+type lockedSafe struct{ *secrets.Memory }
 
-func (s *lostSafe) Get(name string) (string, error) {
-	if s.lost {
-		return "", secrets.ErrUnopenable
+func (s lockedSafe) Get(name string) (string, error) {
+	if _, err := s.Memory.Get(name); err != nil {
+		return "", err
 	}
-	v, ok := s.values[name]
-	if !ok {
-		return "", secrets.ErrNotFound
+	return "", secrets.ErrLocked
+}
+
+func (s lockedSafe) Set(string, string) error { return secrets.ErrLocked }
+
+func (s lockedSafe) Delete(name string) error {
+	if _, err := s.Memory.Get(name); err != nil {
+		return nil
 	}
-	return v, nil
+	return secrets.ErrLocked
 }
 
-func (s *lostSafe) Set(name, value string) error {
-	if s.lost {
-		return secrets.ErrUnopenable
-	}
-	s.values[name] = value
-	return nil
-}
-
-func (s *lostSafe) Delete(name string) error {
-	if s.lost {
-		return secrets.ErrUnopenable
-	}
-	delete(s.values, name)
-	return nil
-}
-
-func (s *lostSafe) Reset() error {
-	s.lost = false
-	s.values = map[string]string{}
-	return nil
-}
-
-// Saved keys that no longer open are said so, everywhere a key is wanted;
-// forgetting them lets a key be saved again.
-func TestForgetSavedKeysLetsAKeyBeSavedAgain(t *testing.T) {
-	safe := &lostSafe{lost: true, values: map[string]string{}}
+// The user leaves the safe locked: a key it holds is said to be locked, not
+// gone, and is not reported deleted; a new key lasts until bava quits.
+func TestAKeyInALockedSafe(t *testing.T) {
+	safe := lockedSafe{secrets.NewMemory()}
+	_ = safe.Memory.Set(keyName("m1"), "sk-1")
 	s, settings := onlineService(t, safe, true)
 	settings.OnlineModels = []config.OnlineModel{{ID: "m1", Service: "anthropic", Address: "https://example.invalid", Model: "x"}}
-	if got := s.SavedKeys(); got != ProblemKeysLost {
-		t.Fatalf("SavedKeys = %q, want %q", got, ProblemKeysLost)
+	if got := s.CheckSavedKey("m1"); got.Problem != ProblemKeysLocked {
+		t.Errorf("CheckSavedKey = %+v, want keysLocked", got)
 	}
-	if got := s.CheckSavedKey("m1"); got.Problem != ProblemKeysLost {
-		t.Fatalf("CheckSavedKey = %+v, want keysLost", got)
+	if got := s.RemoveOnline("m1"); got != ProblemKeysLocked {
+		t.Errorf("RemoveOnline = %q, want keysLocked: the key is still there", got)
 	}
-	if got := s.AddOnline(config.OnlineModel{Name: "n"}, "sk"); got.Problem != ProblemKeysLost {
-		t.Fatalf("AddOnline = %+v, want keysLost", got)
+	if got := s.Withdraw(); got != ProblemKeysLocked {
+		t.Errorf("Withdraw = %q, want keysLocked: the key is still there", got)
 	}
-	if problem := s.ForgetSavedKeys(); problem != "" {
-		t.Fatalf("ForgetSavedKeys: %q", problem)
+	added := s.AddOnline(config.OnlineModel{Name: "n"}, "sk-2")
+	if added.Problem != "" || added.Kept {
+		t.Fatalf("AddOnline = %+v, want it added, not kept", added)
 	}
-	if got := s.SavedKeys(); got != "" {
-		t.Fatalf("SavedKeys after forgetting = %q", got)
+	if got, err := s.keys.Get(added.ID); err != nil || got != "sk-2" {
+		t.Errorf("the new key: %q, %v", got, err)
 	}
-	if got := s.AddOnline(config.OnlineModel{ID: "m1", Name: "n"}, "sk-new"); got.Problem != "" || !got.Kept {
-		t.Fatalf("AddOnline after forgetting = %+v", got)
+	if got := s.RemoveOnline(added.ID); got != "" {
+		t.Errorf("RemoveOnline of a key held in memory = %q", got)
 	}
-	// A safe that opens, or none, has nothing lost.
-	if got := NewModelService(nil).SavedKeys(); got != "" {
-		t.Fatalf("no safe: SavedKeys = %q", got)
-	}
-}
-
-// Keys that still open are never forgotten, whatever asks: only a safe
-// that no longer opens starts over.
-func TestForgetSavedKeysLeavesKeysThatOpen(t *testing.T) {
-	safe := &lostSafe{values: map[string]string{keyName("m1"): "sk-ant"}}
-	s, _ := onlineService(t, safe, true)
-	if problem := s.ForgetSavedKeys(); problem != "" {
-		t.Fatalf("ForgetSavedKeys: %q", problem)
-	}
-	if got := safe.values[keyName("m1")]; got != "sk-ant" {
-		t.Fatalf("a key that opened was forgotten: %q", got)
-	}
-}
-
-// A safe that cannot start over is said so by a code the window words,
-// never by the system's text, which names the file.
-func TestForgetSavedKeysThatCannotStartOverIsACode(t *testing.T) {
-	safe := &unmovableSafe{lostSafe{lost: true, values: map[string]string{}}}
-	s, _ := onlineService(t, safe, true)
-	if problem := s.ForgetSavedKeys(); problem != ProblemKeysStuck {
-		t.Fatalf("ForgetSavedKeys = %q, want %q", problem, ProblemKeysStuck)
-	}
-}
-
-// unmovableSafe no longer opens, and cannot be set aside either.
-type unmovableSafe struct{ lostSafe }
-
-func (s *unmovableSafe) Reset() error {
-	return errors.New("rename /home/someone/.var/app/keys.sealed: permission denied")
 }
 
 // AI settings list the services in this order, Other last with no address

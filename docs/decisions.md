@@ -8,7 +8,7 @@ that could have gone another way, and says why it went this way.
 | Decision | Why |
 |---|---|
 | bava is licensed Apache-2.0 | It keeps MIT dependencies and store distribution open (bava is in no store today), and adds a patent grant and a trademark clause. |
-| bava is a download from its GitHub Releases on macOS, Windows and Linux, and is in no store | Every system gets a release from the same place. There is no updater or update check, so a new version is downloaded by hand. Flatpak's way of saving keys stays in the code, unused by the downloads. |
+| bava is a download from its GitHub Releases on macOS, Windows and Linux, and is in no store | Every system gets a release from the same place. There is no updater or update check, so a new version is downloaded by hand. |
 | Replaced by the row above: bava ships through the Microsoft Store and Flathub, and on macOS as a download from GitHub Releases | All three cost nothing to publish, and the stores would have updated bava. |
 | Work reaches `main` through a branch and a pull request, merged once CI passes; a release is a version tag on `main` | `main` stays green, and every change has its CI run before it lands. |
 | Canvas code adapted from MIT-licensed sources keeps its attribution in `NOTICE` | That is the usual way to reuse such code; rewriting it would risk the canvas's most delicate parts for no gain. |
@@ -278,7 +278,9 @@ that could have gone another way, and says why it went this way.
 | Decision | Why |
 |---|---|
 | AI is off until the user turns it on | The AI reaches nothing until allowed. |
-| Credentials go to the system's password safe | Keychain on macOS, Credential Manager on Windows, and inside Flatpak a file sealed with the Secret portal's lock for bava. Linux outside Flatpak has no safe bava uses, so a key or code lasts only until bava quits. |
+| Credentials go to the system's password safe | Keychain on macOS, Credential Manager on Windows, the desktop's password store on Linux. Where there is none, or the user leaves it locked, a new key or code lasts until bava quits; it never goes to a file. |
+| On Linux bava uses the password store every program shares | It was avoided because, once unlocked, it gives any program that asks any password in it. That is so for every program the user runs, with bava or without, so staying away protected nothing, and cost typing every key again at each start. bava asks only for entries marked as its own, and a test holds it to that. |
+| Replaced by the two rows above: inside Flatpak a file sealed with the Secret portal's lock for bava, and no saved keys on other Linux systems | bava is no longer shipped as a Flatpak. |
 | A key never appears in an error, a log, or a settings or chat file | Each error says what to do instead. |
 | A model app on this computer is contacted only on Connect, at the address the user confirms | Choosing a kind fills in its usual address, which the user can change; bava never looks for an app by itself or calls another address. |
 | Every model app on this computer is spoken to in the common format | One format for all, so pictures reach every app. |

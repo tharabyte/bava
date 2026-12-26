@@ -34,8 +34,7 @@ templates and a trash. Import pages and folders; export a page as PDF or a
 Markdown zip, a canvas as PNG or SVG, and a whole Space.
 
 **AI, only if you want it.** Chat with a model running on this computer, or
-an online model with your own key. On macOS and Windows the key is kept in
-the system's password safe; on Linux it lasts only until bava quits. Or
+an online model with your own key, kept in your system's password safe. Or
 let an AI agent you already run connect to bava on this computer to read
 and edit your Space: bava serves it as an MCP server, you talk to the agent
 in its own app, and bava's AI pane shows each step it takes. Nothing is

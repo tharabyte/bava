@@ -56,6 +56,26 @@ func TestLoadCodeWithNoSafeStillGivesACode(t *testing.T) {
 	}
 }
 
+// A safe that stayed locked keeps the code it holds: another for this run
+// only, and the user is asked once.
+func TestLoadCodeLeavesALockedSafeAlone(t *testing.T) {
+	safe := &lockedForTest{}
+	code, err := LoadCode(safe)
+	if !errors.Is(err, secrets.ErrLocked) || !codeShape.MatchString(code) {
+		t.Fatalf("LoadCode: %q, %v; want a code and ErrLocked", code, err)
+	}
+	if safe.asked != 1 {
+		t.Fatalf("the user was asked %d times, want once", safe.asked)
+	}
+}
+
+// lockedForTest asks the user at every use, who says no.
+type lockedForTest struct{ asked int }
+
+func (s *lockedForTest) Get(string) (string, error) { s.asked++; return "", secrets.ErrLocked }
+func (s *lockedForTest) Set(string, string) error   { s.asked++; return secrets.ErrLocked }
+func (s *lockedForTest) Delete(string) error        { s.asked++; return secrets.ErrLocked }
+
 type noSafeForTest struct{}
 
 func (noSafeForTest) Get(string) (string, error) { return "", secrets.ErrNoSafe }

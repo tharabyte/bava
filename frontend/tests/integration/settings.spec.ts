@@ -184,21 +184,28 @@ test.describe('settings changed', () => {
     await expect(field).toBeFocused();
   });
 
-  // On Linux the saved keys can stop opening: AI settings say so, and the button forgets them.
-  test('AI: saved keys that no longer open are forgotten when asked', async ({ page }) => {
+  // A key in a safe that stayed locked is still there: its model stays too, and settings say why.
+  // A new key is used, and said to last until bava quits.
+  test('AI: a locked password safe keeps the model, and says so', async ({ page }) => {
     const settings = { aiConsent: true, onlineModels: [{ id: 'w', name: 'Work account', service: 'anthropic', address: 'https://api.anthropic.com', model: 'claude-sonnet-4-5', room: 200000, roomSet: false }] };
-    await openApp(page, 'light', {}, { settings, keysLost: true });
+    await openApp(page, 'light', {}, { settings, keysLocked: true });
     await menu(page, 'app.settings');
     await page.getByRole('tab', { name: 'AI' }).click();
     const dialog = openDialog(page);
-    await expect(dialog.locator('[data-keys-lost]')).toHaveText(
-      'The saved keys can no longer be opened on this computer, so these models cannot be used. Forget them, then remove each model and add it again with its key.',
-    );
-    await dialog.locator('[data-forget-keys]').click();
-    await expect(dialog.locator('[data-keys-lost]')).toHaveCount(0);
-    await expect(dialog.locator('[data-forget-keys]')).toHaveCount(0);
-    // The models stay listed, to be removed and added again.
+    await dialog.getByRole('button', { name: 'Remove Work account' }).click();
+    await expect(dialog.locator('[data-online-problem]')).toHaveText('This computer’s password safe is locked, so bava cannot get to the key. Try again, and unlock it when your computer asks.');
     await expect(dialog.locator('[data-online-models]')).toContainText('Work account');
+    await dialog.locator('[data-online-add]').click();
+    const form = dialog.locator('[data-online-form]');
+    await form.locator('.bava-select-trigger').first().click();
+    await page.locator(".bava-select-item[data-value='openai']").click();
+    await form.locator('[data-online-key]').fill('sk-new');
+    await form.locator('[data-online-check]').click();
+    await expect(form.locator('.bava-combobox-input')).not.toHaveValue('');
+    await form.locator('[data-online-name]').fill('New account');
+    await form.getByRole('button', { name: 'Add model' }).click();
+    await expect(dialog.locator('[data-online-models]')).toContainText('New account');
+    await expect(dialog.getByText('bava could not use this computer’s password safe, so keys last until bava quits.')).toBeVisible();
   });
 
   // A service can offer dozens of models: typing finds one, and the list stays on screen.

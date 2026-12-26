@@ -45,7 +45,7 @@ export function wordProblem(problem: string): string {
     notDeleted: 'chat.delete.failed',
     noConsent: 'ai.error.noConsent',
     noKey: 'ai.error.noKey',
-    keysLost: 'ai.error.keysLost',
+    keysLocked: 'ai.error.keysLocked',
   } as const;
   return problem in known ? t(known[problem as keyof typeof known]) : problem;
 }

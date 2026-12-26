@@ -1,10 +1,13 @@
 // Package secrets keeps bava's credentials in the system's password safe:
-// the Keychain on macOS, Credential Manager on Windows, and inside Flatpak a
-// small file sealed with the Secret portal's per-app lock. A value never
-// reaches a plain file; with no safe, nothing is kept.
+// the Keychain on macOS, Credential Manager on Windows, and on Linux the
+// desktop's password store. A value never reaches a file of bava's; with no
+// safe, nothing is kept.
 package secrets
 
-import "errors"
+import (
+	"errors"
+	"fmt"
+)
 
 // Service names bava's entries in the safe.
 const Service = "com.tharabyte.bava"
@@ -15,17 +18,11 @@ var (
 	ErrNoSafe = errors.New("no password safe on this system")
 	// ErrNotFound means the safe holds no value under that name.
 	ErrNotFound = errors.New("not in the password safe")
-	// ErrUnopenable means the safe's file is there but no longer opens on
-	// this system (its secret changed, or the file was damaged): nothing in
-	// it can be read or changed until it is reset.
-	ErrUnopenable = errors.New("the saved keys no longer open on this system")
+	// ErrLocked means the safe is there but stayed locked: the user said no
+	// when the system asked, or nobody answered. To whoever wants to keep a
+	// value it is an ErrNoSafe.
+	ErrLocked = fmt.Errorf("%w: it is locked", ErrNoSafe)
 )
-
-// Resetter is a safe that can start over when it no longer opens, keeping
-// what it held aside rather than deleting it.
-type Resetter interface {
-	Reset() error
-}
 
 // Safe keeps values by name. Deleting a name the safe does not hold is not
 // an error.
@@ -34,10 +31,3 @@ type Safe interface {
 	Set(name, value string) error
 	Delete(name string) error
 }
-
-// noSafe is the safe of a system that has none.
-type noSafe struct{}
-
-func (noSafe) Get(string) (string, error) { return "", ErrNoSafe }
-func (noSafe) Set(string, string) error   { return ErrNoSafe }
-func (noSafe) Delete(string) error        { return ErrNoSafe }

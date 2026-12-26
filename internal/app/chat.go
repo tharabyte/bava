@@ -423,8 +423,8 @@ func (s *ChatService) target(settings config.Settings) (answering, string) {
 				return answering{}, ProblemNoKey
 			}
 			key, err := s.opts.Keys.Get(m.ID)
-			if errors.Is(err, secrets.ErrUnopenable) {
-				return answering{}, ProblemKeysLost
+			if errors.Is(err, secrets.ErrLocked) {
+				return answering{}, ProblemKeysLocked
 			}
 			if err != nil || key == "" {
 				return answering{}, ProblemNoKey

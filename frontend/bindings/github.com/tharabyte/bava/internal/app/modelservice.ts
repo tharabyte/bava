@@ -45,7 +45,8 @@ export function CheckKey(service: string, address: string, key: string, agreed: 
 /**
  * CheckSavedKey is CheckKey for a model already added, with the key the
  * password safe keeps for it, so editing the model never shows the key to
- * the window. No such model, or no key kept, answers ProblemNoKey.
+ * the window. No such model, or no key kept, answers ProblemNoKey; a safe
+ * that stayed locked, ProblemKeysLocked.
  */
 export function CheckSavedKey(id: string): $CancellablePromise<$models.CheckResult> {
     return $Call.ByID(1641414373, id);
@@ -56,16 +57,6 @@ export function CheckSavedKey(id: string): $CancellablePromise<$models.CheckResu
  */
 export function Connect(kind: string, address: string): $CancellablePromise<$models.ConnectResult> {
     return $Call.ByID(4093211525, kind, address);
-}
-
-/**
- * ForgetSavedKeys starts the password safe over when its keys no longer
- * open: the old file is kept aside, never deleted, and every online model
- * needs its key entered again. Keys that still open are left alone. It
- * answers ProblemKeysStuck when the file could not be set aside, or nothing.
- */
-export function ForgetSavedKeys(): $CancellablePromise<string> {
-    return $Call.ByID(2561504723);
 }
 
 /**
@@ -82,14 +73,6 @@ export function Read(kind: string, address: string, name: string): $CancellableP
  */
 export function RemoveOnline(id: string): $CancellablePromise<string> {
     return $Call.ByID(4107539662, id);
-}
-
-/**
- * SavedKeys answers ProblemKeysLost while the saved keys no longer open, and
- * nothing otherwise.
- */
-export function SavedKeys(): $CancellablePromise<string> {
-    return $Call.ByID(173750756);
 }
 
 /**

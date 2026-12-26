@@ -65,9 +65,10 @@ CI runs the goldens as their own step (`golden files`) on Linux, macOS and
 Windows, so the same D2 must give the same bytes on every system;
 `.gitattributes` keeps `*.svg` at LF line endings for that. A `password safe`
 step runs `go test ./internal/secrets -run TestSystemSafe` with
-`BAVA_SYSTEM_SAFE=1` against the real Keychain and Credential Manager, which
-the ordinary run skips; Linux has a safe only inside Flatpak, which no job
-runs.
+`BAVA_SYSTEM_SAFE=1` against the real Keychain, Credential Manager and a
+Linux password store, which the ordinary run skips. What a Linux store asks
+the user is tested against a stand-in on a bus of the test's own, which needs
+`dbus-daemon`; without it those tests are skipped, on CI they fail.
 
 ## End-to-end
 

@@ -33,14 +33,19 @@ func randomCode() (string, error) {
 }
 
 // LoadCode is the connection code kept in the safe, made and kept on first
-// use. With no safe it still gives a code, good until bava quits, together
-// with secrets.ErrNoSafe.
+// use. With no safe, or one that stayed locked, it still gives a code, good
+// until bava quits, together with secrets.ErrNoSafe: the code a locked safe
+// holds stays there, and the user is not asked a second time.
 func LoadCode(safe secrets.Safe) (string, error) {
 	code, err := safe.Get(codeName)
 	if err == nil && code != "" {
 		return code, nil
 	}
-	if err != nil && !errors.Is(err, secrets.ErrNotFound) && !errors.Is(err, secrets.ErrNoSafe) {
+	if errors.Is(err, secrets.ErrNoSafe) {
+		code, codeErr := randomCode()
+		return code, errors.Join(err, codeErr)
+	}
+	if err != nil && !errors.Is(err, secrets.ErrNotFound) {
 		return "", err
 	}
 	return NewCode(safe)

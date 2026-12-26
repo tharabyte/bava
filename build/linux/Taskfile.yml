@@ -94,14 +94,13 @@ tasks:
         sh: 'wails3 tool docker-mounts'
 
   package:
-    summary: Packages the application for Linux
+    summary: Makes the downloads, an AppImage, a `.deb` and a `.rpm`
     deps:
       - task: build
     cmds:
       - task: create:appimage
       - task: create:deb
       - task: create:rpm
-      - task: create:aur
 
   create:appimage:
     summary: Creates an AppImage
@@ -136,28 +135,21 @@ tasks:
       - task: generate:dotdesktop
       - task: generate:rpm
 
-  create:aur:
-    summary: Creates a arch linux packager package
-    deps:
-      - task: build
-    cmds:
-      - task: generate:dotdesktop
-      - task: generate:aur
-
   generate:deb:
     summary: Creates a deb package
     cmds:
       - wails3 tool package -name "{{.APP_NAME}}" -format deb -config ./build/linux/nfpm/nfpm.yaml -out {{.ROOT_DIR}}/bin
+    env:
+      # The processor nfpm.yaml names: the one build made the app for, which
+      # is amd64 unless asked when Docker makes it on another system.
+      GOARCH: '{{.ARCH | default (ternary ARCH "amd64" (eq OS "linux"))}}'
 
   generate:rpm:
     summary: Creates a rpm package
     cmds:
       - wails3 tool package -name "{{.APP_NAME}}" -format rpm -config ./build/linux/nfpm/nfpm.yaml -out {{.ROOT_DIR}}/bin
-
-  generate:aur:
-    summary: Creates a arch linux packager package
-    cmds:
-      - wails3 tool package -name "{{.APP_NAME}}" -format archlinux -config ./build/linux/nfpm/nfpm.yaml -out {{.ROOT_DIR}}/bin
+    env:
+      GOARCH: '{{.ARCH | default (ternary ARCH "amd64" (eq OS "linux"))}}'
 
   generate:dotdesktop:
     summary: Generates a `.desktop` file

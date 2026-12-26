@@ -4,11 +4,13 @@
    * chosen option (after a `prefix`, when given) and a list to pick from.
    * Wraps Ark's Select, which supplies the listbox semantics, typeahead and
    * the keys: Enter, Space or the arrows open it, the arrows move, Enter
-   * picks, Escape closes and gives focus back to the trigger.
+   * picks, Escape closes and gives focus back to the trigger, unless a person
+   * has already moved it to another field.
    *
    * Presentational: it reports the value picked.
    */
   import { Portal, Select, createListCollection } from '@ark-ui/svelte';
+  import { keepFocusMovedOn } from './focus-moved-on';
   import { portalRoot } from './portal-root';
   import ToolIcon from './ToolIcon.svelte';
 
@@ -28,6 +30,9 @@
 
   const collection = $derived(createListCollection({ items: options }));
   const chosen = $derived(options.find((option) => option.value === value)?.label ?? '');
+
+  let trigger = $state<HTMLElement | null>(null);
+  let list = $state<HTMLElement | null>(null);
 </script>
 
 <!--
@@ -48,11 +53,14 @@
     const next = details.value[0];
     if (next !== undefined && next !== value) onValueChange(next as T);
   }}
+  onOpenChange={(details) => {
+    if (!details.open) keepFocusMovedOn(trigger, '.bava-select', list);
+  }}
 >
   <!-- Hidden from sight, it names the trigger, the list and the hidden select. -->
   <Select.Label class="bava-select-label">{label}</Select.Label>
   <Select.Control>
-    <Select.Trigger class="bava-select-trigger">
+    <Select.Trigger bind:ref={trigger} class="bava-select-trigger">
       {#if prefix}<span class="bava-select-prefix">{prefix}</span>{/if}
       <span class="bava-select-value">{chosen}</span>
       <Select.Indicator class="bava-select-indicator"><ToolIcon id="chevronDown" size="sm" /></Select.Indicator>
@@ -60,7 +68,7 @@
   </Select.Control>
   <Portal container={portalRoot()}>
     <Select.Positioner>
-      <Select.Content class="bava-menu bava-select-content">
+      <Select.Content bind:ref={list} class="bava-menu bava-select-content">
         {#each options as option (option.value)}
           <Select.Item item={option} class="bava-menu-item bava-select-item">
             <Select.ItemText class="bava-menu-label">{option.label}</Select.ItemText>

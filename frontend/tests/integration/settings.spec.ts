@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { menu, openApp, openDialog, savedSettings } from '../helpers';
+import { holdFrames, menu, nextFrames, openApp, openDialog, placed, savedSettings } from '../helpers';
 
 // Settings as a person changes them: each control's new state, and what it saves.
 
@@ -97,6 +97,67 @@ test.describe('settings changed', () => {
     await expect.poll(told).toBe(30);
   });
 
+  // A dropdown gives focus back to itself a frame after a choice: a field reached before then keeps it.
+  test('AI: the key keeps the focus when reached right after a service is chosen', async ({ page }) => {
+    await openApp(page, 'light');
+    await menu(page, 'app.settings');
+    await page.getByRole('tab', { name: 'AI' }).click();
+    const dialog = openDialog(page);
+    await dialog.locator('[data-online-add]').click();
+    const form = dialog.locator('[data-online-form]');
+    const service = form.locator('.bava-select-trigger').first();
+    await service.click();
+    const list = page.locator('.bava-select-content').filter({ visible: true });
+    await expect(list).toBeFocused();
+    await placed(list);
+    const release = await holdFrames(page);
+    await list.locator(".bava-select-item[data-value='anthropic']").click();
+    await expect(service).toHaveText('Anthropic');
+    const key = form.locator('[data-online-key]');
+    await key.click();
+    await expect(key).toBeFocused();
+    await release();
+    await nextFrames(page);
+    await expect(key).toBeFocused();
+    await page.keyboard.type('sk-ant');
+    await expect(key).toHaveValue('sk-ant');
+    await expect(service).toHaveText('Anthropic');
+  });
+
+  // So does the searchable list: what is typed in the next field must not land in its search.
+  test('AI: the name keeps the focus when reached right after a model is chosen', async ({ page }) => {
+    await openApp(page, 'light');
+    await menu(page, 'app.settings');
+    await page.getByRole('tab', { name: 'AI' }).click();
+    const dialog = openDialog(page);
+    await dialog.locator('[data-online-add]').click();
+    const form = dialog.locator('[data-online-form]');
+    await form.locator('.bava-select-trigger').first().click();
+    await page.locator(".bava-select-item[data-value='anthropic']").click();
+    await form.locator('[data-online-key]').fill('sk-ant');
+    await form.locator('[data-consent-box]').check();
+    await form.locator('[data-online-check]').click();
+    const model = form.locator('.bava-combobox-input');
+    await expect(model).toHaveValue('claude-sonnet-4-5');
+    await model.click();
+    await page.keyboard.type('haiku');
+    const list = page.locator('.bava-combobox-content');
+    await expect(list.locator('.bava-select-item')).toHaveCount(1);
+    await placed(list);
+    const release = await holdFrames(page);
+    await list.locator(".bava-select-item[data-value='claude-haiku-4-5']").click();
+    await expect(form.locator(".bava-combobox[data-value='claude-haiku-4-5']")).toHaveCount(1);
+    const name = form.locator('[data-online-name]');
+    await name.click();
+    await expect(name).toBeFocused();
+    await release();
+    await nextFrames(page);
+    await expect(name).toBeFocused();
+    await name.fill('Team');
+    await expect(name).toHaveValue('Team');
+    await expect(model).toHaveValue('claude-haiku-4-5');
+  });
+
   // On Linux the saved keys can stop opening: AI settings say so, and the button forgets them.
   test('AI: saved keys that no longer open are forgotten when asked', async ({ page }) => {
     const settings = { aiConsent: true, onlineModels: [{ id: 'w', name: 'Work account', service: 'anthropic', address: 'https://api.anthropic.com', model: 'claude-sonnet-4-5', room: 200000, roomSet: false }] };
@@ -143,5 +204,6 @@ test.describe('settings changed', () => {
     await list.locator(".bava-select-item[data-value='model-60']").click();
     await expect(field).toHaveValue('model-60');
     await expect(form.locator(".bava-combobox[data-value='model-60']")).toHaveCount(1);
+    await expect(field).toBeFocused();
   });
 });

@@ -9,7 +9,7 @@ platform: "linux"
 version: "0.1.0"
 section: "default"
 priority: "extra"
-maintainer: ${GIT_COMMITTER_NAME} <${GIT_COMMITTER_EMAIL}>
+maintainer: "tharabyte"
 description: "Diagrams and documents, on your own disk."
 vendor: "tharabyte"
 homepage: "https://github.com/tharabyte/bava"
@@ -36,12 +36,6 @@ overrides:
     depends:
       - gtk4
       - webkitgtk6.0
-
-  # Arch Linux packages
-  archlinux:
-    depends:
-      - gtk4
-      - webkitgtk-6.0
 
 # scripts section to ensure desktop database is updated after install
 scripts:

@@ -2,6 +2,9 @@
 bin
 frontend/dist
 node_modules/
+build/linux/bava.desktop
+build/linux/appimage/bava
+build/linux/appimage/bava.png
 build/linux/appimage/build
 build/windows/nsis/MicrosoftEdgeWebview2Setup.exe
 

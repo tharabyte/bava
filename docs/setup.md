@@ -1,7 +1,7 @@
 # Set-up
 
-How to build, run and test bava from source. Every block of commands starts
-from the repository root.
+How to build, run, package and test bava from source. Every block of commands
+starts from the repository root.
 
 ## Tools
 
@@ -66,6 +66,48 @@ that finds neither `gcc` nor `clang` turns to Docker instead, and stops if the
 image for that was never made: install the compiler.
 
 The tasks are defined in `Taskfile.yml` and `build/`.
+
+## Make the downloads
+
+One command, on each system for its own downloads:
+
+```
+wails3 package
+```
+
+| System | Lands in `bin/` | Needs, besides the tools above |
+|---|---|---|
+| macOS | `bava.dmg`, and the `bava.app` inside it | nothing |
+| Windows | `bava-amd64-installer.exe` | [NSIS](https://nsis.sourceforge.io/), which makes the installer |
+| Linux | `bava-x86_64.AppImage`, `bava.deb` and `bava.rpm` | the `file` command (`sudo apt-get install file`), and a connection the first time, to fetch the tool that packs the AppImage |
+
+On Windows, install NSIS with `winget install -e --id NSIS.NSIS`, then add its
+folder, normally `C:\Program Files (x86)\NSIS`, to your `PATH`:
+`makensis -VERSION` must answer.
+
+Each download is for the kind of processor it was made on. On ARM the
+installer's name says `arm64` and the AppImage's `aarch64`. A disk image for
+both kinds of Mac takes two commands:
+
+```
+wails3 task darwin:package:universal
+wails3 task darwin:create:dmg
+```
+
+The downloads are not signed with a paid certificate, so macOS and Windows may
+warn when one is opened.
+
+What they do on a computer:
+
+- **The Windows installer** installs for the current user, without
+  administrator rights, in `%LOCALAPPDATA%\Programs\bava` or a folder the user
+  picks. It fetches the WebView2 Runtime from Microsoft when that is missing.
+- **A newer version** is installed over the older one, on Windows into the
+  same folder. Settings stay.
+- **Removing bava** takes away only what was installed. Spaces, settings and
+  logs stay, also a Space kept in the folder bava was installed in.
+  [`release-checklist.md`](release-checklist.md) lists where settings and logs
+  are.
 
 ## Test
 

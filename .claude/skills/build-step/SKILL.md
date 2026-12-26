@@ -134,9 +134,7 @@ What is true now and affects the gates. Update it when a gate's numbers or an
 open problem change.
 
 **Not yet for release:** Help ▸ Report Issue is hidden
-(`REPORT_ISSUE_ENABLED` in `frontend/src/shell/report-issue.ts`); the
-installer art (the DMG icon and background in `build/darwin/`) is still the
-Wails template.
+(`REPORT_ISSUE_ENABLED` in `frontend/src/shell/report-issue.ts`).
 
 **Toolchain:** module `github.com/tharabyte/bava`, `go 1.27.4` in `go.mod`
 (CI installs exactly the directive's version); D2 `v0.10.1` (TALA in-library);
@@ -161,7 +159,7 @@ job fails when `frontend/bindings` differ from the bound Go. CI runs the browser
 
 **Gates:** all green on the host (go vet, also `GOOS=windows` and `-tags e2e`;
 go test 20 packages, `-race` on the changed ones; 2 golden fixtures; check,
-lint, `npm test` 3,702 passed (1 skipped), build); `npm run browser` 693 tests,
+lint, `npm test` 3,702 passed (1 skipped), build); `npm run browser` 695 tests,
 388 references in `testdata/visual/`; CI end-to-end green, from the
 Mac `.app` too. `npm run build`'s minifier rejects some CSS the browser
 tests accept (WebKit-only selectors).

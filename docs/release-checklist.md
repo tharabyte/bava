@@ -32,6 +32,13 @@ Start bava as if it had never run:
 
 On each download; a line naming a system is for that system only.
 
+- [ ] Linux: the `.deb` and the `.rpm` each install with the packages they need and put bava, with its icon, among the applications; the AppImage starts once it is allowed to run.
+- [ ] macOS: the disk image opens on a plain light window with bava and Applications side by side, both names readable in light and dark; bava dragged onto Applications starts from there.
+- [ ] Windows: from an account without administrator rights, the installer runs to the end and never asks for one; the panda is at the left of its first and last page.
+- [ ] Windows: on a computer without the WebView2 Runtime, the installer fetches it and bava opens.
+- [ ] Install an older version, change a setting, then install this one over it: bava opens with the setting and the Spaces as they were. On Windows, pick a folder of your own for the older version: this one offers the same folder.
+- [ ] Remove bava the system's own way: it is gone from the applications, and the Spaces and settings are still on disk.
+- [ ] Windows: install into a folder, make a Space inside that folder, then remove bava: `bava.exe`, `uninstall.exe` and the shortcuts are gone, and the Space is whole. With nothing else in it, the folder goes too.
 - [ ] Open Space, pick a folder, quit, reopen: the Space opens without asking again.
 - [ ] Move or rename a recent Space's folder: it reads "Can't open: find it again"; choosing it opens the folder dialog where it was; picking it restores it; Remove still removes it.
 - [ ] A card for a file outside the Space reads "Outside this Space"; opening it asks for that file once, then opens it, and not again until bava quits.

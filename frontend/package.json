@@ -15,7 +15,8 @@
     "browser": "../tests/scripts/browser.sh",
     "browser:update": "../tests/scripts/browser.sh --update",
     "design": "node ../designs/build.ts",
-    "icons:credits": "node tooling/write-logo-credits.ts"
+    "icons:credits": "node tooling/write-logo-credits.ts",
+    "licences": "node tooling/write-licences.ts"
   },
   "dependencies": {
     "@ark-ui/svelte": "5.24.2",

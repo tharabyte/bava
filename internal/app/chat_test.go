@@ -578,16 +578,84 @@ func TestConsentWithdrawnAsAReplyStartsSendsNothing(t *testing.T) {
 	}
 }
 
-// A chat with an online model whose saved key no longer opens says so, and
-// sends nothing.
-func TestAChatWithKeysThatNoLongerOpenSaysSo(t *testing.T) {
+// A chat with an online model whose key is in a safe that stayed locked says
+// so, and sends nothing.
+func TestAChatWithALockedKeySaysSo(t *testing.T) {
 	address, _ := wordsApp(t, true, "never")
 	settings := onlineSettings(address)
+	safe := lockedSafe{Memory: secrets.NewMemory()}
+	_ = safe.Memory.Set(keyName(settings.ActiveModel), "sk")
 	h := &heard{}
 	s := NewChatService(ChatServiceOptions{Store: chat.Store{Dir: t.TempDir()}, Settings: func() config.Settings { return settings },
-		Keys: NewKeys(&lostSafe{lost: true, values: map[string]string{}}), Emit: h.emit, Claims: agent.NewClaims(nil)})
-	if problem := s.Send("/S", s.New(), chat.Draft{Text: "hi"}); problem != ProblemKeysLost {
-		t.Fatalf("Send = %q, want %q", problem, ProblemKeysLost)
+		Keys: NewKeys(safe), Emit: h.emit, Claims: agent.NewClaims(nil)})
+	if problem := s.Send("/S", s.New(), chat.Draft{Text: "hi"}); problem != ProblemKeysLocked {
+		t.Fatalf("Send = %q, want %q", problem, ProblemKeysLocked)
+	}
+}
+
+// askingSafe asks the user before giving a key, and waits for the answer.
+type askingSafe struct {
+	*secrets.Memory
+	asking, answer chan struct{}
+}
+
+func (s askingSafe) Get(name string) (string, error) {
+	close(s.asking)
+	<-s.answer
+	return s.Memory.Get(name)
+}
+
+// Stop while the system asks the user to unlock the safe ends the message
+// there: unlocked after all, nothing goes to the service.
+func TestStopWhileTheSafeAsksSendsNothing(t *testing.T) {
+	address, bodies := wordsApp(t, false, "Hello")
+	settings := onlineSettings(address)
+	safe := askingSafe{Memory: secrets.NewMemory(), asking: make(chan struct{}), answer: make(chan struct{})}
+	_ = safe.Set(keyName(settings.ActiveModel), "sk")
+	h := &heard{}
+	s := NewChatService(ChatServiceOptions{Store: chat.Store{Dir: t.TempDir()}, Settings: func() config.Settings { return settings },
+		Keys: NewKeys(safe), Emit: h.emit, Claims: agent.NewClaims(nil)})
+	id := s.New()
+	sent := make(chan string)
+	go func() { sent <- s.Send("/S", id, chat.Draft{Text: "hi"}) }()
+	<-safe.asking
+	s.Stop(id)
+	// Stopped at once, not when the question is answered.
+	problem := <-sent
+	close(safe.answer)
+	if problem != "" {
+		t.Errorf("Send = %q, want nothing: the user stopped it", problem)
+	}
+	waitIdle(t, s, id)
+	if len(*bodies) != 0 {
+		t.Errorf("sent %d requests", len(*bodies))
+	}
+	if done := h.kind("done"); len(done) != 1 || !done[0].Done.Stopped {
+		t.Errorf("done %+v, want one, stopped", done)
+	}
+}
+
+// While the system asks the user, whoever else needs the key waits for the
+// same answer: two readings would ask twice. Afterwards it is read anew.
+func TestAKeyIsAskedForOnce(t *testing.T) {
+	safe := askingSafe{Memory: secrets.NewMemory(), asking: make(chan struct{}), answer: make(chan struct{})}
+	_ = safe.Set(keyName("m1"), "sk")
+	s := NewChatService(ChatServiceOptions{Store: chat.Store{Dir: t.TempDir()}, Keys: NewKeys(safe)})
+	first := s.readKey("m1")
+	<-safe.asking
+	if s.readKey("m1") != first {
+		t.Error("a second reading began while the first waits for the user")
+	}
+	close(safe.answer)
+	<-first.done
+	if first.key != "sk" || first.problem != "" {
+		t.Errorf("read %q, %q", first.key, first.problem)
+	}
+	s.mu.Lock()
+	left := len(s.reading)
+	s.mu.Unlock()
+	if left != 0 {
+		t.Errorf("%d readings left behind", left)
 	}
 }
 

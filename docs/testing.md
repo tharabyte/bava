@@ -65,16 +65,18 @@ CI runs the goldens as their own step (`golden files`) on Linux, macOS and
 Windows, so the same D2 must give the same bytes on every system;
 `.gitattributes` keeps `*.svg` at LF line endings for that. A `password safe`
 step runs `go test ./internal/secrets -run TestSystemSafe` with
-`BAVA_SYSTEM_SAFE=1` against the real Keychain and Credential Manager, which
-the ordinary run skips; Linux has a safe only inside Flatpak, which no job
-runs.
+`BAVA_SYSTEM_SAFE=1` against the real Keychain, Credential Manager and a
+Linux password store, which the ordinary run skips. What a Linux store asks
+the user is tested against a stand-in on a bus of the test's own, which needs
+`dbus-daemon`; without it those tests are skipped, on CI they fail.
 
 ## End-to-end
 
 A build with `-tags e2e` (the driver in `internal/e2e/` and `frontend/src/e2e/`)
 runs each scenario on a fresh launch, answering native pickers from the
 scenario's `folders`, `files` and `saves`. The `walks` job runs them on each
-system; its screenshots are kept as `walks-<os>`, and a failing step takes
+system, in the app installed from its download; its screenshots are kept as
+`walks-<os>`, and a failing step takes
 one and stops the chain. A failed result also says what had focus, whether
 a new page or folder was waiting to be named, in which steps the window
 lost and regained focus, and the app's last 40 log lines, so a run that kept nothing else still shows what led up to it. A default build must not contain the driver: the
@@ -110,18 +112,24 @@ the browser tests' forced states.
 | `nokey` | `text` (a key): no file in bava's settings or chats folders holds it |
 | `measure` | `target` (a page in the scratch folder), `name` (a text element's id): its stored size equals what the window measures |
 
-The Mac download is a disk image that holds an `.app` without a sandbox. The
-`app walks (macos)` job walks that `.app`: it packs the end-to-end build with
-`wails3 package` and `EXTRA_TAGS=e2e`, signs it ad hoc without entitlements,
-and runs the same walks from `bin/bava.app`. What it leaves is kept as
-`app-walks-macos`.
+The walks never run the bare program. `wails3 package EXTRA_TAGS=e2e` makes the
+downloads with the driver in them, and the job installs one:
+
+| System | Walked | Not tried on CI |
+|---|---|---|
+| macOS | the `.app` the disk image holds, signed ad hoc without entitlements | the disk image itself |
+| Windows | the app `bava-amd64-installer.exe` installs, run without its pages | the installer's pages, fetching WebView2 |
+| Linux | the app the `.deb` installs; then `create` alone in the AppImage, unpacked rather than mounted, in a home of its own | the `.rpm`, which is only made |
 
 The browser tests' results are kept, on a failure, as `browser-<part>`, and the
 joined report as `browser-report`.
 `main` waits for one job, `all checks`, which passes when every other job did.
-In a pull request of notes alone (`docs/` but `docs/shortcuts.md`, `.claude/`,
-`.tharabyte-factory/`, the issue templates, `README.md`, `CLAUDE.md`) the test
+In a pull request of notes alone (`docs/` but `docs/shortcuts.md` and `docs/releases/`, `.claude/`,
+`.tharabyte-factory/`, the issue templates, `CLAUDE.md`) the test
 jobs are skipped and it passes at once; merged, it starts no run on `main`.
+A pull request also skips the browser tests when it changes nothing they are
+drawn from; `tests/scripts/what-changed.sh` holds both lists. It never runs
+`build`. `main` runs everything.
 Every job's setup but the browser parts' (which run in their container) is
 `.github/actions/setup`: Linux packages, Go, Node, `npm ci`, the `wails3`
 CLI at the version `go.mod` pins, each job asking for what it needs.
@@ -137,8 +145,13 @@ CLI at the version `go.mod` pins, each job asking for what it needs.
 
 ## Trying a build, and what needs a person
 
-Each CI run keeps `bava-macos-<commit>`, `bava-windows-<commit>` and
-`bava-linux-<commit>` under Artifacts for 14 days. They are unsigned: on macOS
+The downloads of a release come from the `release` workflow ([`setup.md`](setup.md),
+"Release"). It makes them without the walks' driver, installs each on its own
+system, and checks that it starts and stays open.
+
+Each CI run on `main` keeps `bava-macos-<commit>`, `bava-windows-<commit>` and
+`bava-linux-<commit>` under Artifacts for 14 days. For a branch, start the
+workflow `ci` on it by hand. They are unsigned: on macOS
 use System Settings, Privacy & Security, Open Anyway (or
 `xattr -dr com.apple.quarantine bava.app`).
 

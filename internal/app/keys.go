@@ -23,7 +23,8 @@ func NewKeys(safe secrets.Safe) *Keys {
 
 func keyName(id string) string { return "online:" + id }
 
-// Set keeps id's key, answering whether it outlasts this run of bava.
+// Set keeps id's key, answering whether it outlasts this run of bava: not
+// where there is no safe, or the user would not unlock it.
 func (k *Keys) Set(id, key string) (kept bool, err error) {
 	if k.safe != nil {
 		err := k.safe.Set(keyName(id), key)
@@ -44,7 +45,7 @@ func (k *Keys) Set(id, key string) (kept bool, err error) {
 	return false, nil
 }
 
-// Get is id's key.
+// Get is id's key. secrets.ErrLocked: the safe holds one, and stayed locked.
 func (k *Keys) Get(id string) (string, error) {
 	k.mu.Lock()
 	key, ok := k.memory[id]
@@ -58,40 +59,37 @@ func (k *Keys) Get(id string) (string, error) {
 	return k.safe.Get(keyName(id))
 }
 
-// Lost reports a safe whose keys no longer open on this system: every key
-// must be entered again once it is forgotten.
-func (k *Keys) Lost() bool {
-	if k.safe == nil {
-		return false
-	}
-	_, err := k.safe.Get(keyName(""))
-	return errors.Is(err, secrets.ErrUnopenable)
-}
+// errKeyMayStay: the keys are forgotten here, but the safe could not be
+// reached, and one kept there earlier is still in it.
+var errKeyMayStay = errors.New("a key may still be in the password safe")
 
-// ForgetSaved starts a safe that no longer opens over, keeping its file
-// aside, and drops the keys held in memory with it. A safe that cannot start
-// over, or none, is left as it is.
-func (k *Keys) ForgetSaved() error {
+// Delete forgets the keys of ids. It stops at the first the safe would not
+// let go, with why: it failed, or stayed locked, which is asked of the user
+// once. Then none kept in memory is forgotten, as their models stay.
+func (k *Keys) Delete(ids ...string) error {
+	var mayStay error
+	for _, id := range ids {
+		if k.safe == nil {
+			break
+		}
+		err := k.safe.Delete(keyName(id))
+		switch {
+		case err == nil:
+		case errors.Is(err, secrets.ErrNoSafe) && !errors.Is(err, secrets.ErrLocked):
+			// A key kept in memory never reached the safe.
+			k.mu.Lock()
+			if _, ok := k.memory[id]; !ok {
+				mayStay = errKeyMayStay
+			}
+			k.mu.Unlock()
+		default:
+			return err
+		}
+	}
 	k.mu.Lock()
-	k.memory = map[string]string{}
-	k.mu.Unlock()
-	if resetter, ok := k.safe.(secrets.Resetter); ok {
-		return resetter.Reset()
+	defer k.mu.Unlock()
+	for _, id := range ids {
+		delete(k.memory, id)
 	}
-	return nil
-}
-
-// Delete forgets id's key, wherever it is kept, and says if the safe kept
-// it all the same.
-func (k *Keys) Delete(id string) error {
-	k.mu.Lock()
-	delete(k.memory, id)
-	k.mu.Unlock()
-	if k.safe == nil {
-		return nil
-	}
-	if err := k.safe.Delete(keyName(id)); err != nil && !errors.Is(err, secrets.ErrNoSafe) {
-		return err
-	}
-	return nil
+	return mayStay
 }

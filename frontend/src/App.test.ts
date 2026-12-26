@@ -61,11 +61,12 @@ vi.mock('../bindings/github.com/tharabyte/bava/internal/app', () => ({
   },
   AgentService: {
     Answer: vi.fn().mockResolvedValue(undefined),
-    Configure: vi.fn().mockResolvedValue({ on: false, address: '', code: '', codeKept: false, connected: 0, editing: false, problem: '' }),
-    NewCode: vi.fn().mockResolvedValue({ on: false, address: '', code: '', codeKept: false, connected: 0, editing: false, problem: '' }),
-    Status: vi.fn().mockResolvedValue({ on: false, address: '', code: '', codeKept: false, connected: 0, editing: false, problem: '' }),
+    Configure: vi.fn().mockResolvedValue({ on: false, address: '', code: '', codeKept: false, oldCodeStays: false, connected: 0, editing: false, problem: '' }),
+    NewCode: vi.fn().mockResolvedValue({ on: false, address: '', code: '', codeKept: false, oldCodeStays: false, connected: 0, editing: false, problem: '' }),
+    Status: vi.fn().mockResolvedValue({ on: false, address: '', code: '', codeKept: false, oldCodeStays: false, connected: 0, editing: false, problem: '' }),
   },
   LogService: {
+    Build: vi.fn().mockResolvedValue({ version: '1.0.0', os: 'darwin 26.1 (arm64)' }),
     Report: vi.fn().mockResolvedValue(undefined),
     TakeNotices: vi.fn().mockResolvedValue([]),
     Diagnostics: vi.fn().mockResolvedValue(''),

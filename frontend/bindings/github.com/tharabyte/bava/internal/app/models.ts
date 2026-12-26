@@ -35,6 +35,14 @@ export interface AttachmentList {
 }
 
 /**
+ * Build is which bava this is, and what it runs on.
+ */
+export interface Build {
+    "version": string;
+    "os": string;
+}
+
+/**
  * CardDetails are a web card's saved details: the page's title and
  * description, and its icon and picture as attachment names ("" when none).
  */

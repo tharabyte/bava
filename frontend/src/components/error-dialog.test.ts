@@ -45,8 +45,8 @@ describe('ErrorDialog', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  // Report Issue is hidden until the public tracker exists.
-  it('offers no Report Issue action yet', async () => {
+  // Reporting is in the Help menu; this dialog has the logs to attach.
+  it('leaves Report Issue to the Help menu', async () => {
     setup({});
     await vi.waitFor(() => expect(content()).not.toBeNull());
     expect(document.body.textContent).not.toMatch(/report issue/i);

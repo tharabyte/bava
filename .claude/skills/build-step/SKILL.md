@@ -6,9 +6,9 @@ description: The complete build process for bava. Activate for any implementatio
 # Build step
 
 bava's build process, self-contained: invoke no other build-discipline skill.
-The order of work, and each piece's plan and settled questions, live in the
-maintainer's notes outside the repo. Plans are written there, never in the
-repo. Never skip a gate.
+The work is what the user or a GitHub issue asks for; its plan and settled
+questions live in that issue or the conversation, never as a file in the repo.
+Never skip a gate.
 
 **Rules:** no behavior code without a failing test first; no fix without the
 root cause; no completion claim without fresh verification output; no service
@@ -18,10 +18,10 @@ of ours; commit or push only when asked (`CLAUDE.md` 4).
 
 1. **Locate the work** from what the user asked and what exists in the tree. If ambiguous, ask.
 2. **Read the agreed behaviour** the user gives and the relevant `docs/`. Behaviour that seems wrong: stop and raise it.
-3. **Resolve holes** with the user, one question at a time; the answers go in the maintainer's notes, not the repo.
+3. **Resolve holes** with the user, one question at a time; a lasting decision goes in `docs/decisions.md`.
 4. **File format:** a change to what bava writes goes into `docs/file-format.md` before the code, with a round-trip test.
 5. **UI:** check `.ai/rules/design-system.md` for an existing component, Ark primitive and tokens; new tokens go in `frontend/src/styles/tokens/` first. New or changed UI is drawn first: update the bava Design System and add or change the screens in the bava Mockup canvas (`docs/design.md`), and the user sees them before the plan.
-6. **Plan** for the maintainer's notes, never a file in the repo; the user approves it before any code.
+6. **Plan** in the conversation or the issue, never a file in the repo; the user approves it before any code.
 7. **Implement** task by task, test first per the table below, running affected tests after each.
 8. **Sync artifacts** (checklist below) in the same change.
 9. **Gates:** `go vet ./internal/... .`, `go test ./internal/... .`, `npm run check`, `npm run lint`, `npm test`, `npm run build` (bundles the app and its workers as CI does); `npm run browser` when anything drawn or page behavior changes.
@@ -60,7 +60,7 @@ Name the production change that would make a test fail; if you cannot, it assert
 
 ## Plan format
 
-For the plan kept outside the repo:
+For the plan in the conversation or the issue:
 
 ```markdown
 # <Name>
@@ -133,8 +133,8 @@ exit code (`npm test` can fail with every test passed).
 What is true now and affects the gates. Update it when a gate's numbers or an
 open problem change.
 
-**Not yet for release:** Help ▸ Report Issue is hidden
-(`REPORT_ISSUE_ENABLED` in `frontend/src/shell/report-issue.ts`).
+**Release:** `docs/setup.md`, "Release". After a package is added, updated or
+removed: `npm run licences`, or its test fails.
 
 **Toolchain:** module `github.com/tharabyte/bava`, `go 1.27.4` in `go.mod`
 (CI installs exactly the directive's version); D2 `v0.10.1` (TALA in-library);
@@ -152,16 +152,15 @@ pdfcpu `v0.16.4`, stateless mode. npm installs nothing published in the last
 tests only in Docker (`tests/scripts/browser.sh`; OrbStack must be running).
 The real app only on CI: `-tags e2e` walks every scenario in `tests/e2e/`
 (the workflow's `WALKS`, which `internal/e2e/ci_test.go` holds equal to the
-folder) on all three platforms (`walks`), and from the packaged Mac `.app` as the
-download ships (`app walks`). A `bindings`
-job fails when `frontend/bindings` differ from the bound Go. CI runs the browser tests in four parts at once (`browser (n/4)`), joined by `browser report`; a pull request touching only notes skips the test jobs, and `all checks` gives the one result `main` waits for. Jobs share their setup through
+folder) on all three platforms, in the app installed from its download
+(`walks`). A `bindings`
+job fails when `frontend/bindings` differ from the bound Go. CI runs the browser tests in four parts at once (`browser (n/4)`), joined by `browser report`; a pull request touching only notes skips the test jobs, one touching nothing the browser tests read skips those (`tests/scripts/what-changed.sh`), and `all checks` gives the one result `main` waits for. Jobs share their setup through
 `.github/actions/setup`. Never `wails3 dev` locally.
 
 **Gates:** all green on the host (go vet, also `GOOS=windows` and `-tags e2e`;
 go test 20 packages, `-race` on the changed ones; 2 golden fixtures; check,
-lint, `npm test` 3,719 passed (1 skipped), build); `npm run browser` 735 tests,
-388 references in `testdata/visual/`; CI end-to-end green, from the
-Mac `.app` too. `npm run build`'s minifier rejects some CSS the browser
+lint, `npm test` 3,725 passed (1 skipped), build); `npm run browser` 738 tests,
+388 references in `testdata/visual/`; CI end-to-end green. `npm run build`'s minifier rejects some CSS the browser
 tests accept (WebKit-only selectors).
 
 **Owed at a running window:** `docs/release-checklist.md`, the one list of

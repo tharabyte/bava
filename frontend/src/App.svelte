@@ -128,9 +128,12 @@
   import { createLaunch, LAUNCH_CAP_MS } from './shell/launch.svelte';
   import ShortcutsDialog from './components/ShortcutsDialog.svelte';
   import AboutDialog from './components/AboutDialog.svelte';
+  import LicencesDialog from './components/LicencesDialog.svelte';
   import ErrorDialog from './components/ErrorDialog.svelte';
   import { installErrorHandlers, report } from './ipc/log';
   import { newRun } from './ipc/runs';
+  import { issueUrl } from './shell/report-issue';
+  import { readLicences } from './shell/licences';
   import { bodyKeyFor, createErrorPolicy, type GoError, type GoNotice } from './shell/errors.svelte';
   import FilesSection from './settings/FilesSection.svelte';
   import AdvancedSection from './settings/AdvancedSection.svelte';
@@ -577,8 +580,6 @@
         const r = await ModelService.CheckSavedKey(id);
         return { models: r.models ?? [], rooms: (r.rooms ?? {}) as Record<string, number>, problem: r.problem, cause: r.cause };
       },
-      savedKeys: () => ModelService.SavedKeys(),
-      forgetSavedKeys: () => ModelService.ForgetSavedKeys(),
     },
     {
       get online() {
@@ -767,10 +768,6 @@
       void report(error, 'agent-configure');
     }
   }
-  // Settings opening ask again whether the saved keys still open.
-  $effect(() => {
-    if (settingsOpen) void untrack(() => onlineModels.readSavedKeys()).catch(() => {});
-  });
   // The right-click menu, and where it opens.
   let contextMenu = $state.raw<{ items: MenuNode[]; anchor: { x: number; y: number } } | null>(null);
 
@@ -888,6 +885,22 @@
     insertOpen = false;
   }
   let aboutOpen = $state(false);
+  // Which bava this is, for About; empty until Go has answered.
+  let version = $state('');
+  let licencesOpen = $state(false);
+  let licencesText = $state.raw('');
+  async function openLicences() {
+    aboutOpen = false;
+    licencesOpen = true;
+    if (licencesText) return;
+    try {
+      licencesText = await readLicences();
+    } catch (error) {
+      void report(error, 'licences');
+      licencesOpen = false;
+      notify(t('licences.failed'));
+    }
+  }
   let shortcutsOpen = $state(false);
   // A passing message for the status bar: a command or a setting that failed.
   let notice = $state.raw<string | null>(null);
@@ -3837,6 +3850,9 @@
     'help.copyDiagnostics': async () => {
       await copyText(await LogService.Diagnostics(navigator.userAgent), t('error.diagnosticsCopied'));
     },
+    'help.reportIssue': async () => {
+      await Browser.OpenURL(issueUrl(await LogService.Build()));
+    },
     'help.about': () => {
       aboutOpen = true;
     },
@@ -3896,9 +3912,9 @@
     // A mono advance measured before Geist Mono resolves would be stored in
     // the user's file; the first measurement after it loads replaces it.
     invalidateAdvanceOnFontLoad();
+    void LogService.Build().then((build) => (version = build.version)).catch(() => {});
     // The online services' names, for a chat error's "model · service".
     void onlineModels.loadServices().catch(() => {});
-    void onlineModels.readSavedKeys().catch(() => {});
     canvas.mount(diagramHost);
     canvas.render(history.current);
     // Custom icons are drawn once the library has been read.
@@ -5292,7 +5308,8 @@
 {/if}
 {/key}
 
-<AboutDialog bind:open={aboutOpen} onOpenChange={(open) => (aboutOpen = open)} />
+<AboutDialog bind:open={aboutOpen} {version} onOpenChange={(open) => (aboutOpen = open)} onLicences={() => void openLicences()} />
+<LicencesDialog bind:open={licencesOpen} text={licencesText} onOpenChange={(open) => (licencesOpen = open)} />
 
 {#if space.root}
   <MediaDialog

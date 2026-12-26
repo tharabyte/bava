@@ -5,10 +5,10 @@ go 1.27.4
 require (
 	github.com/d2lang/d2 v0.10.1
 	github.com/danieljoos/wincred v1.2.3
+	github.com/godbus/dbus/v5 v5.2.2
 	github.com/keybase/go-keychain v0.0.1
 	github.com/modelcontextprotocol/go-sdk v1.9.0
 	github.com/pdfcpu/pdfcpu v0.16.4
-	github.com/rymdport/portal v0.4.3-0.20260923164458-f5459091ff06
 	github.com/wailsapp/wails/v3 v3.1.0
 	github.com/zendev-sh/goai v0.11.0
 	golang.design/x/clipboard v0.11.0
@@ -31,7 +31,6 @@ require (
 	github.com/ebitengine/purego v0.11.1 // indirect
 	github.com/go-ole/go-ole v1.3.0 // indirect
 	github.com/go-text/typesetting v0.3.4 // indirect
-	github.com/godbus/dbus/v5 v5.2.2 // indirect
 	github.com/google/jsonschema-go v0.4.3 // indirect
 	github.com/hhrutter/tiff v1.0.7 // indirect
 	github.com/lucasb-eyer/go-colorful v1.4.1 // indirect

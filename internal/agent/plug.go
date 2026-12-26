@@ -50,12 +50,15 @@ type Status struct {
 	On      bool   `json:"on"`
 	Address string `json:"address"`
 	Code    string `json:"code"`
-	// CodeKept is false when there is no password safe: the code then lasts
-	// until bava quits.
-	CodeKept  bool   `json:"codeKept"`
-	Connected int    `json:"connected"`
-	Editing   bool   `json:"editing"`
-	Problem   string `json:"problem"`
+	// CodeKept is false when the password safe does not hold the code, as
+	// there is none or it stayed locked: the code then lasts until bava quits.
+	CodeKept bool `json:"codeKept"`
+	// OldCodeStays: a new code was made, and the password safe did not take it
+	// in place of the one it holds, which works again after a restart.
+	OldCodeStays bool   `json:"oldCodeStays"`
+	Connected    int    `json:"connected"`
+	Editing      bool   `json:"editing"`
+	Problem      string `json:"problem"`
 }
 
 // PlugOptions are the plug's tools and who hears from it.
@@ -89,6 +92,10 @@ type Plug struct {
 	editing  bool
 	code     string
 	kept     bool
+	oldStays bool
+	// unread: the safe may hold a code, and did not give it. Read again the
+	// next time the plug is turned on.
+	unread   bool
 	problem  string
 	edits    map[string]bool
 	nextCall uint64
@@ -121,6 +128,7 @@ func (p *Plug) Configure(allow bool, port int, editing bool, idle time.Duration)
 	defer p.configuring.Unlock()
 	p.mu.Lock()
 	wasOn, oldPort, oldIdle := p.on, p.port, p.idle
+	had, code, kept, unread := p.code, p.code, p.kept, p.unread
 	p.editing = editing
 	p.mu.Unlock()
 	p.server.SetTools(p.menu(editing))
@@ -128,53 +136,69 @@ func (p *Plug) Configure(allow bool, port int, editing bool, idle time.Duration)
 	if !allow {
 		_ = p.server.Stop()
 		p.mu.Lock()
-		p.on, p.code, p.problem = false, "", ""
+		p.on, p.problem = false, ""
+		if p.kept || p.unread {
+			p.code = ""
+		}
 		p.mu.Unlock()
 		return p.Status()
 	}
 	if wasOn && oldPort == port && oldIdle == idle {
 		return p.Status()
 	}
-	code, err := LoadCode(p.opts.Safe)
-	kept := err == nil
-	if err != nil && code == "" {
-		// The safe could not be read: a code for this run only, rather than
-		// no plug at all.
-		if code, err = randomCode(); err != nil {
-			p.mu.Lock()
-			p.on, p.problem = false, ProblemStart
-			p.mu.Unlock()
-			return p.Status()
+	// On another port the code stays the one agents have: read again, a safe
+	// that stayed locked would ask the user again, and give another.
+	if code == "" {
+		var err error
+		code, err = LoadCode(p.opts.Safe)
+		kept, unread = err == nil, code == "" || errors.Is(err, secrets.ErrLocked)
+		if code == "" {
+			// The safe could not be read: a code for this run only, rather than
+			// no plug at all.
+			if code, err = randomCode(); err != nil {
+				p.mu.Lock()
+				p.on, p.problem = false, ProblemStart
+				p.mu.Unlock()
+				return p.Status()
+			}
 		}
 	}
 	startErr := p.server.Start(port, code, idle)
 	p.mu.Lock()
-	p.port, p.idle, p.code, p.kept = port, idle, code, kept
+	p.port, p.idle = port, idle
+	// A new code made while the old port was closing stands.
+	made := p.code != had
+	if !made {
+		p.code, p.kept, p.unread = code, kept, unread
+	}
+	latest := p.code
 	p.on, p.problem = startErr == nil, ""
 	if errors.Is(startErr, ErrPortInUse) {
 		p.problem = ProblemPortInUse
 	} else if startErr != nil {
 		p.problem = ProblemStart
 	}
-	if !p.on {
-		p.code = ""
-	}
 	p.mu.Unlock()
+	if made {
+		p.server.SetCode(latest)
+	}
 	return p.Status()
 }
 
 // NewCode makes a fresh connection code; agents using the old one are
-// dropped and must connect again with the new one.
+// dropped and must connect again with the new one, also when the safe does
+// not take it.
 func (p *Plug) NewCode() Status {
 	code, err := NewCode(p.opts.Safe)
-	if err != nil && !errors.Is(err, secrets.ErrNoSafe) {
+	if code == "" {
 		return p.Status()
 	}
 	p.mu.Lock()
 	on := p.on
-	if on {
-		p.code, p.kept = code, err == nil
-	}
+	// The safe did not take it, and holds the one before: it was kept there,
+	// or was said to stay already, or the safe is there and may hold one.
+	p.oldStays = err != nil && (p.kept || p.oldStays || errors.Is(err, secrets.ErrLocked) || !errors.Is(err, secrets.ErrNoSafe))
+	p.code, p.kept, p.unread = code, err == nil, false
 	p.mu.Unlock()
 	if on {
 		p.server.SetCode(code)
@@ -185,7 +209,10 @@ func (p *Plug) NewCode() Status {
 // Status is the plug now.
 func (p *Plug) Status() Status {
 	p.mu.Lock()
-	s := Status{On: p.on, Code: p.code, CodeKept: p.kept, Editing: p.editing, Problem: p.problem}
+	s := Status{On: p.on, CodeKept: p.kept, OldCodeStays: p.oldStays, Editing: p.editing, Problem: p.problem}
+	if p.on {
+		s.Code = p.code
+	}
 	port := p.port
 	p.mu.Unlock()
 	if s.On {

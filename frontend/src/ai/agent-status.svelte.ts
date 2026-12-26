@@ -13,12 +13,14 @@ export type AgentStatus = {
   address: string;
   code: string;
   codeKept: boolean;
+  /** The password safe did not take a new code: the one it holds works again after a restart. */
+  oldCodeStays: boolean;
   connected: number;
   editing: boolean;
   problem: string;
 };
 
-export const AGENT_OFF: AgentStatus = { on: false, address: '', code: '', codeKept: false, connected: 0, editing: false, problem: '' };
+export const AGENT_OFF: AgentStatus = { on: false, address: '', code: '', codeKept: false, oldCodeStays: false, connected: 0, editing: false, problem: '' };
 
 export type StepLine = { kind: 'step'; step: Step } | { kind: 'run'; tool: string; label: string; steps: Step[] };
 

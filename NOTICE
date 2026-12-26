@@ -4,9 +4,9 @@ Copyright 2026 tharabyte
 Licensed under the Apache License, Version 2.0 (LICENSE).
 https://github.com/tharabyte/bava
 
-The packages bava bundles keep their own licences. Release builds will carry a
-generated list of them with their full licence texts; the bundled fonts'
-licence sits beside them (frontend/public/fonts/GEIST-OFL.txt).
+The packages bava bundles keep their own licences. The app carries a
+generated list of them with their full licence texts, the bundled fonts'
+included (frontend/public/LICENCES.txt), and shows it under About, Licences.
 
 Canvas (adapted code)
   Excalidraw: MIT

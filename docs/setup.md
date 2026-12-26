@@ -79,7 +79,7 @@ wails3 package
 |---|---|---|
 | macOS | `bava.dmg`, and the `bava.app` inside it | nothing |
 | Windows | `bava-amd64-installer.exe` | [NSIS](https://nsis.sourceforge.io/), which makes the installer |
-| Linux | `bava-x86_64.AppImage`, `bava.deb` and `bava.rpm` | the `file` command (`sudo apt-get install file`), and a connection the first time, to fetch the tool that packs the AppImage |
+| Linux | `bava-x86_64.AppImage`, `bava.deb` and `bava.rpm` | the `file` command and, on Ubuntu 26.04, `ibus-gtk4` and `librsvg2-common` (`sudo apt-get install file ibus-gtk4 librsvg2-common`; a desktop normally has all three), and a connection the first time, to fetch the tool that packs the AppImage |
 
 On Windows, install NSIS with `winget install -e --id NSIS.NSIS`, then add its
 folder, normally `C:\Program Files (x86)\NSIS`, to your `PATH`:
@@ -108,6 +108,28 @@ What they do on a computer:
   logs stay, also a Space kept in the folder bava was installed in.
   [`release-checklist.md`](release-checklist.md) lists where settings and logs
   are.
+
+## Release
+
+The version is in `build/config.yml`, `internal/app/version.go` and the
+packaging files; `go test .` fails while any of them differs. Its notes are
+`docs/releases/<version>.md`.
+
+1. Try the downloads: start the `release` workflow by hand (Actions ▸ release
+   ▸ Run workflow). It makes all five on their own systems, and leaves them on
+   the run's page for 14 days.
+2. Go through [`release-checklist.md`](release-checklist.md) on them.
+3. Tag the commit on `main` and push the tag:
+
+   ```
+   git tag v1.0.0
+   git push origin v1.0.0
+   ```
+
+   The workflow makes the downloads again and puts them, with their checksums
+   and the notes, in a draft release. Run again on the same tag, it replaces
+   that draft, and never a release that is published.
+4. Publish the draft on the repository's Releases page.
 
 ## Test
 

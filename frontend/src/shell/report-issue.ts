@@ -1,21 +1,13 @@
 /**
- * Help ▸ Report Issue…: a link to a new issue with a template, opened in the
+ * Help ▸ Report Issue: a link to a new issue with a template, opened in the
  * user's browser.
  *
  * Nothing is attached or sent. The template asks for what happened and names
  * the build; the user pastes diagnostics or attaches a log file themselves.
- *
- * **Hidden until the public tracker is confirmed**: the destination must be
- * a confirmed public tracker. Enabling it means flipping the flag and adding
- * the menu item in the same change.
  */
 import { t } from '../i18n/t';
 
-export const REPORT_ISSUE_ENABLED = false;
-
-/** One place to change when the public tracker is confirmed. */
 export const ISSUE_TRACKER_URL = 'https://github.com/tharabyte/bava/issues/new';
-
 
 export function issueUrl(build: { version: string; os: string }): string {
   const body = [

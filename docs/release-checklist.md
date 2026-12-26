@@ -26,13 +26,14 @@ Start bava as if it had never run:
   `~/.local/state/bava` (logs) and `~/.cache/bava` if there. Where an `XDG_`
   variable moves one of these, delete it there.
 - **Saved keys:** on macOS delete the `com.tharabyte.bava` items in Keychain
-  Access; on Windows delete them in Credential Manager. Linux keeps none.
+  Access; on Windows delete them in Credential Manager; on Linux delete the
+  entries named "bava" in the desktop's password app.
 
 ## Downloads
 
 On each download; a line naming a system is for that system only.
 
-- [ ] Linux: the `.deb` and the `.rpm` each install with the packages they need and put bava, with its icon, among the applications; the AppImage starts once it is allowed to run.
+- [ ] Linux: the `.deb` and the `.rpm` each install with the packages they need and put bava, with its icon, among the applications; the AppImage starts once it is allowed to run. CI never installs the `.rpm`: open a Space and a page in it.
 - [ ] macOS: the disk image opens on a plain light window with bava and Applications side by side, both names readable in light and dark; bava dragged onto Applications starts from there.
 - [ ] Windows: from an account without administrator rights, the installer runs to the end and never asks for one; the panda is at the left of its first and last page.
 - [ ] Windows: on a computer without the WebView2 Runtime, the installer fetches it and bava opens.
@@ -169,7 +170,7 @@ On each download; a line naming a system is for that system only.
 - [ ] Canvas text the agent adds to a closed page looks the same once the page is opened as the same text typed by hand.
 - [ ] With another program on the agent port, AI settings say the port is in use and offer to choose another; a new port works.
 - [ ] macOS and Windows: the Keychain or Credential Manager keeps the code across a restart; on first use a Mac may ask once to allow bava its own item.
-- [ ] Linux: AI settings say the code lasts until bava quits, and after a restart they show a new one.
+- [ ] Linux: the desktop's password store keeps the code across a restart. With no store running, AI settings say the code lasts until bava quits, and after a restart they show a new one.
 
 ## A model on this computer
 
@@ -190,8 +191,11 @@ On each download; a line naming a system is for that system only.
 - [ ] With a real key for each of OpenAI, Anthropic and Google, Check key lists the models; a chat answers, names its model and shows its tokens; on each system.
 - [ ] One more service from the list (Other, pointed at any service that speaks the common format, or one of the rest) checks its key and answers a chat.
 - [ ] A wrong key, a spent quota and no connection each show their own words in the chat; the key appears in none of them, nor in bava's log.
-- [ ] After adding a model, the key is in the Keychain (macOS) or Credential Manager (Windows), and on no system in a plain file; Remove and Withdraw take it out of each.
-- [ ] Linux: after adding a model, AI settings say keys last until bava quits. After a restart the key is gone: a chat with that model says its key is missing, and answers again once the model is removed and added with its key.
+- [ ] After adding a model, the key is in the Keychain (macOS), Credential Manager (Windows) or the desktop's password store (Linux), and on no system in a plain file; Remove and Withdraw take it out of each.
+- [ ] Linux, on GNOME and on KDE: after a restart, a chat with an online model answers without the key being typed again. With the store locked, the desktop asks to unlock it: yes, and the chat answers; no, and the chat says the store is locked.
+- [ ] Linux: with the store locked, add a model and say no: AI settings say keys last until bava quits, and the model answers until then.
+- [ ] Linux: with the store locked and several models added, Withdraw asks to unlock it once; a no keeps the models, and says why.
+- [ ] Linux: with KeePassXC as the password store, bava asks for access at most once in a run, however many messages are sent.
 - [ ] Withdraw asks first, then the models go from AI settings and the message box answers with the model on this computer.
 - [ ] In the Model field, typing filters the list and Enter picks the first match, on each system's webview; a click elsewhere or Escape puts the chosen model back.
 - [ ] Edit on an online model lists its models without asking for the key, saves a new name and model, and the chat goes on answering with it.
@@ -202,8 +206,9 @@ On each download; a line naming a system is for that system only.
 
 - [ ] In a release build, a forced Go panic and a frontend exception both land in the log folder.
 - [ ] With several errors queued, Escape dismisses one and the next still shows.
+- [ ] Help ▸ Report Issue opens a new issue in the browser, naming this version and system, with nothing sent before you submit it.
 - [ ] Help ▸ Open Logs Folder opens the log folder in the system's file manager; Help ▸ Copy Diagnostics puts a report on the clipboard that holds no file names or page text.
 
 ## Release build
 
-- [ ] The release build carries the generated list of third-party licences with their full texts, as `NOTICE` promises, and the fonts' licence beside them.
+- [ ] About names the version being released, and its Licences button shows the list, which scrolls to its end by mouse and by keyboard.

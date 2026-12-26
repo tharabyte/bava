@@ -1,0 +1,160 @@
+# The downloads people install, made on each system for itself.
+#
+# On a version tag (v1.0.0) they go into a draft release, which only
+# maintainers see: the maintainer tries them, then publishes it. Started by
+# hand, on any branch, it leaves them on the run's page, to try before the tag.
+# A pull request that changes this file runs it as well. docs/setup.md,
+# "Release", has the steps.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+  pull_request:
+    paths: ['.github/workflows/release.yml']
+
+concurrency:
+  group: release-${{ github.ref }}
+  # A tag's run is let finish: cut off, it could leave half a draft.
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+permissions:
+  contents: read
+
+jobs:
+  downloads:
+    name: downloads (${{ matrix.os }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The oldest Ubuntu bava runs on: a program made on a newer system
+          # may ask for a newer C library than an older one has.
+          - { os: linux, runner: ubuntu-24.04 }
+          - { os: macos, runner: macos-latest }
+          - { os: windows, runner: windows-latest }
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: the tag names the version
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: |
+          version="$(sed -n 's/^const Version = "\(.*\)"$/\1/p' internal/app/version.go)"
+          [[ "$GITHUB_REF_NAME" == "v$version" ]] || { echo "::error::the tag is $GITHUB_REF_NAME, bava is $version"; exit 1; }
+
+      - uses: ./.github/actions/setup
+        with:
+          webview: 'true'
+          # As in ci.yml's walks: a screen to start it on, and the AppImage's.
+          packages: xvfb fonts-dejavu-core file ibus-gtk4 librsvg2-common
+          userns: 'true'
+          install: 'false'
+          wails: 'true'
+
+      - name: NSIS, which makes the Windows installer
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          choco install nsis --yes --no-progress
+          echo 'C:\Program Files (x86)\NSIS' >> "$GITHUB_PATH"
+
+      # One disk image for both kinds of Mac.
+      - name: make the downloads
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$RUNNER_OS" == "macOS" ]]; then
+            wails3 task darwin:package:universal
+            wails3 task darwin:create:dmg
+            archs="$(lipo -archs bin/bava.app/Contents/MacOS/bava)"
+            [[ " $archs " == *" arm64 "* && " $archs " == *" x86_64 "* ]] || { echo "::error::the app is for $archs only"; exit 1; }
+          else
+            wails3 package
+          fi
+          ls -l bin
+
+      # What bava does is tried by ci.yml's walks, in a build with their driver
+      # in it. These have none, so this only shows that each starts and stays.
+      - name: install and start them
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          starts() {
+            echo "starting: $*"
+            "$@" & pid=$!
+            sleep 20
+            kill -0 "$pid" 2>/dev/null || { echo "::error::it did not stay open: $*"; exit 1; }
+            kill "$pid" || true
+          }
+          case "$RUNNER_OS" in
+            macOS)
+              mount="$RUNNER_TEMP/dmg"
+              hdiutil attach bin/bava.dmg -nobrowse -readonly -mountpoint "$mount"
+              cp -R "$mount/bava.app" "$RUNNER_TEMP/bava.app"
+              hdiutil detach "$mount"
+              codesign --verify --deep --strict "$RUNNER_TEMP/bava.app"
+              starts "$RUNNER_TEMP/bava.app/Contents/MacOS/bava" ;;
+            Linux)
+              export WEBKIT_DISABLE_DMABUF_RENDERER=1 GSK_RENDERER=cairo LIBGL_ALWAYS_SOFTWARE=1
+              sudo apt-get install -y ./bin/bava.deb
+              starts xvfb-run -a -s "-screen 0 1440x900x24" /usr/local/bin/bava
+              chmod +x bin/bava-x86_64.AppImage
+              APPIMAGE_EXTRACT_AND_RUN=1 starts xvfb-run -a -s "-screen 0 1440x900x24" bin/bava-x86_64.AppImage ;;
+            Windows)
+              powershell -NoProfile -Command '$p = Start-Process -FilePath bin\bava-amd64-installer.exe -ArgumentList "/S" -Wait -PassThru; exit $p.ExitCode'
+              starts "$(cygpath -u "$LOCALAPPDATA")/Programs/bava/bava.exe" ;;
+          esac
+
+      - name: upload the downloads
+        uses: actions/upload-artifact@v7
+        with:
+          name: downloads-${{ matrix.os }}
+          path: |
+            bin/bava.dmg
+            bin/bava-amd64-installer.exe
+            bin/bava-x86_64.AppImage
+            bin/bava.deb
+            bin/bava.rpm
+          if-no-files-found: error
+          retention-days: 14
+
+  # A draft: only maintainers see it, until one publishes it.
+  draft:
+    name: draft release
+    needs: downloads
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: downloads-*
+          path: downloads
+          merge-multiple: true
+      - name: put them in a draft release
+        run: |
+          set -euo pipefail
+          cd downloads
+          sha256sum bava* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          # A second run on a tag replaces its draft, and never touches a release
+          # that is out: gh would leave two drafts side by side.
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases" \
+            --jq '.[] | select(.tag_name == env.GITHUB_REF_NAME) | "\(.id) \(.draft)"' > ../earlier.txt
+          if grep -q ' false$' ../earlier.txt; then
+            echo "::error::$GITHUB_REF_NAME is published already"
+            exit 1
+          fi
+          while read -r id _; do
+            gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
+          done < ../earlier.txt
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "bava ${GITHUB_REF_NAME#v}" \
+            --notes-file "../docs/releases/${GITHUB_REF_NAME#v}.md" ./*

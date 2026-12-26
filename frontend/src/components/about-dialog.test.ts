@@ -7,7 +7,7 @@ import AboutDialog from './AboutDialog.svelte';
 describe('AboutDialog', () => {
   it('closes on Close', async () => {
     const onOpenChange = vi.fn();
-    render(AboutDialog, { open: true, onOpenChange });
+    render(AboutDialog, { open: true, version: '1.2.3', onOpenChange, onLicences: vi.fn() });
 
     // Ark portals the content out of the component tree; wait for it.
     await vi.waitFor(() => expect(document.querySelector('.about')).not.toBeNull());
@@ -15,5 +15,14 @@ describe('AboutDialog', () => {
     expect(close).toBeDefined();
     flushSync(() => close!.click());
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('names the version, and opens the licences', async () => {
+    const onLicences = vi.fn();
+    render(AboutDialog, { open: true, version: '1.2.3', onOpenChange: vi.fn(), onLicences });
+    await vi.waitFor(() => expect(document.querySelector('.about')).not.toBeNull());
+    expect(document.querySelector('.about')!.textContent).toContain('Version 1.2.3');
+    flushSync(() => [...document.querySelectorAll<HTMLButtonElement>('.about button')].find((b) => b.textContent?.trim() === 'Licences')!.click());
+    expect(onLicences).toHaveBeenCalledOnce();
   });
 });

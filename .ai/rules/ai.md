@@ -8,10 +8,13 @@ credentials. No proxy, relay, default remote URL or hosted fallback: no local
 endpoint means the feature is off.
 
 ## Credentials live in the OS secret store
-Keychain, Credential Manager; inside Flatpak, a file encrypted with the Secret
-portal's per-app lock. Other Linux builds keep none (the shared secret service
-would show bava every saved password): a key lasts until bava quits. Never a
-plain file, config file, transcript, log or error message.
+Keychain, Credential Manager, and on Linux the desktop's password store, over
+the Secret Service interface (`internal/secrets/secrets_linux.go`). That store
+holds every program's passwords: search only for bava's own entries, by
+service and name, and read nothing else. No store, or one the user leaves
+locked: a new key lasts until bava quits, and one already in it is said to be
+locked, never gone. Never a plain file, config file, transcript, log or error
+message.
 
 ## Model output is compiled before the user sees it
 Generated D2 is compiled in-process; on a diagnostic the error is fed back,

@@ -4,7 +4,8 @@
    * chosen option (after a `prefix`, when given) and a list to pick from.
    * Wraps Ark's Select, which supplies the listbox semantics, typeahead and
    * the keys: Enter, Space or the arrows open it, the arrows move, Enter
-   * picks, Escape closes and gives focus back to the trigger.
+   * picks, Escape closes and gives focus back to the trigger, unless a person
+   * has already moved it to another field.
    *
    * Presentational: it reports the value picked.
    */
@@ -28,6 +29,31 @@
 
   const collection = $derived(createListCollection({ items: options }));
   const chosen = $derived(options.find((option) => option.value === value)?.label ?? '');
+
+  let trigger = $state<HTMLElement | null>(null);
+  let list = $state<HTMLElement | null>(null);
+
+  /** Whether something other than this dropdown has the focus. What holds the dropdown, the page or a dialog, does not count. */
+  function focusIsElsewhere(button: HTMLElement): boolean {
+    const active = document.activeElement;
+    if (!active || active.contains(button)) return false;
+    return !button.closest('.bava-select')?.contains(active) && !list?.contains(active);
+  }
+
+  /**
+   * Ark focuses the trigger a frame after the list closes, wherever the focus
+   * is by then, and has no option for it. Until that frame has passed, the
+   * trigger refuses focus given by code while another field has it.
+   */
+  function keepFocusMovedOn() {
+    const button = trigger;
+    if (!button) return;
+    button.focus = (options) => {
+      if (!focusIsElsewhere(button)) HTMLElement.prototype.focus.call(button, options);
+    };
+    // Ark asks for its frame just after this one, so it is over by the next.
+    requestAnimationFrame(() => requestAnimationFrame(() => Reflect.deleteProperty(button, 'focus')));
+  }
 </script>
 
 <!--
@@ -48,11 +74,14 @@
     const next = details.value[0];
     if (next !== undefined && next !== value) onValueChange(next as T);
   }}
+  onOpenChange={(details) => {
+    if (!details.open) keepFocusMovedOn();
+  }}
 >
   <!-- Hidden from sight, it names the trigger, the list and the hidden select. -->
   <Select.Label class="bava-select-label">{label}</Select.Label>
   <Select.Control>
-    <Select.Trigger class="bava-select-trigger">
+    <Select.Trigger bind:ref={trigger} class="bava-select-trigger">
       {#if prefix}<span class="bava-select-prefix">{prefix}</span>{/if}
       <span class="bava-select-value">{chosen}</span>
       <Select.Indicator class="bava-select-indicator"><ToolIcon id="chevronDown" size="sm" /></Select.Indicator>
@@ -60,7 +89,7 @@
   </Select.Control>
   <Portal container={portalRoot()}>
     <Select.Positioner>
-      <Select.Content class="bava-menu bava-select-content">
+      <Select.Content bind:ref={list} class="bava-menu bava-select-content">
         {#each options as option (option.value)}
           <Select.Item item={option} class="bava-menu-item bava-select-item">
             <Select.ItemText class="bava-menu-label">{option.label}</Select.ItemText>

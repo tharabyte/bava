@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { menu, openApp, openDialog, savedSettings } from '../helpers';
+import { holdFrames, menu, nextFrames, openApp, openDialog, placed, savedSettings } from '../helpers';
 
 // Settings as a person changes them: each control's new state, and what it saves.
 
@@ -95,6 +95,33 @@ test.describe('settings changed', () => {
     await expect.poll(() => savedSettings(page)).toMatchObject({ agentIdleMinutes: 30, modelWaitSeconds: 60 });
     const told = () => page.evaluate(() => (window as unknown as { __bava: { fakes: { harness: { agentIdle: number } } } }).__bava.fakes.harness.agentIdle);
     await expect.poll(told).toBe(30);
+  });
+
+  // A dropdown gives focus back to itself a frame after a choice: a field reached before then keeps it.
+  test('AI: the key keeps the focus when reached right after a service is chosen', async ({ page }) => {
+    await openApp(page, 'light');
+    await menu(page, 'app.settings');
+    await page.getByRole('tab', { name: 'AI' }).click();
+    const dialog = openDialog(page);
+    await dialog.locator('[data-online-add]').click();
+    const form = dialog.locator('[data-online-form]');
+    const service = form.locator('.bava-select-trigger').first();
+    await service.click();
+    const list = page.locator('.bava-select-content').filter({ visible: true });
+    await expect(list).toBeFocused();
+    await placed(list);
+    const release = await holdFrames(page);
+    await list.locator(".bava-select-item[data-value='anthropic']").click();
+    await expect(service).toHaveText('Anthropic');
+    const key = form.locator('[data-online-key]');
+    await key.click();
+    await expect(key).toBeFocused();
+    await release();
+    await nextFrames(page);
+    await expect(key).toBeFocused();
+    await page.keyboard.type('sk-ant');
+    await expect(key).toHaveValue('sk-ant');
+    await expect(service).toHaveText('Anthropic');
   });
 
   // On Linux the saved keys can stop opening: AI settings say so, and the button forgets them.

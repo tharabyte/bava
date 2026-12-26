@@ -222,6 +222,7 @@ that could have gone another way, and says why it went this way.
 | Only necessary shortcuts are bound | Universal, drawing, Flip, Lock, view and point-editing keys are kept; rare or clashing ones live in menus. |
 | Menu-bound shortcuts leave the JS keymap | Handled in both places, a key would act twice. |
 | Edit commands route by focus | The focused element decides, so Select All then Delete cannot empty a hidden canvas. |
+| A dropdown that closes takes the focus back only if no other field has it | Ark gives it back a frame late without looking, and has no option for it, so what is typed in the next field could change the dropdown. `Select.svelte` holds it off. |
 | Cut, Copy and Paste are commands, not native roles | The roles never reach the canvas on Windows and Linux; the Wails clipboard works on all three. |
 | Punctuation shortcuts are handled by the page | Wails on Windows never fires a punctuation accelerator, so the page matches `event.code`. |
 | ⌘O opens a Space; ⇧⌘O opens a file; ⌘N makes a page beside the open one | A Space is the main way in; a new page is named in the tree first. |

@@ -111,25 +111,23 @@ What they do on a computer:
 
 ## Release
 
-The version is in `build/config.yml`, `internal/app/version.go` and the
-packaging files; `go test .` fails while any of them differs. Its notes are
-`docs/releases/<version>.md`.
+A release is an issue named "Release" and the version, in the milestone of that
+version, and the last of its issues. The version is in `build/config.yml`,
+`internal/app/version.go` and the packaging files; `go test .` fails while any
+of them differs.
 
-1. Try the downloads: start the `release` workflow by hand (Actions ▸ release
-   ▸ Run workflow). It makes all five on their own systems, and leaves them on
-   the run's page for 14 days.
-2. Go through [`release-checklist.md`](release-checklist.md) on them.
-3. Tag the commit on `main` and push the tag:
+1. The pull request of the issue writes what the version brings in
+   `CHANGELOG.md`, and gives bava the version. After its merge, the release is
+   drafted on GitHub, with those notes, for that commit.
+2. Start the `release` workflow on `main` (Actions ▸ release ▸ Run workflow).
+   It makes the five downloads of the draft's commit, each on its own system,
+   and adds them to the draft with their checksums. Started again, it replaces
+   them.
+3. Go through [`release-checklist.md`](release-checklist.md) on them.
+4. Publish the draft on the repository's Releases page. That makes the tag.
 
-   ```
-   git tag v1.0.0
-   git push origin v1.0.0
-   ```
-
-   The workflow makes the downloads again and puts them, with their checksums
-   and the notes, in a draft release. Run again on the same tag, it replaces
-   that draft, and never a release that is published.
-4. Publish the draft on the repository's Releases page.
+The workflow can be started at any other time to try the downloads: with no
+draft for the version, they stay on the run's page for 14 days.
 
 ## Test
 

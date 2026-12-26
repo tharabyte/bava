@@ -1,30 +1,63 @@
 # The downloads people install, made on each system for itself.
 #
-# On a version tag (v1.0.0) they go into a draft release, which only
-# maintainers see: the maintainer tries them, then publishes it. Started by
-# hand, on any branch, it leaves them on the run's page, to try before the tag.
+# Started by hand on main (Actions, release, Run workflow). When this version
+# has a draft release, they are made of the commit it names and added to it,
+# with their checksums: only maintainers see a draft, and one publishes it.
+# Without a draft they stay on the run's page, to try. Nothing here makes or
+# publishes a release, and one that is out is never touched.
 # A pull request that changes this file runs it as well. docs/setup.md,
 # "Release", has the steps.
 name: release
 
 on:
-  push:
-    tags: ['v*']
   workflow_dispatch:
   pull_request:
     paths: ['.github/workflows/release.yml']
 
 concurrency:
   group: release-${{ github.ref }}
-  # A tag's run is let finish: cut off, it could leave half a draft.
-  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+  # One started by hand is let finish: cut off, it could leave half the downloads.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
+  draft:
+    name: find the draft
+    runs-on: ubuntu-latest
+    # GitHub shows drafts only to those who may change them.
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.find.outputs.tag }}
+      commit: ${{ steps.find.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: find this version's draft
+        id: find
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="v$(sed -n 's/^const Version = "\(.*\)"$/\1/p' internal/app/version.go)"
+          export TAG
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases" \
+            --jq '.[] | select(.tag_name == env.TAG and .draft) | .target_commitish' > ../drafts.txt
+          case "$(wc -l < ../drafts.txt | xargs)" in
+            0) echo "::notice::$TAG has no draft: the downloads stay on this page" ;;
+            1)
+              commit="$(gh api "repos/$GITHUB_REPOSITORY/commits/$(cat ../drafts.txt)" --jq .sha)"
+              echo "::notice::the downloads go into the draft $TAG, of $commit"
+              echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+              echo "commit=$commit" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::$TAG has more than one draft: delete all but one"; exit 1 ;;
+          esac
+
   downloads:
     name: downloads (${{ matrix.os }})
+    needs: draft
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -37,13 +70,17 @@ jobs:
           - { os: windows, runner: windows-latest }
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.draft.outputs.commit || github.sha }}
 
-      - name: the tag names the version
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: the draft names the version
+        if: needs.draft.outputs.tag != ''
         shell: bash
+        env:
+          TAG: ${{ needs.draft.outputs.tag }}
         run: |
           version="$(sed -n 's/^const Version = "\(.*\)"$/\1/p' internal/app/version.go)"
-          [[ "$GITHUB_REF_NAME" == "v$version" ]] || { echo "::error::the tag is $GITHUB_REF_NAME, bava is $version"; exit 1; }
+          [[ "$TAG" == "v$version" ]] || { echo "::error::the draft is $TAG, its commit is bava $version"; exit 1; }
 
       - uses: ./.github/actions/setup
         with:
@@ -122,39 +159,30 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  # A draft: only maintainers see it, until one publishes it.
-  draft:
-    name: draft release
-    needs: downloads
-    if: startsWith(github.ref, 'refs/tags/')
+  add:
+    name: add them to the draft
+    needs: [draft, downloads]
+    if: needs.draft.outputs.tag != ''
     runs-on: ubuntu-latest
     permissions:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.draft.outputs.tag }}
     steps:
-      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v7
         with:
           pattern: downloads-*
           path: downloads
           merge-multiple: true
-      - name: put them in a draft release
+      - name: add them to the draft
         run: |
           set -euo pipefail
           cd downloads
           sha256sum bava* > SHA256SUMS.txt
           cat SHA256SUMS.txt
-          # A second run on a tag replaces its draft, and never touches a release
-          # that is out: gh would leave two drafts side by side.
-          gh api --paginate "repos/$GITHUB_REPOSITORY/releases" \
-            --jq '.[] | select(.tag_name == env.GITHUB_REF_NAME) | "\(.id) \(.draft)"' > ../earlier.txt
-          if grep -q ' false$' ../earlier.txt; then
-            echo "::error::$GITHUB_REF_NAME is published already"
-            exit 1
-          fi
-          while read -r id _; do
-            gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
-          done < ../earlier.txt
-          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "bava ${GITHUB_REF_NAME#v}" \
-            --notes-file "../docs/releases/${GITHUB_REF_NAME#v}.md" ./*
+          # Published while the downloads were made: what is out stays as it is.
+          [[ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" == "true" ]] || { echo "::error::$TAG is published already"; exit 1; }
+          # A second run replaces the downloads of the first.
+          gh release upload "$TAG" --clobber ./*

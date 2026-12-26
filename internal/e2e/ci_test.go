@@ -146,7 +146,7 @@ func TestCIRunsWhatAChangeNeeds(t *testing.T) {
 	}{
 		{"notes alone", []string{"docs/testing.md", "CLAUDE.md", ".claude/skills/build-step/SKILL.md", ".tharabyte-factory/x", ".github/ISSUE_TEMPLATE/bug.yml"}, false, false},
 		{"the shortcuts' list", []string{"docs/shortcuts.md"}, true, false},
-		{"what the release offers", []string{"README.md", "docs/releases/1.0.0.md"}, true, false},
+		{"what the release offers", []string{"README.md"}, true, false},
 		{"Go code", []string{"internal/space/space.go", "docs/ipc.md"}, true, false},
 		{"packaging", []string{"build/linux/Taskfile.yml", "main.go"}, true, false},
 		{"a walk", []string{"tests/e2e/create.json"}, true, false},

@@ -6,8 +6,6 @@ import (
 	"regexp"
 	"strings"
 	"testing"
-
-	"github.com/tharabyte/bava/internal/app"
 )
 
 // deps lists the packages a build of bava links, with the given build tags.
@@ -104,8 +102,7 @@ func TestTheOldestMacOSMatches(t *testing.T) {
 			`CGO_CFLAGS: "-mmacosx-version-min=` + oldest + `.0"`, `CGO_LDFLAGS: "-mmacosx-version-min=` + oldest + `.0"`,
 			`MACOSX_DEPLOYMENT_TARGET: "` + oldest + `.0"`,
 		},
-		"README.md":                            {"macOS " + oldest + " or newer"},
-		"docs/releases/" + app.Version + ".md": {"macOS " + oldest + " or newer"},
+		"README.md": {"macOS " + oldest + " or newer"},
 	} {
 		data, err := os.ReadFile(path)
 		if err != nil {
@@ -119,8 +116,8 @@ func TestTheOldestMacOSMatches(t *testing.T) {
 	}
 }
 
-// The release workflow makes every download the README and the notes offer,
-// without the smoke driver, and this version has its notes.
+// The release workflow makes every download the README offers, without the
+// smoke driver, and leaves publishing to the maintainer.
 func TestTheReleaseMakesEveryDownload(t *testing.T) {
 	read := func(path string) string {
 		t.Helper()
@@ -131,7 +128,6 @@ func TestTheReleaseMakesEveryDownload(t *testing.T) {
 		return string(data)
 	}
 	workflow, readme := read(".github/workflows/release.yml"), read("README.md")
-	notes := read("docs/releases/" + app.Version + ".md")
 	_, uploads, found := strings.Cut(workflow, "name: upload the downloads")
 	if !found {
 		t.Fatal("release.yml uploads no downloads")
@@ -144,11 +140,8 @@ func TestTheReleaseMakesEveryDownload(t *testing.T) {
 		if !strings.Contains(readme, "`"+m[1]+"`") {
 			t.Errorf("README.md does not offer %s", m[1])
 		}
-		if !strings.Contains(notes, "`"+m[1]+"`") {
-			t.Errorf("the notes do not offer %s", m[1])
-		}
 	}
-	for _, offered := range regexp.MustCompile("\\| `(bava[^`]+)` \\|").FindAllStringSubmatch(readme+notes, -1) {
+	for _, offered := range regexp.MustCompile("\\| `(bava[^`]+)` \\|").FindAllStringSubmatch(readme, -1) {
 		if !strings.Contains(uploads, "bin/"+offered[1]+"\n") {
 			t.Errorf("%s is offered, and release.yml does not make it", offered[1])
 		}
@@ -156,6 +149,11 @@ func TestTheReleaseMakesEveryDownload(t *testing.T) {
 	for _, driver := range []string{"EXTRA_TAGS", "e2e", "VITE_BAVA_E2E"} {
 		if strings.Contains(workflow, driver) {
 			t.Errorf("release.yml names %s: the smoke driver never ships", driver)
+		}
+	}
+	for _, publishing := range []string{"gh release create", "gh release edit", "--draft", "draft=false"} {
+		if strings.Contains(workflow, publishing) {
+			t.Errorf("release.yml has %q: it only adds downloads to a draft that is there", publishing)
 		}
 	}
 }

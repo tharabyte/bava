@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/tharabyte/bava/internal/access"
@@ -85,6 +86,113 @@ func TestACancelledImportSaysSoOnceUndone(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(s.Root, "Notes")); err == nil {
 		t.Error("a cancelled import left its folder")
+	}
+}
+
+// realPath is where a path really is: a temporary folder can be behind a link.
+func realPath(t *testing.T, path string) string {
+	t.Helper()
+	real, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return real
+}
+
+// What imported pages show that the import did not bring is named by where it
+// is, when it is there; what is in the pick needs no asking.
+func TestPicturesFromOutsideAnImportAreNamed(t *testing.T) {
+	svc, _, notes := importing(t, nil)
+	notes = realPath(t, notes)
+	disk := filepath.Dir(notes)
+	testutil.WriteTree(t, disk, map[string]string{"Notes/ in.png": "in", "Pictures/x.png": "x", "Pictures/clip.MP4": "clip"})
+	at := func(rel string) string { return filepath.Join(disk, filepath.FromSlash(rel)) }
+	got := svc.ImportOutside([]string{notes}, []string{at("Notes/ in.png"), at("Pictures/x.png"), at("Pictures/clip.MP4"), at("Pictures/gone.png")})
+	want := []app.OutsideFile{
+		{Path: at("Notes/ in.png"), File: at("Notes/ in.png"), Picked: true},
+		{Path: at("Pictures/x.png"), File: at("Pictures/x.png")},
+		{Path: at("Pictures/clip.MP4"), File: at("Pictures/clip.MP4")},
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("ImportOutside = %+v\nwant %+v", got, want)
+	}
+	if none := svc.ImportOutside([]string{notes}, nil); none == nil || len(none) != 0 {
+		t.Errorf("ImportOutside of nothing = %#v, want an empty list", none)
+	}
+}
+
+// Only a picture or a video is ever named, and never one in a hidden folder:
+// a folder, another kind of file and a relative path are left out too.
+func TestOnlyPicturesAndVideosOutsideAnImportAreNamed(t *testing.T) {
+	svc, _, notes := importing(t, nil)
+	disk := filepath.Dir(realPath(t, notes))
+	testutil.WriteTree(t, disk, map[string]string{"notes.txt": "x", ".hidden/x.png": "x", "Pictures/.x.png": "x", "Folder.png/y.txt": "y"})
+	paths := []string{"notes.txt", ".hidden/x.png", "Pictures/.x.png", "Folder.png"}
+	for i, rel := range paths {
+		paths[i] = filepath.Join(disk, filepath.FromSlash(rel))
+	}
+	if got := svc.ImportOutside([]string{notes}, append(paths, "Pictures/x.png")); len(got) != 0 {
+		t.Errorf("ImportOutside = %+v, want none", got)
+	}
+}
+
+// A file outside an import is copied in once the user agreed to it, and only
+// that file: never one beside it, and never one of another kind.
+func TestAFileOutsideAnImportIsCopiedOnlyOnceAgreed(t *testing.T) {
+	svc, s, notes := importing(t, nil)
+	disk := filepath.Dir(realPath(t, notes))
+	testutil.WriteTree(t, disk, map[string]string{"Pictures/x.png": "x", "Pictures/y.png": "y", "Pictures/key.txt": "key", ".ssh/z.png": "z"})
+	at := func(rel string) string { return filepath.Join(disk, filepath.FromSlash(rel)) }
+	attach := func(rel string) app.OpResult {
+		return svc.Apply(s.Root, app.Operation{Kind: "attach", Source: at(rel)})
+	}
+	if got := attach("Pictures/x.png"); got.Code != "outside" {
+		t.Fatalf("before the user agreed: %+v, want it refused as outside", got)
+	}
+	svc.AgreeOutside([]string{at("Pictures/x.png"), at("Pictures/key.txt"), at(".ssh/z.png"), at("Pictures")})
+	if got := attach("Pictures/x.png"); got.Error != "" || got.Name != "x.png" {
+		t.Errorf("a file agreed to: %+v", got)
+	}
+	for _, rel := range []string{"Pictures/y.png", "Pictures/key.txt", ".ssh/z.png"} {
+		if got := attach(rel); got.Code != "outside" {
+			t.Errorf("%s: %+v, want it refused as outside", rel, got)
+		}
+	}
+	// Without a store nothing is kept, and nothing fails.
+	app.NewSpaceService(app.SpaceServiceOptions{}).AgreeOutside([]string{at("Pictures/x.png")})
+}
+
+// A link in the picked folder that leads out of it counts as outside: named
+// by where it leads, and copied only once agreed to.
+func TestALinkOutOfAnImportIsOutsideIt(t *testing.T) {
+	svc, s, notes := importing(t, nil)
+	notes = realPath(t, notes)
+	disk := filepath.Dir(notes)
+	testutil.WriteTree(t, disk, map[string]string{"Pictures/x.png": "x", "Pictures/key.txt": "key", ".hidden/z.png": "z", "Notes/.git/g.png": "g", "Notes/a.png": "a"})
+	at := func(rel string) string { return filepath.Join(disk, filepath.FromSlash(rel)) }
+	for from, to := range map[string]string{"out.png": "Pictures/x.png", "key.png": "Pictures/key.txt", "hidden.png": ".hidden/z.png", "git.png": "Notes/.git/g.png", "in.png": "Notes/a.png"} {
+		if err := os.Symlink(at(to), filepath.Join(notes, from)); err != nil {
+			t.Skipf("no symlinks here: %v", err)
+		}
+	}
+	link := filepath.Join(notes, "out.png")
+	if got := svc.Apply(s.Root, app.Operation{Kind: "attach", Source: link}); got.Code != "outside" {
+		t.Fatalf("a link out of the picked folder: %+v, want it refused as outside", got)
+	}
+	// The import's limits hold for where a link leads, not only for its name.
+	got := svc.ImportOutside([]string{notes}, []string{link, filepath.Join(notes, "key.png"), filepath.Join(notes, "hidden.png"), filepath.Join(notes, "git.png"), filepath.Join(notes, "in.png")})
+	want := []app.OutsideFile{{Path: link, File: at("Pictures/x.png")}, {Path: filepath.Join(notes, "in.png"), File: at("Notes/a.png"), Picked: true}}
+	if !slices.Equal(got, want) {
+		t.Fatalf("ImportOutside = %+v\nwant %+v", got, want)
+	}
+	// Agreeing is to the file named, never to a link that could lead elsewhere later.
+	svc.AgreeOutside([]string{link})
+	if got := svc.Apply(s.Root, app.Operation{Kind: "attach", Source: link}); got.Code != "outside" {
+		t.Errorf("a link agreed to by its own path: %+v, want it refused", got)
+	}
+	svc.AgreeOutside([]string{at("Pictures/x.png")})
+	if got := svc.Apply(s.Root, app.Operation{Kind: "attach", Source: at("Pictures/x.png")}); got.Error != "" || got.Name != "x.png" {
+		t.Errorf("the file agreed to: %+v", got)
 	}
 }
 

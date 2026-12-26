@@ -5,9 +5,9 @@
  * this rewrites, in each imported page, only the addresses that must change:
  * a picture, video or file that came in (now in `.bava/attachments`, maybe
  * under a numbered name), a picture from outside the import (copied in
- * first), and a page of the same import (which may have been numbered). A
- * link to anything else stays as written. Links are read with `pageLinks`,
- * the page's own reader, as moves are.
+ * first, once the user agreed), and a page of the same import (which may have
+ * been numbered). A link to anything else stays as written. Links are read
+ * with `pageLinks`, the page's own reader, as moves are.
  */
 import { addressOf, markFileKey, markFileOf, markPageKey, markPageOf, mediaKind, pageLinks } from '../docs/markdown';
 import { linkTo } from '../docs/links';
@@ -152,4 +152,73 @@ export async function importedText(
   let out = text;
   for (const [start, edit] of sorted) out = out.slice(0, start) + edit.with + out.slice(edit.end);
   return out === text ? null : out;
+}
+
+/** A picture or video from outside an import that is there, as `SpaceService.ImportOutside` finds it. */
+export type OutsideFile = {
+  /** Where the page's address leads. */
+  path: string;
+  /** Where the file really is, links followed: what the user is shown, and what is copied. */
+  file: string;
+  /** It is in what the user picked: nothing to ask. */
+  picked: boolean;
+};
+
+/** How an import finds the files its pages show from outside it, asks about them and copies them. */
+export type OutsideIO = {
+  find(paths: string[]): Promise<OutsideFile[]>;
+  /** One question for them all, by where they are; whether the user agreed. */
+  ask(files: string[]): Promise<boolean>;
+  /** Tells Go what the user agreed to: `attach` is refused anything else. */
+  agree(files: string[]): Promise<void>;
+  /** Copies a file into the attachments and gives its name, or null when bava could not. */
+  attach(file: string): Promise<string | null>;
+};
+
+/**
+ * The imported pages whose addresses have to change, each with its text
+ * before and after. A picture or video from outside what the user picked is
+ * copied in only once they agreed; otherwise its address stays as written.
+ */
+export async function importedEdits(
+  brought: ImportBrought,
+  texts: Map<string, string>,
+  outside: OutsideIO,
+): Promise<{ path: string; before: string; after: string }[]> {
+  // Read first with nothing let in, which tells what the pages show from outside.
+  const wanted = new Set<string>();
+  const read: { page: ImportBrought['pages'][number]; before: string; after: string | null; wants: boolean }[] = [];
+  for (const page of brought.pages) {
+    const before = texts.get(page.path);
+    if (before === undefined) continue;
+    let wants = false;
+    const after = await importedText(page, before, brought, async (path) => {
+      wants = true;
+      wanted.add(path);
+      return null;
+    });
+    read.push({ page, before, after, wants });
+  }
+
+  const allowed = new Map<string, string>();
+  if (wanted.size > 0) {
+    const found = await outside.find([...wanted]);
+    const unpicked = [...new Set(found.filter((f) => !f.picked).map((f) => f.file))];
+    const agreed = unpicked.length > 0 && (await outside.ask(unpicked));
+    if (agreed) await outside.agree(unpicked);
+    for (const f of found) if (f.picked || agreed) allowed.set(f.path, f.file);
+  }
+
+  const edits: { path: string; before: string; after: string }[] = [];
+  for (const { page, before, after: without, wants } of read) {
+    let after = without;
+    if (wants && allowed.size > 0) {
+      after = await importedText(page, before, brought, async (path) => {
+        const file = allowed.get(path);
+        return file === undefined ? null : outside.attach(file);
+      });
+    }
+    if (after !== null) edits.push({ path: page.path, before, after });
+  }
+  return edits;
 }

@@ -764,6 +764,12 @@ export const messages = {
   'import.noSpace': 'Import into a Space: open one first.',
   'import.leftBehind': 'Left behind',
   'import.leftBehindNote': "A Space can't hold these names. Rename them where they are, then import again.",
+  'import.outside.title': 'Copy in files from outside the import?',
+  'import.outside.body':
+    'The imported pages show these pictures and videos, which are not in what you picked. Copied in, they become part of the Space, and go with it if you share it. Left out, their addresses stay as written.',
+  'import.outside.files': 'Files outside the import',
+  'import.outside.no': 'Leave out',
+  'import.outside.yes': 'Copy in',
   'export.zip.writing': 'Writing {done} of {total}',
   'export.zip.cancelled': 'Export cancelled. No zip was written.',
   'export.pdf.printingPages': 'Printing {n} pages',

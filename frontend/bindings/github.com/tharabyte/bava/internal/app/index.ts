@@ -45,6 +45,7 @@ export type {
     OpenChat,
     OpenResult,
     Operation,
+    OutsideFile,
     PageEdit,
     PathsResult,
     Problem,

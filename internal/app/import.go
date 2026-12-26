@@ -4,6 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
 
 	"github.com/tharabyte/bava/internal/space"
 )
@@ -99,6 +103,88 @@ func (s *SpaceService) importable(root string, sources []string) (space.Space, e
 		}
 	}
 	return sp, nil
+}
+
+// OutsideFile is a picture or video an imported page shows that the import
+// did not bring.
+type OutsideFile struct {
+	// Path is where the page's address leads, as it was asked.
+	Path string `json:"path"`
+	// File is where the file really is, links followed: what the user is
+	// shown, and what attach is then given.
+	File string `json:"file"`
+	// Picked: it is in what the user picked, so there is nothing to ask.
+	Picked bool `json:"picked"`
+}
+
+// ImportOutside finds which of paths, the pictures and videos imported pages
+// show that importing sources did not bring, are there, so the user can be
+// asked about those outside what was picked. Nothing is copied. A link counts
+// as what it leads to, and the import's limits hold there: only pictures and
+// videos, and never from a hidden folder.
+func (s *SpaceService) ImportOutside(sources, paths []string) []OutsideFile {
+	var picks []string
+	for _, source := range sources {
+		if pick, err := filepath.EvalSymlinks(source); err == nil {
+			picks = append(picks, pick)
+		}
+	}
+	found := []OutsideFile{}
+	for _, p := range paths {
+		file, ok := mediaAt(p)
+		if !ok {
+			continue
+		}
+		// In a pick, only what is hidden inside it stays behind.
+		shown, picked := file, false
+		for _, pick := range picks {
+			if rel, err := filepath.Rel(pick, file); err == nil && filepath.IsLocal(rel) {
+				shown, picked = rel, true
+				break
+			}
+		}
+		if !hiddenPath(shown) {
+			found = append(found, OutsideFile{Path: p, File: file, Picked: picked})
+		}
+	}
+	return found
+}
+
+// AgreeOutside notes files the user agreed to have copied in, as
+// ImportOutside named them: attach then takes these, and nothing beside them.
+func (s *SpaceService) AgreeOutside(files []string) {
+	if s.options.Access == nil {
+		return
+	}
+	for _, f := range files {
+		// A file that is a link by now is no longer the one named.
+		if file, ok := mediaAt(f); ok && file == filepath.Clean(f) && !hiddenPath(file) {
+			s.options.Access.Agree(file)
+		}
+	}
+}
+
+// mediaAt is the picture or video at an absolute path, where it really is;
+// false for anything else, or nothing there.
+func mediaAt(p string) (string, bool) {
+	if !filepath.IsAbs(p) {
+		return "", false
+	}
+	file, err := filepath.EvalSymlinks(p)
+	if err != nil {
+		return "", false
+	}
+	info, err := os.Lstat(file)
+	if err != nil || !info.Mode().IsRegular() {
+		return "", false
+	}
+	_, ok := mediaTypes[strings.ToLower(filepath.Ext(file))]
+	return file, ok
+}
+
+// hiddenPath reports whether a file, or a folder on the way to it, is hidden.
+func hiddenPath(p string) bool {
+	return slices.ContainsFunc(strings.Split(filepath.ToSlash(p), "/"), func(part string) bool { return strings.HasPrefix(part, ".") })
 }
 
 func emptyPlan() space.ImportPlan {

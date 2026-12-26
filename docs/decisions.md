@@ -46,7 +46,7 @@ that could have gone another way, and says why it went this way.
 | Tag commands (rename, merge, delete) rewrite only the pages' `tags` key | Nothing else in a page changes. |
 | Preferences live in the platform config folder | They are bava's state, not the user's work; an unreadable or bad value falls back to its default, value by value. |
 | Recent Spaces and files stay in browser storage | A convenience, not work product: losing them costs a click. |
-| What the user chose is remembered until bava quits, and never written | No download runs in a sandbox, so nothing has to be regained at the next launch; the list holds file cards and imports to what the user chose. An `access.json` an earlier sandboxed build left is ignored, not deleted. |
+| What the user chose is remembered until bava quits, and never written | No download runs in a sandbox, so nothing has to be regained at the next launch; the list holds file cards, imports and files copied into a Space to what the user chose. An `access.json` an earlier sandboxed build left is ignored, not deleted. |
 | Autosave is off by default | Writing to someone's files unasked is their choice. Modes: `off`, `afterDelay` (1000 ms, 200 to 60000), `onFocusChange`. |
 | Autosave never writes an untitled document | That would need a save dialog or an invented path. |
 | A conflict, or a save Go refuses, pauses autosave without a prompt | A dialog mid-sentence is worse. The status bar says why, and a manual save resumes. |
@@ -268,6 +268,7 @@ that could have gone another way, and says why it went this way.
 | Page numbers read as the number alone, bottom centre, stamped in Helvetica | The webview printed them white over each page on macOS and misplaced them; the one exception to Geist everywhere. |
 | A zip carries everything but the Trash | It reopens as the same Space. |
 | Import takes pages, folders and bava zips, into a folder chosen | A folder comes in whole; a clash is numbered, never overwritten; other files are attached; hidden files are left behind; a zip brings its templates but never its settings; addresses are rewritten only where they must change. |
+| A picture from outside an import is copied in only once the user agrees | A page from someone else could name any picture on the disk, and a shared Space would carry it. One question lists them all by where they really are; a no leaves the addresses as written. Never copying them would lose the pictures of a page imported on its own. |
 | Import and export count their work and can be cancelled | A long task is stopped by a name the page gives it, so its call answers how it really ended. |
 
 ## AI and credentials

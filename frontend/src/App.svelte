@@ -41,7 +41,7 @@
   import PageExportDialog from './components/PageExportDialog.svelte';
   import SpaceExportDialog from './components/SpaceExportDialog.svelte';
   import ImportDialog from './components/ImportDialog.svelte';
-  import { importedText } from './files/import-links';
+  import { importedEdits } from './files/import-links';
   import type { Imported, ImportPlan, RunningImport, RunningZip } from './files/space.svelte';
   import { attachmentsFor, zipName } from './files/export-zip';
   import { defaultPaper, includeChoice, pdfName, spaceEntries, type Include } from './files/export-pdf';
@@ -2436,25 +2436,31 @@
     notify(t('import.done').replace('{place}', asked.into || space.name));
   }
 
-  /** Rewrites the imported pages' addresses where they must change, as one write per page. */
+  /** The files an import's pages show from outside it, waiting for the user's one answer. */
+  let outsideAsked = $state.raw<{ files: string[]; resolve: (yes: boolean) => void } | null>(null);
+
+  /**
+   * Rewrites the imported pages' addresses where they must change, as one
+   * write per page. A picture from outside the import comes in only once the
+   * user agrees.
+   */
   async function addressImported(result: Imported) {
+    // The answer can take a while: what follows it stays with this Space.
+    const root = space.root ?? undefined;
     try {
       const pages = (await space.index(true)) ?? [];
-      const texts = new Map(pages.map((p) => [p.path, p.text]));
-      const brought = { origins: result.plan.origins, pages: result.pages, attached: result.attached };
-      const attach = async (path: string) => {
-        const attached = await space.apply({ kind: 'attach', source: path }, { refresh: false });
-        return attached.error ? null : (attached.name ?? null);
-      };
-      const edits: { path: string; before: string; after: string }[] = [];
-      for (const page of result.pages) {
-        const before = texts.get(page.path);
-        if (before === undefined) continue;
-        const after = await importedText(page, before, brought, attach);
-        if (after !== null) edits.push({ path: page.path, before, after });
-      }
+      const origins = result.plan.origins;
+      const edits = await importedEdits({ origins, pages: result.pages, attached: result.attached }, new Map(pages.map((p) => [p.path, p.text])), {
+        find: (paths) => space.importOutside(origins.map((origin) => origin.path), paths),
+        ask: (files) => new Promise((resolve) => (outsideAsked = { files, resolve })),
+        agree: (files) => space.agreeOutside(files),
+        attach: async (file) => {
+          const attached = await space.apply({ kind: 'attach', source: file }, { refresh: false, root });
+          return attached.error ? null : (attached.name ?? null);
+        },
+      });
       if (edits.length === 0) return;
-      const written = await space.apply({ kind: 'relink', edits }, { refresh: false });
+      const written = await space.apply({ kind: 'relink', edits }, { refresh: false, root });
       const message = linksMissedMessage(written.error ? edits.map((e) => e.path) : (written.missed ?? []));
       if (message) notify(message);
     } catch (error) {
@@ -5298,6 +5304,24 @@
       const pending = confirming;
       confirming = null;
       pending?.resolve(choice === 'yes');
+    }}
+  />
+{/if}
+
+{#if outsideAsked}
+  <ConfirmDialog
+    open
+    title={t('import.outside.title')}
+    body={t('import.outside.body')}
+    files={{ label: t('import.outside.files'), paths: outsideAsked.files }}
+    options={[
+      { value: 'cancel', label: t('import.outside.no') },
+      { value: 'copy', label: t('import.outside.yes'), tone: 'primary' },
+    ]}
+    onChoose={(choice) => {
+      const asked = outsideAsked;
+      outsideAsked = null;
+      asked?.resolve(choice === 'copy');
     }}
   />
 {/if}

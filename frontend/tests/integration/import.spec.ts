@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { PARENT, SPACE, menu, menus, openApp, openSpace, rightClick, sidePane, statusMessage } from '../helpers';
+import { PARENT, SPACE, menu, menus, onDisk, openApp, openSpace, personPace, rightClick, sidePane, statusMessage } from '../helpers';
 
 // Import, from each way in: File ▸ Import ▸ Folder and ▸ Files, and a
 // folder's right-click. The stand-in's disk holds a "Q4 notes" folder: two
@@ -19,7 +19,14 @@ const textOf = (page: Page, path: string) =>
       (await (window as unknown as { __bava: { fakes: { SpaceService: { Index(r: string, t: boolean): Promise<{ pages: { path: string; text: string }[] }> } } } }).__bava.fakes.SpaceService.Index(root, true)).pages.find((p) => p.path === path)?.text,
     { root: SPACE, path },
   );
-const dialog = (page: Page) => page.getByRole('dialog', { name: 'Import' });
+const dialog = (page: Page) => page.getByRole('dialog', { name: 'Import', exact: true });
+const question = (page: Page) => page.getByRole('dialog', { name: 'Copy in files from outside the import?' });
+const media = (page: Page) =>
+  page.evaluate(
+    async (root) =>
+      (await (window as unknown as { __bava: { fakes: { SpaceService: { Attachments(r: string): Promise<{ attachments: { name: string }[] }> } } } }).__bava.fakes.SpaceService.Attachments(root)).attachments.map((a) => a.name),
+    SPACE,
+  );
 
 test.describe('import', () => {
   test('File ▸ Import ▸ Folder brings the folder in whole, its picture pointed at the attachments', async ({ page }) => {
@@ -90,14 +97,18 @@ test.describe('import', () => {
     await expect.poll(() => textOf(page, 'Marketing/Q4 notes/Goals.md')).toContain('# Goals');
   });
 
-  test('File ▸ Import ▸ Files brings pages straight into the folder', async ({ page }) => {
+  test('File ▸ Import ▸ Files brings pages straight into the folder, with their pictures once the user agrees', async ({ page }) => {
     await openApp(page, 'light');
     await openSpace(page);
     await harness(page, { importFiles: [`${PARENT}/Q4 notes/Goals.md`] });
     await menu(page, 'file.importFiles');
     await expect(dialog(page)).toContainText('From Goals.md');
     await dialog(page).getByRole('button', { name: 'Import' }).click();
+    // Only the page was picked, so its picture is outside the import, though it is beside it.
+    await expect(question(page).getByRole('listitem')).toHaveText([`${PARENT}/Q4 notes/chart.png`]);
+    await question(page).getByRole('button', { name: 'Copy in' }).click();
     await expect(sidePane(page).locator('[data-path="Goals.md"]')).toBeVisible();
+    await expect.poll(() => textOf(page, 'Goals.md')).toContain('![chart](.bava/attachments/chart.png)');
   });
 
   test('Cancel while importing stops it and adds nothing', async ({ page }) => {
@@ -160,5 +171,95 @@ test.describe('import', () => {
     await openApp(page, 'light');
     await menu(page, 'file.importFolder');
     await expect(dialog(page)).toHaveCount(0);
+  });
+});
+
+// A page can show a picture from anywhere on the disk. It comes in only once
+// the user agrees, in one question for them all.
+test.describe('pictures from outside an import', () => {
+  const BRIEF = `${PARENT}/From Sam/Brief.md`;
+  const OUTSIDE = '/Users/you/Pictures/beach.png';
+  const files = {
+    [BRIEF]: '# Brief\n\n![own](own.png)\n\n![beach](../../Pictures/beach.png)\n\n![gone](../../Pictures/gone.png)\n',
+    [`${PARENT}/From Sam/Again.md`]: '# Again\n\n![beach](../../Pictures/beach.png)\n',
+    [`${PARENT}/From Sam/own.png`]: 'own',
+    [OUTSIDE]: 'beach',
+  };
+
+  /** Imports the folder those pages are in, up to the question. */
+  async function importFolder(page: Page, more: Record<string, string> = {}, links: Record<string, string> = {}) {
+    await openApp(page, 'light');
+    await openSpace(page);
+    await onDisk(page, { ...files, ...more }, { folder: `${PARENT}/From Sam` }, links);
+    await menu(page, 'file.importFolder');
+    await dialog(page).getByRole('button', { name: 'Import' }).click();
+    await expect(question(page)).toBeVisible();
+  }
+
+  test('are named by where they are, each once, and copied in when the user agrees', async ({ page }) => {
+    await importFolder(page);
+    await expect(question(page).getByRole('listitem')).toHaveText([OUTSIDE]);
+    expect(await media(page)).not.toContain('beach.png');
+    await question(page).getByRole('button', { name: 'Copy in' }).click();
+    await expect(statusMessage(page)).toContainText('Imported into Acme Product.');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect.poll(() => textOf(page, 'From Sam/Brief.md')).toBe(
+      '# Brief\n\n![own](../.bava/attachments/own.png)\n\n![beach](../.bava/attachments/beach.png)\n\n![gone](../../Pictures/gone.png)\n',
+    );
+    await expect.poll(() => textOf(page, 'From Sam/Again.md')).toContain('![beach](../.bava/attachments/beach.png)');
+    expect(await media(page)).toContain('beach.png');
+  });
+
+  for (const [way, answer] of [
+    ['Leave out', (page: Page) => question(page).getByRole('button', { name: 'Leave out' }).click()],
+    [
+      'Escape',
+      async (page: Page) => {
+        await personPace(page);
+        await page.keyboard.press('Escape');
+      },
+    ],
+  ] as const) {
+    test(`stay out on ${way}, and the import is still finished`, async ({ page }) => {
+      await importFolder(page);
+      await answer(page);
+      await expect(statusMessage(page)).toContainText('Imported into Acme Product.');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      // What came with the folder works; the address leading out stays as written.
+      await expect.poll(() => textOf(page, 'From Sam/Brief.md')).toBe(
+        '# Brief\n\n![own](../.bava/attachments/own.png)\n\n![beach](../../Pictures/beach.png)\n\n![gone](../../Pictures/gone.png)\n',
+      );
+      expect(await media(page)).not.toContain('beach.png');
+    });
+  }
+
+  test('through a link in the picked folder are named by where it leads', async ({ page }) => {
+    const scan = '/Users/you/Private/scan.png';
+    await importFolder(page, { [scan]: 'scan', [`${PARENT}/From Sam/Scan.md`]: '# Scan\n\n![scan](link.png)\n' }, { [`${PARENT}/From Sam/link.png`]: scan });
+    await expect(question(page).getByRole('listitem')).toHaveText([OUTSIDE, scan]);
+    await question(page).getByRole('button', { name: 'Copy in' }).click();
+    await expect.poll(() => textOf(page, 'From Sam/Scan.md')).toContain('![scan](../.bava/attachments/scan.png)');
+  });
+
+  test('in a long list are scrolled by the keys, the answers always in reach', async ({ page }) => {
+    const many = Array.from({ length: 80 }, (_, i) => `/Users/you/Pictures/${i + 1}.png`);
+    await importFolder(page, { ...Object.fromEntries(many.map((path) => [path, 'x'])), [`${PARENT}/From Sam/Many.md`]: many.map((path) => `![](${path.replace('/Users/you', '../..')})`).join('\n\n') });
+    await expect(question(page).getByRole('listitem')).toHaveCount(81);
+    await expect(question(page).getByRole('button', { name: 'Copy in' })).toBeInViewport({ ratio: 1 });
+    await expect(question(page).getByRole('group', { name: 'Files outside the import' })).toBeFocused();
+    await expect(question(page).getByText('/80.png')).not.toBeInViewport();
+    await page.keyboard.press('End');
+    await expect(question(page).getByText('/80.png')).toBeInViewport();
+  });
+
+  test('that are not there are not asked about', async ({ page }) => {
+    await openApp(page, 'light');
+    await openSpace(page);
+    await onDisk(page, { [`${PARENT}/Lone.md`]: '# Lone\n\n![gone](gone.png)\n' }, { files: [`${PARENT}/Lone.md`] });
+    await menu(page, 'file.importFiles');
+    await dialog(page).getByRole('button', { name: 'Import' }).click();
+    await expect(statusMessage(page)).toContainText('Imported into Acme Product.');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(await textOf(page, 'Lone.md')).toContain('![gone](gone.png)');
   });
 });

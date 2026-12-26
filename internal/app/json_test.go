@@ -50,6 +50,7 @@ func TestServiceTypesKeepTheirJSONKeys(t *testing.T) {
 		{"ZipPlanResult", app.ZipPlanResult{}, []string{"code", "error", "files"}},
 		{"ImportPlanResult", app.ImportPlanResult{}, []string{"code", "error", "plan"}},
 		{"ImportResult", app.ImportResult{}, []string{"code", "error", "result"}},
+		{"OutsideFile", app.OutsideFile{}, []string{"file", "path", "picked"}},
 		{"Progress", app.Progress{}, []string{"done", "task", "total"}},
 		{"SpaceFileSetAside", app.SpaceFileSetAside{}, []string{"name", "root"}},
 		{"space.ImportPlan", space.ImportPlan{}, []string{"bytes", "entries", "files", "into", "origins", "pages", "renames", "skipped", "templates"}},

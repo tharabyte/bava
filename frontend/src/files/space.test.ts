@@ -396,6 +396,15 @@ describe('importing into a Space', () => {
     expect(await space.startImport(['/d/Q4 notes'], 'Marketing').done).toEqual({ result, error: '', cancelled: false });
   });
 
+  it('changes the Space an import went into, when another was opened since', async () => {
+    const io = fakeIO(tree());
+    const space = createSpace(io, { storage: memoryStorage() });
+    await space.open('/w/Acme');
+    await space.open('/w/Other');
+    await space.apply({ kind: 'attach', source: '/d/x.png' }, { refresh: false, root: '/w/Acme' });
+    expect(io.apply).toHaveBeenCalledWith('/w/Acme', expect.objectContaining({ kind: 'attach' }));
+  });
+
   it('says an import needs a Space', async () => {
     const space = createSpace(fakeIO(tree()), { storage: memoryStorage() });
     expect((await space.importPlan(['/d/Q4 notes'], '')).error).toBe('Import into a Space: open one first.');

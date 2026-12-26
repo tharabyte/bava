@@ -9,6 +9,7 @@ import {
   emptyTrash,
   imagesLoaded,
   menu,
+  onDisk,
   openApp,
   openDialog,
   openExport,
@@ -186,6 +187,21 @@ for (const theme of THEMES) {
       await expect(dialog.getByRole('button', { name: 'Import' })).toBeEnabled();
       await restPointer(page);
       await shotDialog(page, shot('dialogs', 'import', 'left-behind', theme), dialog);
+    });
+
+    // What an import's pages show from outside what was picked, asked about once.
+    test('import, files from outside', async ({ page }) => {
+      await openApp(page, theme);
+      await openSpace(page);
+      const pictures = ['/Users/you/Pictures/beach.png', '/Users/you/Documents/Clients/Northwind Traders/Brand guidelines 2026/Photography/Office, front.jpg', '/Users/you/Movies/demo.mp4'];
+      const shown = pictures.map((path) => `![](<../../../..${path}>)`).join('\n\n');
+      await onDisk(page, { ...Object.fromEntries(pictures.map((path) => [path, 'x'])), [`${PARENT}/From Sam/Brief.md`]: shown }, { folder: `${PARENT}/From Sam` });
+      await menu(page, 'file.importFolder');
+      await page.getByRole('dialog', { name: 'Import', exact: true }).getByRole('button', { name: 'Import' }).click();
+      const question = page.getByRole('dialog', { name: 'Copy in files from outside the import?' });
+      await expect(question.getByRole('listitem')).toHaveText(pictures);
+      await restPointer(page);
+      await shotDialog(page, shot('dialogs', 'import', 'outside', theme), question);
     });
 
     // Held at its first item, so the count reads the same every run.

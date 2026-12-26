@@ -94,11 +94,37 @@ export async function emit(page: Page, name: string, data: unknown) {
   await page.evaluate(([event, payload]) => (window as unknown as Harness)._wails.dispatchWailsEvent({ name: event, data: payload }), [name, data] as const);
 }
 
+type DropHarness = { __bava: { fakes: { harness: { drop(paths: string[], x: number, y: number): void } } } };
+
+/** Files from outside bava dropped on the window at a point. */
+export async function dropFiles(page: Page, paths: string[], at: { x: number; y: number }) {
+  await page.evaluate(([files, { x, y }]) => (window as unknown as DropHarness).__bava.fakes.harness.drop(files, x, y), [paths, at] as const);
+}
+
 /** The pretend Space's folder, as the fixtures root it, and the folder it is in. */
 export const SPACE = '/Users/you/Documents/Acme Product';
 export const PARENT = '/Users/you/Documents';
 
 type SpaceHarness = { __bava: { fakes: { SpaceService: { Create(parent: string, name: string): Promise<unknown> } } } };
+
+type DiskHarness = { __bava: { fakes: { harness: { disk: Record<string, string>; links: Record<string, string>; importFolder: string; importFiles: string[] } } } };
+
+/**
+ * Puts files, by whole path, on the disk an import reads, and links by where
+ * each leads; `folder` or `files` is what the import's picker then answers.
+ */
+export async function onDisk(page: Page, disk: Record<string, string>, pick: { folder?: string; files?: string[] }, links: Record<string, string> = {}) {
+  await page.evaluate(
+    (put) => {
+      const { harness } = (window as unknown as DiskHarness).__bava.fakes;
+      Object.assign(harness.disk, put.disk);
+      Object.assign(harness.links, put.links);
+      if (put.pick.folder) harness.importFolder = put.pick.folder;
+      if (put.pick.files) harness.importFiles = put.pick.files;
+    },
+    { disk, links, pick },
+  );
+}
 
 type LooseHarness = { __bava: { fakes: { harness: { fileToOpen: string } } } };
 

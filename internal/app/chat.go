@@ -79,6 +79,8 @@ type ChatService struct {
 	online map[string]onlineRun
 	// deleting holds a chat while its file is removed, so no reply starts on it.
 	deleting map[string]bool
+	// reading is each online model's key being read now, by the model's id.
+	reading map[string]*keyRead
 }
 
 // NewChatService constructs the service registered with the application.
@@ -101,6 +103,7 @@ func NewChatService(opts ChatServiceOptions) *ChatService {
 		running:  map[string]context.CancelFunc{},
 		online:   map[string]onlineRun{},
 		deleting: map[string]bool{},
+		reading:  map[string]*keyRead{},
 	}
 }
 
@@ -299,6 +302,35 @@ func (s *ChatService) stopped(id string) {
 	s.emit(chat.Event{Chat: id, Kind: "done", Done: &chat.Done{Stopped: true, Released: released}})
 }
 
+// keyRead is one reading of a model's key, whole once done is closed.
+type keyRead struct {
+	done         chan struct{}
+	key, problem string
+}
+
+// readKey reads the key of an online model, which may ask the user to unlock
+// the safe. A reading under way is shared: a message stopped and sent again
+// meanwhile does not ask twice.
+func (s *ChatService) readKey(model string) *keyRead {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if read := s.reading[model]; read != nil {
+		return read
+	}
+	read := &keyRead{done: make(chan struct{}), problem: ProblemKeysAway}
+	s.reading[model] = read
+	Go(s.opts.Logger, s.opts.EmitError, func() {
+		defer func() {
+			s.mu.Lock()
+			delete(s.reading, model)
+			s.mu.Unlock()
+			close(read.done)
+		}()
+		read.key, read.problem = savedKey(s.opts.Keys, model)
+	})
+	return read
+}
+
 type answer func(ctx context.Context, c *chat.Conversation, set chat.Settings, p chat.Prepared) error
 
 func (s *ChatService) start(space, id string, run answer, draft chat.Draft) string {
@@ -337,7 +369,12 @@ func (s *ChatService) start(space, id string, run answer, draft chat.Draft) stri
 	// The system may ask the user to unlock the safe and wait for the answer,
 	// so the reply counts as running by now: Stop ends it, and nothing goes out.
 	if target.set.Online {
-		target.set.Key, problem = savedKey(s.opts.Keys, target.model)
+		read := s.readKey(target.model)
+		select {
+		case <-read.done:
+			target.set.Key, problem = read.key, read.problem
+		case <-ctx.Done():
+		}
 		if ctx.Err() != nil {
 			finish()
 			s.stopped(id)

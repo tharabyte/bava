@@ -11,8 +11,6 @@ folders you choose, and has no account, no sync and no telemetry.
   <img alt="bava showing a page about a shop's architecture beside its canvas: frames for customers, the shop and partners, joined by labelled arrows" src="docs/images/both-light.png">
 </picture>
 
-bava is under active development and not yet released.
-
 ## What it does
 
 **Pages.** A page is written as formatted text: headings, lists, to-dos,
@@ -81,22 +79,37 @@ sent anywhere you did not choose.
   Markdown file, readable and diffable in any editor and easy to keep in
   git. The format is documented in [`docs/file-format.md`](docs/file-format.md).
 - **No service of ours.** No accounts, no sync, no telemetry, no crash
-  reporting, no update check. bava goes online only for what you ask: a
-  card for a web link, an online video, or an online model you set up.
+  reporting, no update check. bava goes online only for what you or your
+  pages ask for: a picture or video from the web, a card for a web link, or
+  an online model you set up.
 - **Desktop only.** macOS, Linux and Windows.
 
 ## Install
 
-Not released yet. When it is, bava will be a download from this repository's
-Releases:
+Download bava from this repository's
+[Releases](https://github.com/tharabyte/bava/releases):
 
-- **macOS:** a disk image (`.dmg`), with the steps to open it the first time.
-- **Windows:** an installer (`.exe`).
-- **Linux:** an AppImage, a `.deb` or an `.rpm`.
+| System | Download |
+|---|---|
+| macOS 13 or newer, Apple silicon and Intel | `bava.dmg` |
+| Windows 10 or 11, 64-bit Intel or AMD | `bava-amd64-installer.exe` |
+| Ubuntu 24.04, Debian 13, or newer | `bava.deb` |
+| Fedora 40 or newer | `bava.rpm` |
+| Another 64-bit Intel or AMD Linux | `bava-x86_64.AppImage` |
 
-bava does not look for updates: you download a new version by hand.
+The downloads are not signed with a paid certificate, so your system asks
+before it opens one the first time:
 
-Until then, build it from source.
+- **macOS:** drag bava onto Applications and open it. macOS says it could not
+  check it. Then go to System Settings ▸ Privacy & Security and choose
+  **Open Anyway**.
+- **Windows:** on "Windows protected your PC", choose **More info**, then
+  **Run anyway**.
+- **Linux, the AppImage:** allow it to run first:
+  `chmod +x bava-x86_64.AppImage`.
+
+bava does not look for updates: you download a new version by hand. Your
+Spaces and settings stay as they are.
 
 ## Building from source
 
@@ -118,4 +131,5 @@ For people reading or changing the code:
 
 ## Licence
 
-Apache-2.0. See [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE).
+Apache-2.0. See [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE). The licences of
+everything bava is built with are in the app, under About ▸ Licences.

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log/slog"
 	"runtime"
-	"runtime/debug"
 	"strings"
 	"sync"
 	"time"
@@ -123,13 +122,26 @@ func (s *LogService) Report(entry LogEntry) {
 	)
 }
 
+// Build is which bava this is, and what it runs on.
+type Build struct {
+	Version string `json:"version"`
+	OS      string `json:"os"`
+}
+
+// Build answers which bava this is: About shows it, and a reported issue
+// names it.
+func (s *LogService) Build() Build {
+	return Build{Version: Version, OS: fmt.Sprintf("%s %s (%s)", runtime.GOOS, s.options.OSVersion(), runtime.GOARCH)}
+}
+
 // Diagnostics returns a plain-text report for the user to copy: the build,
 // the platform, and the session's recent log lines, already redacted.
 func (s *LogService) Diagnostics(userAgent string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "bava diagnostics\n\n")
-	fmt.Fprintf(&b, "Version: %s\n", buildVersion())
-	fmt.Fprintf(&b, "OS: %s %s (%s)\n", runtime.GOOS, s.options.OSVersion(), runtime.GOARCH)
+	build := s.Build()
+	fmt.Fprintf(&b, "Version: %s\n", build.Version)
+	fmt.Fprintf(&b, "OS: %s\n", build.OS)
 	fmt.Fprintf(&b, "Webview: %s\n", userAgent)
 	fmt.Fprintf(&b, "Previous session ended unexpectedly: %t\n", s.options.Session.Previous.Unexpected)
 	fmt.Fprintf(&b, "Log file: %s\n\n", s.options.Session.Name)
@@ -185,16 +197,6 @@ func (s *LogService) addNotice(n Notice) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.notices = append(s.notices, n)
-}
-
-func buildVersion() string {
-	info, ok := debug.ReadBuildInfo()
-	if !ok || info.Main.Version == "" || info.Main.Version == "(devel)" {
-		// There is no version stamping yet. A made-up number
-		// here would be a false fact in the one place people look for truth.
-		return "unstamped development build"
-	}
-	return info.Main.Version
 }
 
 func truncate(s string, max int) string {

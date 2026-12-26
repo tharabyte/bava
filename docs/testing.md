@@ -124,8 +124,8 @@ downloads with the driver in them, and the job installs one:
 The browser tests' results are kept, on a failure, as `browser-<part>`, and the
 joined report as `browser-report`.
 `main` waits for one job, `all checks`, which passes when every other job did.
-In a pull request of notes alone (`docs/` but `docs/shortcuts.md`, `.claude/`,
-`.tharabyte-factory/`, the issue templates, `README.md`, `CLAUDE.md`) the test
+In a pull request of notes alone (`docs/` but `docs/shortcuts.md` and `docs/releases/`, `.claude/`,
+`.tharabyte-factory/`, the issue templates, `CLAUDE.md`) the test
 jobs are skipped and it passes at once; merged, it starts no run on `main`.
 A pull request also skips the browser tests when it changes nothing they are
 drawn from; `tests/scripts/what-changed.sh` holds both lists. It never runs
@@ -144,6 +144,10 @@ CLI at the version `go.mod` pins, each job asking for what it needs.
 - **Frontend:** `x.test.ts` beside the module (`x-component.test.ts` when a component shares a module's name), Node unless `// @vitest-environment jsdom`. Mount with `src/test/render.ts`, the page editor with `src/docs/test-editor.ts`. Look belongs to visual tests.
 
 ## Trying a build, and what needs a person
+
+The downloads of a release come from the `release` workflow ([`setup.md`](setup.md),
+"Release"). It makes them without the walks' driver, installs each on its own
+system, and checks that it starts and stays open.
 
 Each CI run on `main` keeps `bava-macos-<commit>`, `bava-windows-<commit>` and
 `bava-linux-<commit>` under Artifacts for 14 days. For a branch, start the

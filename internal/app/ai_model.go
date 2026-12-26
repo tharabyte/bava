@@ -113,6 +113,8 @@ func safeProblem(err error) string {
 		return ProblemKeyMayStay
 	case errors.Is(err, secrets.ErrLocked):
 		return ProblemKeysLocked
+	case errors.Is(err, secrets.ErrNoAnswer):
+		return ProblemKeysAway
 	}
 	return "safe: " + err.Error()
 }

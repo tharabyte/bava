@@ -31,6 +31,35 @@ test.describe('the window', () => {
     await imagesLoaded(sidePane(page));
   });
 
+  // The one thing sent anywhere is the address, to the user's own browser.
+  test('Report Issue opens a new issue in the browser, naming the version and the system', async ({ page }) => {
+    await openApp(page, 'light');
+    // How the runtime asks the system to open an address: its Browser object, by number.
+    const asked = page.waitForRequest((request) => (request.postDataJSON() as { object?: number } | null)?.object === 9);
+    await menu(page, 'help.reportIssue');
+    const { url } = ((await asked).postDataJSON() as { args: { url: string } }).args;
+    expect(url).toContain('https://github.com/tharabyte/bava/issues/new?body=');
+    const body = new URL(url).searchParams.get('body');
+    expect(body).toContain('Version: 1.0.0');
+    expect(body).toContain('darwin 26.1 (arm64)');
+  });
+
+  test('About opens the licences, which the keys scroll to their end', async ({ page }) => {
+    await openApp(page, 'light');
+    await menu(page, 'help.about');
+    // Enter closes it, as it does any other notice.
+    await expect(openDialog(page).getByRole('button', { name: 'Close' })).toBeFocused();
+    await openDialog(page).getByRole('button', { name: 'Licences' }).click();
+    const list = page.locator('[data-licences]');
+    // NOTICE first, a package of the Go side, one of the window's, then the logos.
+    for (const words of ['Copyright 2026 tharabyte', 'github.com/d2lang/d2 ', 'prosemirror-model ', 'Logos with licences of their own']) await expect(list).toContainText(words);
+    await list.focus();
+    await page.keyboard.press('End');
+    await expect.poll(() => list.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThan(2);
+    await page.keyboard.press('Escape');
+    await expect(list).toHaveCount(0);
+  });
+
   test("the Space's page order could not be read: started afresh, the old file named", async ({ page }) => {
     await openApp(page, 'light');
     await openSpace(page);

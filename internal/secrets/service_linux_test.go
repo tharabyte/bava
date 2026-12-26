@@ -484,8 +484,17 @@ func TestSecretServiceThatDoesNotAnswer(t *testing.T) {
 	safe.call = 100 * time.Millisecond
 	_, getErr := safe.Get("online:m1")
 	for call, err := range map[string]error{"Get": getErr, "Set": safe.Set("online:m1", "sk"), "Delete": safe.Delete("online:m1")} {
-		if err == nil || errors.Is(err, ErrNoSafe) || errors.Is(err, ErrNotFound) {
-			t.Errorf("%s: %v, want an error of its own", call, err)
+		if !errors.Is(err, ErrNoAnswer) || errors.Is(err, ErrNoSafe) {
+			t.Errorf("%s: %v, want ErrNoAnswer", call, err)
+		}
+	}
+}
+
+// The bus says in words of its own that an answer never came.
+func TestSecretServiceNoReply(t *testing.T) {
+	for _, name := range []string{"NoReply", "Timeout", "TimedOut"} {
+		if err := storeError(*dbus.NewError("org.freedesktop.DBus.Error."+name, nil)); !errors.Is(err, ErrNoAnswer) {
+			t.Errorf("%s: %v, want ErrNoAnswer", name, err)
 		}
 	}
 }

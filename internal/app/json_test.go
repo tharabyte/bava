@@ -31,6 +31,7 @@ func TestServiceTypesKeepTheirJSONKeys(t *testing.T) {
 		{"PathsResult", app.PathsResult{}, []string{"error", "paths"}},
 		{"FileDetailsResult", app.FileDetailsResult{}, []string{"error", "exists", "modified", "outside", "size"}},
 		{"FilesDropped", app.FilesDropped{}, []string{"paths", "x", "y"}},
+		{"Build", app.Build{}, []string{"os", "version"}},
 		{"LogEntry", app.LogEntry{}, []string{"kind", "level", "source", "stack"}},
 		{"Notice", app.Notice{}, []string{"kind", "session"}},
 		{"AppError", app.AppError{}, []string{"id"}},

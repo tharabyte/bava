@@ -206,8 +206,9 @@ On each download; a line naming a system is for that system only.
 
 - [ ] In a release build, a forced Go panic and a frontend exception both land in the log folder.
 - [ ] With several errors queued, Escape dismisses one and the next still shows.
+- [ ] Help ▸ Report Issue opens a new issue in the browser, naming this version and system, with nothing sent before you submit it.
 - [ ] Help ▸ Open Logs Folder opens the log folder in the system's file manager; Help ▸ Copy Diagnostics puts a report on the clipboard that holds no file names or page text.
 
 ## Release build
 
-- [ ] The release build carries the generated list of third-party licences with their full texts, as `NOTICE` promises, and the fonts' licence beside them.
+- [ ] About names the version being released, and its Licences button shows the list, which scrolls to its end by mouse and by keyboard.

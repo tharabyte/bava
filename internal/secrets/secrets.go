@@ -22,6 +22,9 @@ var (
 	// when the system asked, or nobody answered. To whoever wants to keep a
 	// value it is an ErrNoSafe.
 	ErrLocked = fmt.Errorf("%w: it is locked", ErrNoSafe)
+	// ErrNoAnswer means the safe is there and did not answer in time: what it
+	// holds is not known.
+	ErrNoAnswer = errors.New("the password safe did not answer")
 )
 
 // Safe keeps values by name. Deleting a name the safe does not hold is not

@@ -1,20 +1,21 @@
 <script lang="ts">
-  /**
-   * About bava: the mark, what it is and its licence.
-   *
-   * No version, commit or licences view yet. Nothing stamps a version yet,
-   * and showing a made-up number is worse than none.
-   */
+  /** About bava: the mark, what it is, its version and its licence. */
   import Dialog from './Dialog.svelte';
   import Mark from './Mark.svelte';
   import { t } from '../i18n/t';
 
   type Props = {
     open: boolean;
+    /** The release this is a build of; nothing is shown until it is known. */
+    version: string;
     onOpenChange: (open: boolean) => void;
+    /** Shows the licences of bava and of what it is built with. */
+    onLicences: () => void;
   };
 
-  let { open = $bindable(), onOpenChange }: Props = $props();
+  let { open = $bindable(), version, onOpenChange, onLicences }: Props = $props();
+
+  const note = $derived([version && t('about.version').replace('{version}', version), t('about.licence')].filter(Boolean).join(' · '));
 </script>
 
 <Dialog bind:open title={t('about.title')} variant="alert" align="center" size="about" {onOpenChange}>
@@ -23,8 +24,11 @@
   {/snippet}
   <div class="about">
     <p class="tagline">{t('about.tagline')}</p>
-    <p class="licence">{t('about.licence')}</p>
-    <button type="button" class="bava-button close" onclick={() => onOpenChange(false)}>{t('about.close')}</button>
+    <p class="note">{note}</p>
+    <div class="buttons">
+      <button type="button" class="bava-button ghost" onclick={onLicences}>{t('about.licences')}</button>
+      <button type="button" class="bava-button" data-autofocus onclick={() => onOpenChange(false)}>{t('about.close')}</button>
+    </div>
   </div>
 </Dialog>
 
@@ -34,7 +38,7 @@
   }
 
   .tagline,
-  .licence {
+  .note {
     margin: 0;
     text-align: center;
   }
@@ -44,12 +48,14 @@
     color: var(--color-text-secondary);
   }
 
-  .licence {
+  .note {
     font-size: var(--text-note);
     color: var(--color-text-muted);
   }
 
-  .close {
+  .buttons {
+    display: flex;
+    gap: var(--space-2);
     align-self: center;
     margin-top: var(--space-2);
   }

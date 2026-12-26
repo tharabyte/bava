@@ -335,6 +335,9 @@ func (o *openStore) answer(prompt dbus.ObjectPath) (dbus.Variant, error) {
 
 // storeError is a call's error as the callers of this package know it.
 func storeError(err error) error {
+	if errors.Is(err, context.DeadlineExceeded) {
+		return ErrNoAnswer
+	}
 	var e dbus.Error
 	if errors.As(err, &e) {
 		switch e.Name {
@@ -342,6 +345,9 @@ func storeError(err error) error {
 			return ErrLocked
 		case goneError:
 			return ErrNotFound
+		// The bus's own words for an answer that never came.
+		case "org.freedesktop.DBus.Error.NoReply", "org.freedesktop.DBus.Error.Timeout", "org.freedesktop.DBus.Error.TimedOut":
+			return ErrNoAnswer
 		}
 	}
 	return fmt.Errorf("password store: %w", err)

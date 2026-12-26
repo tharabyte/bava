@@ -43,6 +43,9 @@ export const LOCAL_MODEL = 'local';
 /** Go's word that the safe could not be reached: the models go, and a key kept there earlier stays, which is said. */
 const KEY_MAY_STAY = 'keyMayStay';
 
+/** The window's own, for a model not added because the safe did not answer. */
+const KEYS_AWAY_ADDING = 'keysAwayAdding';
+
 function createForm(services: () => Service[], consented: () => boolean, io: OnlineIO) {
   let service = $state('');
   let address = $state('');
@@ -268,7 +271,8 @@ export function createOnlineModels(io: OnlineIO, store: OnlineStore) {
       const entry: OnlineModel = { id: '', name: form.name.trim(), service: form.service, address: form.address, model: form.model, room: form.room, roomSet: false };
       const added = await io.add(entry, form.key);
       if (added.problem) {
-        problem = added.problem;
+        // The user has just typed the key: what matters is that the model is not there.
+        problem = added.problem === 'keysAway' ? KEYS_AWAY_ADDING : added.problem;
         // Agreed for a model that was not added: the agreement goes with it.
         if (agreedNow) await store.save({ aiConsent: false, aiConsentAt: '' });
         return;

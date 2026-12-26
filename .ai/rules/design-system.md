@@ -112,7 +112,7 @@ Toast, ToggleGroup. Build when a screen needs.
 | `ClaimBar` | Across a page the AI holds: says so, Stop (lives in `ai/`) |
 | `AISection` | Settings ▸ AI: editing, your own agent with address, code, port; online models added and edited (lives in `settings/`) |
 | `AdvancedSection` | Settings ▸ Advanced: verbose logging (lives in `settings/`) |
-| `AboutDialog` | Mark, title, tagline, licence |
+| `AboutDialog` | Mark, title, tagline, version and licence; Licences opens `LicencesDialog` |
 | `BlockHandle` | + and grip left of a hovered block |
 | `CanvasControls` | Zoom readout and buttons |
 | `CanvasSection` | Settings ▸ Canvas (lives in `settings/`) |
@@ -137,6 +137,7 @@ Toast, ToggleGroup. Build when a screen needs.
 | `IconGrid` | The icon picker's grid, a page at a time |
 | `Keycaps` | A shortcut as mono key boxes |
 | `LayoutEnginePicker` | TALA, Dagre, ELK; direction hidden under TALA |
+| `LicencesDialog` | The licences the app carries, one text to scroll |
 | `LinkCard` | Card under a clicked link |
 | `LinkField` | Link field over text; also captions, names, web addresses |
 | `Mark` | The brand mark at `--size-mark-*` |

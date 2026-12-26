@@ -322,6 +322,7 @@ The frontend's way into bava's own log. Nothing leaves the machine.
 | Method | Returns |
 |---|---|
 | `Report(entry)` | nothing. `entry` is `{level, kind, stack, source}`, **never the message** (it can quote input). Kind capped at 200 characters, stack at 8,000. At most 20 per 10 seconds; the dropped count is noted on the next report |
+| `Build()` | `{version, os}`: which bava this is and what it runs on, for About and a reported issue |
 | `Diagnostics(userAgent)` | text to copy: build, OS, webview, whether the last session ended unexpectedly, last 200 log lines, redacted |
 | `OpenLogsFolder()` | error message, empty on success |
 | `TakeNotices()` | pending notices, once: `{kind: "unexpectedExit" \| "webviewReloaded", session}` |
@@ -400,9 +401,9 @@ The models AI settings set up: a model app on this computer, and online services
 | `Services()` | the online services AI settings offer, `[{id, name, address, format}]`: OpenAI, Anthropic, Google, OpenRouter, Mistral, xAI, DeepSeek, Other; `format` is `common` or `anthropic` |
 | `CheckKey(service, address, key, agreed)` | `{models, rooms, problem, cause}`: the models the key can use and each room where the service says, or a code (`badKey`, `quota`, `rateLimit`, `unreachable`, `modelGone`) and the cause with the key taken out. Sends the key and nothing else, to that address only; `noConsent`, sending nothing, unless consent was given or `agreed` (the box ticked in the form now) |
 | `CheckSavedKey(id)` | `CheckKey`'s answer for a model already added, with the key the password safe keeps for it, so editing the model never shows the key to the window; `noConsent` before the user agreed, `noKey` when the model or its key is gone, `keysLocked` when the safe stayed locked, `keysAway` when it did not answer |
-| `AddOnline(m, key)` | `{id, kept, problem}`: the key kept in the password safe as `online:<id>` (`kept` false where there is none, or it stayed locked: the key lasts until bava quits); `noConsent` before the user agreed. The window then saves the model, without its key |
-| `RemoveOnline(id)` | why the password safe kept the model's key (`keysLocked` when it stayed locked), or empty once it is deleted. `keyMayStay`: the safe could not be reached and may hold it; the model goes all the same, and the user is told |
-| `Withdraw()` | why the password safe kept a key, or empty once every online model's key is deleted; only then, or with `keyMayStay`, does the window clear the models and the consent. It stops at the first key the safe keeps, so the user is asked to unlock it once |
+| `AddOnline(m, key)` | `{id, kept, problem}`: the key kept in the password safe as `online:<id>` (`kept` false where there is none, or it stayed locked: the key lasts until bava quits); `noConsent` before the user agreed, `keysAway` when the safe did not answer: the model is not added. The window then saves the model, without its key |
+| `RemoveOnline(id)` | why the password safe kept the model's key (`keysLocked` when it stayed locked, `keysAway` when it did not answer), or empty once it is deleted. `keyMayStay`: the safe could not be reached and may hold it; the model goes all the same, and the user is told |
+| `Withdraw()` | why the password safe kept a key, as `RemoveOnline` says it, or empty once every online model's key is deleted; only then, or with `keyMayStay`, does the window clear the models and the consent. It stops at the first key the safe keeps, so the user is asked to unlock it once |
 | `Read(kind, address, name)` | `{room, roomTold, sees}`: the room the app runs the model `name` with and whether it sees pictures (`yes`, `no`, `unknown`), where the app says (Ollama `/api/ps` and `/api/show`, LM Studio `/api/v0/models`, llama.cpp `/props`); else 4,096 and `unknown` |
 
 ## ChatService

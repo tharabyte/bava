@@ -12,7 +12,7 @@ that could have gone another way, and says why it went this way.
 | Replaced by the row above: bava ships through the Microsoft Store and Flathub, and on macOS as a download from GitHub Releases | All three cost nothing to publish, and the stores would have updated bava. |
 | Work reaches `main` through a branch and a pull request, merged once CI passes; a release is a version tag on `main` | `main` stays green, and every change has its CI run before it lands. |
 | Canvas code adapted from MIT-licensed sources keeps its attribution in `NOTICE` | That is the usual way to reuse such code; rewriting it would risk the canvas's most delicate parts for no gain. |
-| Third-party licences are listed in a generated file for release builds, not kept by hand in `NOTICE` | Every bundled package keeps its own licence, and a hand-kept list would drift. The generator is not built yet; `NOTICE` says the list will ship. |
+| Third-party licences are listed in a generated file for release builds, not kept by hand in `NOTICE` | Every bundled package keeps its own licence, and a hand-kept list would drift. `npm run licences` writes the list from the packages as installed, a test fails when it is out of date, and About ▸ Licences shows it. |
 | Code comments explain the code in their own words | Anything a comment pointed to elsewhere would go out of date. |
 | bava launches with no file open | Demo content would be content nobody wrote. |
 | Comments on a canvas or page are not a feature | A local-only app has no one to address a comment to. |
@@ -231,7 +231,7 @@ that could have gone another way, and says why it went this way.
 | Opening the Space already open changes nothing but showing Files | Reopening it closed the page, losing its undo history, and ended a name being typed in Files. |
 | Open and Save live in the File menu | A desktop user looks for them there. |
 | No menu state for unsaved changes or undo, no Clear Recent, no native About panel | About is an in-app dialog. |
-| About shows no version while nothing stamps one into the build | A placeholder number would be a false claim. |
+| About shows the version, which is a constant in the code | A test holds it equal to the packaging files, so no build can be made that names another. |
 | No Copy link in the page menu | Pages link to each other from inside a page. |
 | What adds to the canvas sits in the Canvas menu | D2 Diagram, Picture and Icon are under Canvas, and in the command palette. |
 | Search is a palette on ⇧⌘F over names, page text and canvas text, one row per page | Results open at their match; ⌘K stays Link. |
@@ -323,7 +323,9 @@ that could have gone another way, and says why it went this way.
 | bava ships as packages for macOS, Windows and Linux, with no updater and no update check | A new version is downloaded by hand, so bava makes no network call of its own. |
 | The Windows installer is for the current user, not for everyone on the computer | It needs no administrator, and neither does the next version. |
 | The Windows uninstaller deletes bava's own files by name, and its folder only when that is empty | The user picks the folder and may keep a Space in it. Settings and the window's own storage stay, as on macOS and Linux. |
-| Help ▸ Report Issue is built but hidden (`REPORT_ISSUE_ENABLED`) until the public issue tracker is confirmed | It opens a new issue with a template in the browser and sends nothing itself, so it needs a tracker people can reach. |
+| Help ▸ Report Issue opens a new issue in the browser, with a template naming the version and the system | bava sends nothing itself: the user reads the words, adds to them and submits them, or does not. |
+| A version tag makes the downloads and a draft release; a person publishes it | Each system makes its own downloads, so no one needs all three, and nothing is public before a person has tried it. |
+| The Linux downloads are made on the oldest Ubuntu bava supports | Made on a newer one, they could ask for a newer C library than an older system has. |
 | Each CI build on `main` is kept as a download for 14 days | The real app on real files, to try before a release. A pull request makes none: its walks package the app already. |
 | CI walks the app installed from its download on every system, never the bare program | It is what people run, and a fault in the installer or the package shows before a release. |
 | A pull request runs the browser tests only when something they are drawn from changes; `main` always runs them | They are a third of CI's time, and a change to Go or packaging alone cannot move a picture. |

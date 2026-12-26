@@ -101,6 +101,7 @@ export const COMMAND_IDS = [
   'help.shortcuts',
   'help.openLogs',
   'help.copyDiagnostics',
+  'help.reportIssue',
   'help.about',
 ] as const;
 

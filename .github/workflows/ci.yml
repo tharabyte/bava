@@ -312,8 +312,8 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           webview: 'true'
-          # `file` and ibus-gtk4 are for the AppImage (docs/setup.md).
-          packages: xvfb imagemagick fonts-dejavu-core file ibus-gtk4
+          # The last three are for the AppImage (docs/setup.md).
+          packages: xvfb imagemagick fonts-dejavu-core file ibus-gtk4 librsvg2-common
           userns: 'true'
           install: 'false'
           wails: 'true'

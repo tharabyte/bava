@@ -288,11 +288,13 @@ jobs:
   # End-to-end: the app as people download it, packaged with the e2e driver
   # (-tags e2e) and installed, makes a Space in a scratch folder, a page and a
   # shape, saves, quits, reopens, and checks it is all still there, taking
-  # screenshots on the way.
+  # screenshots on the way. Started at once rather than after the tests: those
+  # wait for a macOS machine, which can take longer than the tests themselves.
   walks:
     name: walks (${{ matrix.os }})
     runs-on: ${{ matrix.runner }}
-    needs: test
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     strategy:
       # One system failing must not hide the others; that is the whole point
       # of a matrix here.

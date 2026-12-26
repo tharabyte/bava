@@ -444,6 +444,79 @@ test.describe('opening while a rename is under way', () => {
     await expect(page.locator('header .state')).not.toHaveText('unsaved');
   });
 
+  test('a page renamed while it waits opens under its new name', async ({ page }) => {
+    await openLinked(page, HANDBOOK);
+    await fault(page, 'heldOperation', 'relink');
+    await rename(page, HANDBOOK, 'Goal');
+    await expect(row(page, 'Goal.md')).toBeVisible();
+    await row(page, 'Roadmap.md').click();
+    await rename(page, 'Roadmap.md', 'Plan');
+    await letGo(page);
+    await expect(row(page, 'Plan.md')).toHaveAttribute('data-selected', '');
+    await expect(page.locator('header')).toContainText('Plan');
+    await expect(editor(page).locator("a[href='Goal.md']")).toHaveText('Goal');
+    await expect(statusMessage(page)).toHaveCount(0);
+  });
+
+  test('a page opens at its new place when the rename of its folder was still to come', async ({ page }) => {
+    await openLinked(page, HANDBOOK);
+    await row(page, 'Marketing').click();
+    await fault(page, 'heldOperation', 'relink');
+    await rename(page, HANDBOOK, 'Goal');
+    await expect(row(page, 'Goal.md')).toBeVisible();
+    await rename(page, 'Marketing', 'Growth');
+    await row(page, 'Marketing/Press release.md').click();
+    await letGo(page);
+    await expect(row(page, 'Growth/Press release.md')).toHaveAttribute('data-selected', '');
+    await expect(editor(page).locator("a[href='../Goal.md']")).toHaveText('Goal');
+    await expect(statusMessage(page)).toHaveCount(0);
+  });
+
+  test('a page clicked under its old name, its file already renamed, opens', async ({ page }) => {
+    await openLinked(page, HANDBOOK);
+    await fault(page, 'heldOperation', 'list');
+    await rename(page, 'Roadmap.md', 'Plan');
+    await expect.poll(() => source(page, 'Plan.md')).toContain('# Roadmap');
+    await row(page, 'Roadmap.md').click();
+    await letGo(page);
+    await expect(row(page, 'Plan.md')).toHaveAttribute('data-selected', '');
+    await expect(page.locator('header')).toContainText('Plan');
+    await expect(statusMessage(page)).toHaveCount(0);
+  });
+
+  test('a search result opens at its match when its page is renamed while it waits', async ({ page }) => {
+    await openLinked(page, HANDBOOK);
+    await fault(page, 'heldOperation', 'relink');
+    await rename(page, HANDBOOK, 'Goal');
+    await expect(row(page, 'Goal.md')).toBeVisible();
+    await menu(page, 'file.search');
+    const search = page.getByRole('dialog', { name: 'Search' });
+    await search.getByRole('searchbox', { name: 'Search' }).fill('see');
+    await search.getByRole('option').filter({ hasText: 'Roadmap' }).click();
+    await expect(search).toHaveCount(0);
+    await rename(page, 'Roadmap.md', 'Plan');
+    await letGo(page);
+    await expect(row(page, 'Plan.md')).toHaveAttribute('data-selected', '');
+    await expect(page.getByRole('search', { name: 'Find in page' }).getByRole('searchbox', { name: 'Find' })).toHaveValue('see');
+  });
+
+  test('a page opens in its Space, its link new, when the Space is renamed while it waits', async ({ page }) => {
+    await openLinked(page, HANDBOOK);
+    await fault(page, 'heldOperation', 'relink');
+    await rename(page, HANDBOOK, 'Goal');
+    await expect(row(page, 'Goal.md')).toBeVisible();
+    await row(page, 'Roadmap.md').click();
+    await menu(page, 'file.spaceSettings');
+    await page.locator('#space-name').fill('Acme Launch');
+    await openDialog(page).getByRole('button', { name: 'Save' }).click();
+    await expect(openDialog(page)).toHaveCount(0);
+    await letGo(page);
+    await expect(row(page, 'Roadmap.md')).toHaveAttribute('data-selected', '');
+    await expect(page.locator('.bava-space-switcher')).toContainText('Acme Launch');
+    await expect(editor(page).locator("a[href='Goal.md']")).toHaveText('Goal');
+    await expect(statusMessage(page)).toHaveCount(0);
+  });
+
   test('a rename refused lets the page waiting for it open', async ({ page }) => {
     await openLinked(page, HANDBOOK);
     await fault(page, 'heldOperation', 'rename');

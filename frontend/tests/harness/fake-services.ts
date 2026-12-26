@@ -107,7 +107,7 @@ export type Faults = {
   slowZip: number;
   /** How long a Space's PDF takes to print, in milliseconds. */
   slowPrint: number;
-  /** An operation on the Space, by its kind, that waits for as long as it is named here. */
+  /** An operation on the Space, by its kind, or `list` for reading the tree, that waits for as long as it is named here. */
   heldOperation: string | null;
 };
 
@@ -661,6 +661,10 @@ export function createFakes(first: FakeSpace = seedSpace()) {
 
   /** A file as Go stamps it when read or saved: a page whose links were rewritten since reads as changed. */
   const stampOf = (page?: FakePage) => ({ size: 0, modifiedUnixNano: `${page?.rewrites ?? 0}` as `${number}` });
+  /** Resolves once this operation is not, or no longer, the one held back. */
+  const held = async (kind: string) => {
+    while (faults.heldOperation === kind) await new Promise((resolve) => setTimeout(resolve, 10));
+  };
   const info = (space: FakeSpace) => ({ root: space.root, name: baseOf(space.root), pageWidth: space.pageWidth, error: '', code: '' });
 
   return {
@@ -682,6 +686,7 @@ export function createFakes(first: FakeSpace = seedSpace()) {
         return info(space);
       },
       async List(root: string, folder: string) {
+        await held('list');
         const space = spaceOf(root);
         if (!space) return { entries: null, ...refusal('notSpace', 'not a Space') };
         if (!isFolder(space, folder)) return { entries: null, error: `list ${folder}: no such folder`, code: '' };
@@ -705,7 +710,7 @@ export function createFakes(first: FakeSpace = seedSpace()) {
         return { entries, error: '', code: '' };
       },
       async Apply(root: string, op: Op) {
-        while (faults.heldOperation === op.kind) await new Promise((resolve) => setTimeout(resolve, 10));
+        await held(op.kind);
         const space = spaceOf(root);
         return space ? apply(space, op) : ok(refusal('notSpace', 'not a Space'));
       },

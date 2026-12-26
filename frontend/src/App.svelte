@@ -1153,10 +1153,7 @@
       await revealFolder(hit.path);
       return;
     }
-    if (openRel !== hit.path) {
-      await openPath(space.absolute(hit.path));
-      if (openRel !== hit.path) return;
-    }
+    if (openRel !== hit.path && !(await openPath(space.absolute(hit.path)))) return;
     if (hit.best.where === 'document') {
       if (!view.showsDocument) view.setMode('both');
       await tick();
@@ -1511,15 +1508,19 @@
     return true;
   }
 
-  // Every way of opening a page ends here: the menu, recents, the tree.
-  async function openPath(path: string) {
+  /**
+   * Every way of opening a page ends here: the menu, recents, the tree.
+   * Resolves true when the page asked for is the one open, at a new path if
+   * it moved meanwhile.
+   */
+  async function openPath(asked: string): Promise<boolean> {
     pageOpensAsked += 1;
-    if (recents.kindOf(path) === 'space') {
-      await openSpace(path);
-      return;
+    if (recents.kindOf(asked) === 'space') {
+      await openSpace(asked);
+      return false;
     }
-    await relocationsDone();
-    if (!(await fileActions.open(path))) return;
+    const path = await pathOnceRelocated(asked);
+    if (!(await fileActions.open(path))) return false;
     recents.add(path, 'file');
     autosave.resume();
     const rel = space.relative(path);
@@ -1527,10 +1528,11 @@
       // A page on its own: no Space around it.
       space.close();
       rememberLastSpace(null);
-      return;
+      return doc.path === path;
     }
     space.rememberPage(rel);
     await showInTree(rel);
+    return doc.path === path;
   }
 
   /** Open every folder a page is in, so its row shows. */
@@ -1772,9 +1774,10 @@
     if (kind === 'page') await openPath(space.absolute(made.path));
   }
 
-  // One rename, move or Trash at a time, the user's and the AI's: each
-  // rewrites links from the Space as its own move left it, and the AI's lock
-  // check sees the Space as its move will find it.
+  // One rename, move or Trash at a time, the user's and the AI's, a rename of
+  // the Space itself included: each rewrites links from the Space as its own
+  // move left it, and the AI's lock check sees the Space as its move will find
+  // it.
   let relocating: Promise<void> = Promise.resolve();
 
   function queued<T>(work: () => Promise<T>): Promise<T> {
@@ -1800,6 +1803,29 @@
       last = relocating;
       await last;
     } while (last !== relocating);
+  }
+
+  // The pages waiting to open, each by its path as it is now: they follow
+  // renames and moves as the open page does.
+  let waiting: { path: string }[] = [];
+  // The rename or move whose file has moved while the tree still shows it at
+  // its old path.
+  let unshown: { from: string; to: string } | null = null;
+
+  /** A page's path after something in the Space moved from `from` to `to`; the same when that did not move it. */
+  function movedPath(path: string, from: string, to: string): string {
+    const rel = space.relative(path);
+    const moved = rel === null ? null : followMove(rel, from, to);
+    return moved === null ? path : space.absolute(moved);
+  }
+
+  /** Where a page asked for is once `relocationsDone`. */
+  async function pathOnceRelocated(path: string): Promise<string> {
+    const page = { path: unshown ? movedPath(path, unshown.from, unshown.to) : path };
+    waiting = [...waiting, page];
+    await relocationsDone();
+    waiting = waiting.filter((each) => each !== page);
+    return page.path;
   }
 
   /** A rename or move in the tree; the open page follows its file. */
@@ -1831,12 +1857,14 @@
           recents.renamePrefix(space.absolute(op.path), space.absolute(outcome.path));
           space.followMove(op.path, outcome.path);
           if (space.root) before.moved(space.root, op.path, outcome.path);
+          unshown = { from: op.path, to: outcome.path };
+          for (const page of waiting) page.path = movedPath(page.path, op.path, outcome.path);
           const moved = rel ? followMove(rel, op.path, outcome.path) : null;
           if (!moved) return;
           doc.moved(space.absolute(moved));
           space.rememberPage(moved);
         },
-      });
+      }).finally(() => (unshown = null));
       if (result.error) {
         notify(result.error);
         return { path: op.path, error: result.error, repaired: 0, unplaced: [] };
@@ -2246,10 +2274,7 @@
    * shown beside the page, and the frame selected and brought into view.
    */
   async function openEmbed(frame: string, page: string | null) {
-    if (page !== null && page !== openRel) {
-      await openPath(space.absolute(page));
-      if (openRel !== page) return;
-    }
+    if (page !== null && page !== openRel && !(await openPath(space.absolute(page)))) return;
     if (view.mode === 'document') view.setMode('both');
     await tick();
     const element = history.current.elements.find((each) => each.id === frame && each.type === 'frame');
@@ -3114,6 +3139,7 @@
       const newRoot = result.root!;
       // The page follows at once, whether or not the Space reopens.
       if (rel && doc.path) doc.moved(newRoot + doc.path.slice(oldRoot.length));
+      for (const page of waiting) if (space.relative(page.path) !== null) page.path = newRoot + page.path.slice(oldRoot.length);
       space.carryTo(newRoot);
       before.renameSpace(oldRoot, newRoot);
       recents.renamePrefix(oldRoot, newRoot);
@@ -5233,7 +5259,7 @@
     name={space.name}
     root={space.root}
     pageWidth={(space.pageWidth as '' | 'narrow' | 'wide' | 'full') ?? ''}
-    onSave={(changes) => void saveSpaceSettings(changes, { setWidth: setSpacePageWidth, rename: renameSpace })}
+    onSave={(changes) => void saveSpaceSettings(changes, { setWidth: setSpacePageWidth, rename: (name) => queued(() => renameSpace(name)) })}
     onReveal={() => void revealPath()}
     onOpenChange={(open) => (spaceSettingsOpen = open)}
   />

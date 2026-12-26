@@ -167,7 +167,7 @@ that could have gone another way, and says why it went this way.
 | A table cell holds formatted text, never blocks | Both table forms can hold it, so other apps show the same table. |
 | A date chip is a date tag around the readable date | `<time datetime="…">`: other apps show the date. |
 | A page link's text follows the page's name, unless reworded | A relative, `%20`-encoded link; a rename rewrites addresses and unreworded text. |
-| A page, a template or another Space opens only once a rename, move or Trash under way is done | The tree shows the new name before every link has followed it: a page read in between would show the old link, and the page left would keep it in its file. |
+| A page, a template or another Space opens only once a rename, move or Trash under way is done; a page that moved meanwhile opens at its new path | The tree shows the new name before every link has followed it: a page read in between would show the old link, and the page left would keep it in its file. |
 | One reader decides what a link is | A rename touches exactly the links the page shows, and only changed pages are written. |
 | A click on a link shows its card; `⌘`/`Ctrl`-click opens it | A click can still place the caret. |
 | Emoji use the system's emoji font, listed up to Unicode emoji 14.0 | A colour emoji font would add about 10 MB; newer emoji show as boxes on older system fonts. |

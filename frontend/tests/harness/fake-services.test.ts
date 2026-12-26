@@ -89,6 +89,14 @@ describe('what the app checks need from the stand-in', () => {
     expect(f.harness.source(root, 'Roadmap.md')).toContain('# Roadmap');
     f.harness.faults.heldOperation = null;
     expect((await renamed).path).toBe('Plan.md');
+    // So is reading the tree.
+    f.harness.faults.heldOperation = 'list';
+    let listed = false;
+    const list = f.SpaceService.List(root, '').then(() => (listed = true));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(listed).toBe(false);
+    f.harness.faults.heldOperation = null;
+    expect(await list).toBe(true);
   });
 
   it('tells a page whose links were rewritten since it was read from one read after', async () => {

@@ -693,6 +693,32 @@ export async function nextFrames(page: Page) {
 }
 
 /**
+ * Holds the page's frames still, as an app too busy to draw does, until the
+ * function returned lets those asked for meanwhile run, in order.
+ */
+export async function holdFrames(page: Page): Promise<() => Promise<void>> {
+  const release = await page.evaluateHandle(() => {
+    const { requestAnimationFrame: request, cancelAnimationFrame: cancel } = window;
+    const held = new Map<number, FrameRequestCallback>();
+    let next = -1;
+    window.requestAnimationFrame = (callback) => {
+      held.set(next, callback);
+      return next--;
+    };
+    window.cancelAnimationFrame = (id) => {
+      if (!held.delete(id)) cancel.call(window, id);
+    };
+    return () => {
+      window.requestAnimationFrame = request;
+      window.cancelAnimationFrame = cancel;
+      for (const callback of held.values()) callback(performance.now());
+      held.clear();
+    };
+  });
+  return () => release.evaluate((run) => run());
+}
+
+/**
  * Zooms from 100% by whole steps, then pans, by a wheel in pixels, so a point
  * of the scene sits at the canvas's centre. Returns the view, for
  * `onScreen`, `clickScene`, `dragScene` and `shotRegion`.

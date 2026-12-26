@@ -49,6 +49,7 @@ test('Media\'s Type and Sort dropdowns, by keys and by pointer', async ({ page }
   await placed(list);
   await list.getByRole('option', { name: 'Size' }).click();
   await expect(sort).toContainText('Sort: Size');
+  await expect(sort).toBeFocused();
 
   await sort.click();
   await expect(list).toBeVisible();

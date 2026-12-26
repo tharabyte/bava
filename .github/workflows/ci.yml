@@ -404,7 +404,7 @@ jobs:
           mkdir -p "$home" "$out" "$scratch"
           chmod +x bin/bava-x86_64.AppImage
           env -u XDG_CONFIG_HOME -u XDG_DATA_HOME -u XDG_STATE_HOME -u XDG_CACHE_HOME HOME="$home" \
-            BAVA_E2E_OUT="$out" BAVA_E2E_SCRATCH="$scratch" BAVA_E2E_SCENARIO=tests/e2e/create.json \
+            BAVA_E2E_OUT="$out" BAVA_E2E_SCRATCH="$scratch" BAVA_E2E_REPO="$PWD" BAVA_E2E_SCENARIO="$PWD/tests/e2e/create.json" \
             APPIMAGE_EXTRACT_AND_RUN=1 WEBKIT_DISABLE_DMABUF_RENDERER=1 GSK_RENDERER=cairo LIBGL_ALWAYS_SOFTWARE=1 \
             xvfb-run -a -s "-screen 0 1440x900x24" bin/bava-x86_64.AppImage || true
           result="$out/create-result.txt"

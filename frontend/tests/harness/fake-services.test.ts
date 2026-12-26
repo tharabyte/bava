@@ -81,21 +81,21 @@ describe('what the app checks need from the stand-in', () => {
 
   it('holds an operation back until it is let go', async () => {
     const f = createFakes(seedSpace());
-    f.harness.faults.heldOperation = 'rename';
+    f.harness.faults.heldOperations = ['rename'];
     const op = { path: 'Roadmap.md', folder: '', index: -1, id: '', width: '', kind: 'rename', name: 'Plan' };
     const renamed = f.SpaceService.Apply(root, op);
     // Another kind goes through meanwhile.
     expect((await f.SpaceService.Apply(root, { ...op, kind: 'createPage', name: 'Budget' })).path).toBe('Budget.md');
     expect(f.harness.source(root, 'Roadmap.md')).toContain('# Roadmap');
-    f.harness.faults.heldOperation = null;
+    f.harness.faults.heldOperations = [];
     expect((await renamed).path).toBe('Plan.md');
     // So is reading the tree.
-    f.harness.faults.heldOperation = 'list';
+    f.harness.faults.heldOperations = ['list'];
     let listed = false;
     const list = f.SpaceService.List(root, '').then(() => (listed = true));
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(listed).toBe(false);
-    f.harness.faults.heldOperation = null;
+    f.harness.faults.heldOperations = [];
     expect(await list).toBe(true);
   });
 

@@ -107,8 +107,8 @@ export type Faults = {
   slowZip: number;
   /** How long a Space's PDF takes to print, in milliseconds. */
   slowPrint: number;
-  /** An operation on the Space, by its kind, or `list` for reading the tree, that waits for as long as it is named here. */
-  heldOperation: string | null;
+  /** Operations on the Space, by their kind, or `open` for opening one and `list` for reading the tree, that wait for as long as they are named here. */
+  heldOperations: string[];
 };
 
 type FakeImportEntry = { kind: string; origin: number; from: string; entry: string; to: string; size: number };
@@ -142,7 +142,7 @@ function d2Errors(source: string) {
 
 export function createFakes(first: FakeSpace = seedSpace()) {
   const spaces = new Map<string, FakeSpace>([[first.root, first]]);
-  const faults: Faults = { changedOnDisk: false, saveFails: false, settingsSaveFails: false, undrawable: null, unreadable: null, canvasUnreadable: null, slowOpen: 0, slowSpaceOpen: 0, unprintable: null, slowImport: 0, slowZip: 0, slowPrint: 0, heldOperation: null };
+  const faults: Faults = { changedOnDisk: false, saveFails: false, settingsSaveFails: false, undrawable: null, unreadable: null, canvasUnreadable: null, slowOpen: 0, slowSpaceOpen: 0, unprintable: null, slowImport: 0, slowZip: 0, slowPrint: 0, heldOperations: [] };
   let settings = {
     debounceMs: 250,
     layoutEngine: 'tala',
@@ -661,9 +661,9 @@ export function createFakes(first: FakeSpace = seedSpace()) {
 
   /** A file as Go stamps it when read or saved: a page whose links were rewritten since reads as changed. */
   const stampOf = (page?: FakePage) => ({ size: 0, modifiedUnixNano: `${page?.rewrites ?? 0}` as `${number}` });
-  /** Resolves once this operation is not, or no longer, the one held back. */
+  /** Resolves once this operation is not, or no longer, held back. */
   const held = async (kind: string) => {
-    while (faults.heldOperation === kind) await new Promise((resolve) => setTimeout(resolve, 10));
+    while (faults.heldOperations.includes(kind)) await new Promise((resolve) => setTimeout(resolve, 10));
   };
   const info = (space: FakeSpace) => ({ root: space.root, name: baseOf(space.root), pageWidth: space.pageWidth, error: '', code: '' });
 
@@ -671,6 +671,7 @@ export function createFakes(first: FakeSpace = seedSpace()) {
     harness,
     SpaceService: {
       async Open(dir: string) {
+        await held('open');
         if (faults.slowSpaceOpen) await new Promise((resolve) => setTimeout(resolve, faults.slowSpaceOpen));
         harness.spacesOpened += 1;
         const space = spaceOf(dir);

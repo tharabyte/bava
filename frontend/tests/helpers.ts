@@ -752,6 +752,12 @@ export async function dragScene(page: Page, from: Point, to: Point, options: { m
  * of a scene's cells, there and back, the button held at the end: everything
  * crossed is marked and faded, and nothing yet gone. `page.mouse.up()`
  * releases it.
+ *
+ * It ends on a frame drawn after the one that faded the last of them. Konva
+ * draws a see-through shape in a spare canvas, which grows, part way through a
+ * frame, for the first shape that needs all of it; what that frame drew before
+ * then was in a small canvas, whose edges the browser smooths differently.
+ * How many frames the drag itself gets depends on the machine's load.
  */
 export async function eraseAcross(page: Page, scene: { box: { x: number; y: number; w: number; h: number }; cells: Partial<Record<string, { box: { y: number } }>> }, empty: Point) {
   await clickScene(page, empty);
@@ -767,6 +773,11 @@ export async function eraseAcross(page: Page, scene: { box: { x: number; y: numb
       await page.mouse.move(at.x, at.y, { steps: 8 });
     }
   }
+  await nextFrames(page);
+  // A step back along the trail, which draws everything again and changes nothing seen.
+  const back = await onScreen(page, { x: rows.length % 2 === 0 ? left + 1 : right - 1, y: rows.at(-1)! });
+  await page.mouse.move(back.x, back.y);
+  await nextFrames(page);
 }
 
 /** Room round a part of the canvas pictured, for a handle or a label that stands out of it. */

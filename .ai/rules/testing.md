@@ -21,6 +21,9 @@ Windows.
 One sheet per family; a state the page can say is asserted as data first.
 `maxDiffPixels: 0`, `threshold: 0.02`: never raise it to quiet a failure.
 Forced states never rewrite inside `:not()`; selection is transparent.
+The canvas draws a see-through shape through a spare canvas that grows as it is
+needed, and its edges are smoothed differently until it has: picture the frame
+after the first that shows the state, as `eraseAcross` does.
 
 ## Headless WebKit lies about popovers and clicks
 It can paint a popover's old state: assert `data-highlighted`/`data-state`.

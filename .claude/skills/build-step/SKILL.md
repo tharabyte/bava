@@ -152,16 +152,15 @@ pdfcpu `v0.16.4`, stateless mode. npm installs nothing published in the last
 tests only in Docker (`tests/scripts/browser.sh`; OrbStack must be running).
 The real app only on CI: `-tags e2e` walks every scenario in `tests/e2e/`
 (the workflow's `WALKS`, which `internal/e2e/ci_test.go` holds equal to the
-folder) on all three platforms (`walks`), and from the packaged Mac `.app` as the
-download ships (`app walks`). A `bindings`
-job fails when `frontend/bindings` differ from the bound Go. CI runs the browser tests in four parts at once (`browser (n/4)`), joined by `browser report`; a pull request touching only notes skips the test jobs, and `all checks` gives the one result `main` waits for. Jobs share their setup through
+folder) on all three platforms, in the app installed from its download
+(`walks`). A `bindings`
+job fails when `frontend/bindings` differ from the bound Go. CI runs the browser tests in four parts at once (`browser (n/4)`), joined by `browser report`; a pull request touching only notes skips the test jobs, one touching nothing the browser tests read skips those (`tests/scripts/what-changed.sh`), and `all checks` gives the one result `main` waits for. Jobs share their setup through
 `.github/actions/setup`. Never `wails3 dev` locally.
 
 **Gates:** all green on the host (go vet, also `GOOS=windows` and `-tags e2e`;
 go test 20 packages, `-race` on the changed ones; 2 golden fixtures; check,
 lint, `npm test` 3,691 passed (1 skipped), build); `npm run browser` 686 tests,
-386 references in `testdata/visual/`; CI end-to-end green, from the
-Mac `.app` too. `npm run build`'s minifier rejects some CSS the browser
+386 references in `testdata/visual/`; CI end-to-end green. `npm run build`'s minifier rejects some CSS the browser
 tests accept (WebKit-only selectors).
 
 **Owed at a running window:** `docs/release-checklist.md`, the one list of

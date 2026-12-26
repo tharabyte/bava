@@ -320,7 +320,9 @@ that could have gone another way, and says why it went this way.
 | The Windows installer is for the current user, not for everyone on the computer | It needs no administrator, and neither does the next version. |
 | The Windows uninstaller deletes bava's own files by name, and its folder only when that is empty | The user picks the folder and may keep a Space in it. Settings and the window's own storage stay, as on macOS and Linux. |
 | Help ▸ Report Issue is built but hidden (`REPORT_ISSUE_ENABLED`) until the public issue tracker is confirmed | It opens a new issue with a template in the browser and sends nothing itself, so it needs a tracker people can reach. |
-| Each CI build is kept as a download for 14 days | The real app on real files, to try before a release. |
+| Each CI build on `main` is kept as a download for 14 days | The real app on real files, to try before a release. A pull request makes none: its walks package the app already. |
+| CI walks the app installed from its download on every system, never the bare program | It is what people run, and a fault in the installer or the package shows before a release. |
+| A pull request runs the browser tests only when something they are drawn from changes; `main` always runs them | They are a third of CI's time, and a change to Go or packaging alone cannot move a picture. |
 
 ## Testing
 

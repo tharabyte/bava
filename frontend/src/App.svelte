@@ -1478,7 +1478,7 @@
     return { root, here: doc.path.slice(at + 1) };
   });
 
-  /** Page opens asked so far: a Space that finishes loading after one leaves that page be. */
+  /** Page opens asked so far: a Space whose tree is read after one leaves that page be. */
   let pageOpensAsked = 0;
 
   /**
@@ -1492,20 +1492,26 @@
     if (!keepPage && space.root !== null && dir === space.root) {
       // The Space already open: nothing closes or reloads, so the page keeps
       // its undo history and a name being typed in Files is not lost. What
-      // waits to take its place is dropped; a page of its own still opens.
+      // waits or loads to take its place is dropped; a page of its own still opens.
       if (waiting && space.relative(waiting.path) === null) waiting = null;
       showFiles();
       return true;
     }
     const pagesBefore = pageOpensAsked;
-    const at = await turnToOpen(dir);
+    const mine = askFor(dir);
+    const at = await turnOf(mine);
     if (at === null) return false;
     if (!keepPage) {
-      if (doc.isOpen && !(await fileActions.close())) return false;
+      if (doc.isOpen && !(await fileActions.close())) {
+        if (waiting === mine) waiting = null;
+        return false;
+      }
       loadScene([]);
     }
-    const error = await space.open(at, turnToShow);
+    const error = await space.open(at, (read) => turnToShow(mine, read));
     if (error === null) return false;
+    // One that could not be opened waits no more.
+    if (waiting === mine) waiting = null;
     if (error) {
       if (!missingSpaces.includes(at)) missingSpaces = [...missingSpaces, at];
       if (!quiet) notify(error);
@@ -1520,9 +1526,9 @@
       await showInTree(kept);
       return true;
     }
-    // A page opened while the Space loaded is the one wanted; reading the
-    // last page again would put the file back over what was done on it since.
-    // So is whatever was asked for since and still waits.
+    // A page opened while the Space's tree was read is the one wanted; reading
+    // the last page again would put the file back over what was done on it
+    // since. So is whatever was asked for since and still waits or loads.
     const last = space.lastPage;
     if (last && !waiting && pageOpensAsked === pagesBefore) await openPath(space.absolute(last));
     return true;
@@ -1837,7 +1843,8 @@
 
   // The page, template or Space waiting to open, by its path as it is now: it
   // follows renames and moves as the open page does. Only the last asked for
-  // waits; null when nothing does.
+  // waits; null when nothing does. A Space waits until it shows, while its
+  // folder is read too, so whatever finds another here was asked for before it.
   let waiting: { path: string } | null = null;
   // The rename or move whose file has moved while the tree still shows it at
   // its old path.
@@ -1853,6 +1860,13 @@
   /** Where a page is whose file has moved while the tree still shows it at its old path. */
   const movedAlready = (path: string) => (unshown ? movedPath(path, unshown.from, unshown.to) : path);
 
+  /** Something asked for: it takes the place of whatever waited. */
+  function askFor(path: string): { path: string } {
+    const mine = { path: movedAlready(path) };
+    waiting = mine;
+    return mine;
+  }
+
   /**
    * Whatever replaces the open page, a page, a template or another Space,
    * waits here until `relocationsDone`: a page read before its links are
@@ -1861,22 +1875,28 @@
    * after it: that one opens, and this one stops before it asks about unsaved
    * changes or closes anything.
    */
-  async function turnToOpen(path: string): Promise<string | null> {
-    const mine = { path: movedAlready(path) };
-    waiting = mine;
+  async function turnOf(mine: { path: string }): Promise<string | null> {
     await relocationsDone();
-    if (waiting !== mine) return null;
-    waiting = null;
-    return mine.path;
+    return waiting === mine ? mine.path : null;
+  }
+
+  /** A page's or template's turn: from then on the document drops it for a later one. */
+  async function turnToOpen(path: string): Promise<string | null> {
+    const at = await turnOf(askFor(path));
+    if (at !== null) waiting = null;
+    return at;
   }
 
   /**
-   * Another Space, read, takes its turn once more before it shows: a rename,
-   * move or Trash asked for while it was read is for the Space shown until
-   * then, and would go on in this one. Null when something was asked for since.
+   * Another Space, its folder read at `read`, takes its turn once more before
+   * it shows: a rename, move or Trash asked for while it was read is for the
+   * Space shown until then, and would go on in this one. It waits on when it
+   * moved meanwhile, as it is read again there.
    */
-  async function turnToShow(dir: string): Promise<string | null> {
-    return waiting ? null : turnToOpen(dir);
+  async function turnToShow(mine: { path: string }, read: string): Promise<string | null> {
+    const at = await turnOf(mine);
+    if (at === read) waiting = null;
+    return at;
   }
 
   /** A rename or move in the tree; the open page follows its file. */
@@ -3233,7 +3253,8 @@
     }
     if (!last) return;
     const opened = await openSpace(last, false, true);
-    if (launchTarget(last, opened) === 'start') rememberLastSpace(null);
+    // Not when it gave way to another Space, which is the last one now.
+    if (launchTarget(last, opened) === 'start' && space.root === null) rememberLastSpace(null);
   })();
 
 

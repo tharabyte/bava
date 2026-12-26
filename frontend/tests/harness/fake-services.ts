@@ -78,6 +78,8 @@ export type Boot = {
   lost?: string[];
   /** The password safe is locked, and the user leaves it so. */
   keysLocked?: boolean;
+  /** Operations held back from the start, as `Faults.heldOperations` has them. */
+  heldOperations?: string[];
 };
 
 const boot = (): Boot => (globalThis as { __bavaBoot?: Boot }).__bavaBoot ?? {};
@@ -108,7 +110,7 @@ export type Faults = {
   slowZip: number;
   /** How long a Space's PDF takes to print, in milliseconds. */
   slowPrint: number;
-  /** Operations on the Space, by their kind, or `open` for opening one and `list` for reading the tree, that wait for as long as they are named here. */
+  /** Operations on the Space, by their kind, or `open` for opening one (`open:` and its folder for that one alone) and `list` for reading the tree, that wait for as long as they are named here. */
   heldOperations: string[];
 };
 
@@ -143,7 +145,7 @@ function d2Errors(source: string) {
 
 export function createFakes(first: FakeSpace = seedSpace()) {
   const spaces = new Map<string, FakeSpace>([[first.root, first]]);
-  const faults: Faults = { changedOnDisk: false, saveFails: false, settingsSaveFails: false, undrawable: null, unreadable: null, canvasUnreadable: null, slowOpen: 0, slowSpaceOpen: 0, unprintable: null, slowImport: 0, slowZip: 0, slowPrint: 0, heldOperations: [] };
+  const faults: Faults = { changedOnDisk: false, saveFails: false, settingsSaveFails: false, undrawable: null, unreadable: null, canvasUnreadable: null, slowOpen: 0, slowSpaceOpen: 0, unprintable: null, slowImport: 0, slowZip: 0, slowPrint: 0, heldOperations: [...(boot().heldOperations ?? [])] };
   let settings = {
     debounceMs: 250,
     layoutEngine: 'tala',
@@ -700,6 +702,7 @@ export function createFakes(first: FakeSpace = seedSpace()) {
     SpaceService: {
       async Open(dir: string) {
         await held('open');
+        await held(`open:${dir}`);
         if (faults.slowSpaceOpen) await new Promise((resolve) => setTimeout(resolve, faults.slowSpaceOpen));
         harness.spacesOpened += 1;
         const space = spaceOf(dir);

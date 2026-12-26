@@ -125,6 +125,22 @@ describe('what the app checks need from the stand-in', () => {
     expect(await list).toBe(true);
   });
 
+  it('holds one Space back while another opens', async () => {
+    const f = createFakes(seedSpace());
+    const other = (await f.SpaceService.Create('/Users/you/Documents', 'Thesis')).root;
+    f.harness.faults.heldOperations = [`open:${root}`];
+    let opened = false;
+    const first = f.SpaceService.Open(root).then((info) => {
+      opened = true;
+      return info.root;
+    });
+    expect((await f.SpaceService.Open(other)).root).toBe(other);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(opened).toBe(false);
+    f.harness.faults.heldOperations = [];
+    expect(await first).toBe(root);
+  });
+
   it('tells a page whose links were rewritten since it was read from one read after', async () => {
     const f = createFakes(seedSpace());
     const path = `${root}/Marketing/Press release.md`;

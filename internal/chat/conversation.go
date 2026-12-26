@@ -80,11 +80,10 @@ func (c *Conversation) Send(ctx context.Context, out Outgoing, set Settings) (Re
 		return Result{}, err
 	}
 	message := provider.Message{Role: provider.RoleUser, Content: append([]provider.Part{{Type: provider.PartText, Text: userText(user)}}, out.Parts...)}
-	res := r.Reply(ctx, Request{
+	return c.answer(ctx, r, Request{
 		Chat: c.ID, Address: set.Address, Model: set.Model, Online: set.Online, Service: set.Service, Key: set.Key, Editing: set.Editing, Editable: set.Editable, System: set.System,
 		History: History(recs), Message: message, Extra: set.Extra,
 	})
-	return res, c.keepReply(res)
 }
 
 // replier is the chat's replier, keeping each finished step and each note
@@ -104,6 +103,16 @@ func (c *Conversation) replier() *Replier {
 		}
 	}
 	return &r
+}
+
+// answer is req's reply, kept in the chat's file before the window is told it
+// is done. An answer that could not be kept is still told as done; the error
+// says why it was not kept.
+func (c *Conversation) answer(ctx context.Context, r *Replier, req Request) (Result, error) {
+	var unkept error
+	r.keep = func(res Result) { unkept = c.keepReply(res) }
+	res := r.Reply(ctx, req)
+	return res, unkept
 }
 
 func (c *Conversation) keepReply(res Result) error {
@@ -136,11 +145,10 @@ func (c *Conversation) Retry(ctx context.Context, set Settings, parts []provider
 	c.EndPaused()
 	r := c.replier()
 	message := provider.Message{Role: provider.RoleUser, Content: append([]provider.Part{{Type: provider.PartText, Text: userText(recs[last])}}, parts...)}
-	res := r.Reply(ctx, Request{
+	return c.answer(ctx, r, Request{
 		Chat: c.ID, Address: set.Address, Model: set.Model, Online: set.Online, Service: set.Service, Key: set.Key, Editing: set.Editing, Editable: set.Editable, System: set.System,
 		History: historyBefore(recs, last), Message: message, Extra: set.Extra,
 	})
-	return res, c.keepReply(res)
 }
 
 // Continue carries on a reply paused at its step limit for as many steps
@@ -168,11 +176,10 @@ func (c *Conversation) Continue(ctx context.Context, set Settings) (Result, erro
 			message = text(provider.RoleUser, carryOn)
 		}
 	}
-	res := r.Reply(ctx, Request{
+	return c.answer(ctx, r, Request{
 		Chat: c.ID, Address: set.Address, Model: set.Model, Online: set.Online, Service: set.Service, Key: set.Key, Editing: set.Editing, Editable: set.Editable, System: set.System,
 		History: History(recs), Message: message, Extra: set.Extra,
 	})
-	return res, c.keepReply(res)
 }
 
 // EndPaused gives back the pages a reply paused at its step limit still

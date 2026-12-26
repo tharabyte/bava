@@ -702,6 +702,57 @@ test.describe('opening while a rename is under way', () => {
       expect(await pagesOpened(page)).not.toContain(`${thesis}/Chapter 1.md`);
     });
 
+    /** Two Spaces chosen one after the other, Thesis then Drafts, both held while they load. */
+    async function loadTwo(page: Page) {
+      await openLinked(page, HANDBOOK, { 'bava.recents': JSON.stringify([...RECENTS, { path: `${PARENT}/Drafts`, kind: 'space', openedAt: Date.UTC(2026, 8, 19) }]) });
+      await anotherSpace(page, 'Thesis');
+      await anotherSpace(page, 'Drafts');
+      await fault(page, 'heldOperations', ['open']);
+      await chooseSpace(page, 'Thesis');
+      await chooseSpace(page, 'Drafts');
+    }
+
+    test('the second of two slow Spaces, both read during a rename, the first one first', async ({ page }) => {
+      await loadTwo(page);
+      await fault(page, 'heldOperations', ['open', 'relink']);
+      await rename(page, HANDBOOK, 'Goal');
+      await expect(row(page, 'Goal.md')).toBeVisible();
+      await letSpaceBeRead(page, [`open:${PARENT}/Drafts`, 'relink']);
+      await letSpaceBeRead(page, ['relink']);
+      await expect(page.locator('.bava-space-switcher')).toContainText('Acme Product');
+      await letRenameEnd(page);
+      await expect(page.locator('.bava-space-switcher')).toContainText('Drafts');
+    });
+
+    test('the second of two slow Spaces, read before the first', async ({ page }) => {
+      await loadTwo(page);
+      await letSpaceBeRead(page, [`open:${PARENT}/Thesis`]);
+      await expect(page.locator('.bava-space-switcher')).toContainText('Drafts');
+      await letSpaceBeRead(page, []);
+      await expect(page.locator('.bava-space-switcher')).toContainText('Drafts');
+    });
+
+    test('the open Space, chosen again after a slow one', async ({ page }) => {
+      await openLinked(page, HANDBOOK);
+      await anotherSpace(page, 'Thesis');
+      await fault(page, 'heldOperations', ['open']);
+      await chooseSpace(page, 'Thesis');
+      await chooseSpace(page, 'Acme Product');
+      await letSpaceBeRead(page, []);
+      await expect(page.locator('.bava-space-switcher')).toContainText('Acme Product');
+    });
+
+    test('a Space chosen while launch still opens the last one, and the next launch opens it', async ({ page }) => {
+      const thesis = `${PARENT}/Thesis`;
+      await openApp(page, 'light', { 'bava.recents': JSON.stringify(RECENTS), 'bava.lastSpace': thesis }, { heldOperations: [`open:${thesis}`] });
+      await anotherSpace(page, 'Thesis');
+      await page.locator('.recent', { hasText: 'Acme Product' }).click();
+      await expect(page.locator('.bava-space-switcher')).toContainText('Acme Product');
+      await letSpaceBeRead(page, []);
+      await expect(page.locator('.bava-space-switcher')).toContainText('Acme Product');
+      expect(await page.evaluate(() => localStorage.getItem('bava.lastSpace'))).toBe(SPACE);
+    });
+
     test('a page after a Space already read, which waits to show', async ({ page }) => {
       await openLinked(page, HANDBOOK);
       await anotherSpace(page, 'Thesis');
@@ -854,9 +905,9 @@ test.describe('opening while a rename is under way', () => {
   });
 });
 
-// Opening another Space reopens its last page, unless a page was opened
-// while it loaded: the page chosen then stays as it is, never read again from
-// disk over what was drawn on it meanwhile.
+// A page opened while another Space loads was asked for later, so it stays,
+// in its own Space: never read again from disk over what was drawn on it
+// meanwhile.
 test('a page opened while the Space loads is not opened again by it', async ({ page }) => {
   type Counts = { __bava: { fakes: { harness: { spacesOpened: number; pagesOpened: string[] } } } };
   const counts = () => page.evaluate(() => (window as unknown as Counts).__bava.fakes.harness);
@@ -880,4 +931,5 @@ test('a page opened while the Space loads is not opened again by it', async ({ p
   await expect.poll(async () => (await counts()).spacesOpened).toBe(before + 1);
   await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)));
   expect((await counts()).pagesOpened.slice(opened)).toEqual([]);
+  await expect(page.locator('.bava-space-switcher')).toContainText('Acme Product');
 });

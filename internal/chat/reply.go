@@ -103,6 +103,9 @@ type Replier struct {
 	// Client talks to the model app; nil is Go's default.
 	Client *http.Client
 	Emit   func(Event)
+	// keep writes a finished reply down before the window is told "done", so
+	// whatever reads the chat then finds it; nil keeps nothing.
+	keep func(Result)
 }
 
 func (r *Replier) emit(e Event) {
@@ -205,8 +208,9 @@ func (r *Replier) Reply(ctx context.Context, req Request) Result {
 	return r.finish(ctx, req, holder, res)
 }
 
-// finish ends the reply: Stop noted, claims given back, the window told. A
-// reply that reached its step limit pauses instead, keeping its claims.
+// finish ends the reply: Stop noted, claims given back, the reply kept, then
+// the window told. A reply that reached its step limit pauses instead, keeping
+// its claims.
 func (r *Replier) finish(ctx context.Context, req Request, holder string, res Result) Result {
 	if ctx.Err() != nil {
 		// The library does not report a Stop: the reply's context says it.
@@ -216,6 +220,9 @@ func (r *Replier) finish(ctx context.Context, req Request, holder string, res Re
 	res.Done.Paused = res.Done.StepLimit && !res.Done.Stopped && res.Done.Failed == ""
 	if r.Claims != nil && !res.Done.Paused {
 		res.Done.Released = r.Claims.ReleaseHolder(holder)
+	}
+	if r.keep != nil {
+		r.keep(res)
 	}
 	done := res.Done
 	r.emit(Event{Chat: req.Chat, Kind: "done", Done: &done})

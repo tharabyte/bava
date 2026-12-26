@@ -23,7 +23,12 @@ import (
 // the scenario may make Spaces in, and the only folder a "file" step may read.
 func smokeRun(_ func() *application.App, closeSession func(), recentLog func() []string, agentPlug func() (string, string)) (application.Service, pickers) {
 	// The run starts in the repository, whose test files a scenario may pick.
-	repo, _ := os.Getwd()
+	// An AppImage runs from its own folder, so the step that starts one names
+	// the repository.
+	repo := os.Getenv("BAVA_E2E_REPO")
+	if repo == "" {
+		repo, _ = os.Getwd()
+	}
 	out, scratch := os.Getenv("BAVA_E2E_OUT"), os.Getenv("BAVA_E2E_SCRATCH")
 	path := os.Getenv("BAVA_E2E_SCENARIO")
 	if path == "" {

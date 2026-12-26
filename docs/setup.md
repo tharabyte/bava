@@ -79,7 +79,7 @@ wails3 package
 |---|---|---|
 | macOS | `bava.dmg`, and the `bava.app` inside it | nothing |
 | Windows | `bava-amd64-installer.exe` | [NSIS](https://nsis.sourceforge.io/), which makes the installer |
-| Linux | `bava-x86_64.AppImage`, `bava.deb` and `bava.rpm` | the `file` command (`sudo apt-get install file`), and a connection the first time, to fetch the tool that packs the AppImage |
+| Linux | `bava-x86_64.AppImage`, `bava.deb` and `bava.rpm` | the `file` command and, on Ubuntu 26.04, `ibus-gtk4` and `librsvg2-common` (`sudo apt-get install file ibus-gtk4 librsvg2-common`; a desktop normally has all three), and a connection the first time, to fetch the tool that packs the AppImage |
 
 On Windows, install NSIS with `winget install -e --id NSIS.NSIS`, then add its
 folder, normally `C:\Program Files (x86)\NSIS`, to your `PATH`:

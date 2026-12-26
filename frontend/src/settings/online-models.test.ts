@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { messages } from '../i18n/messages';
 import { createOnlineModels, type OnlineIO, type OnlineModel, type OnlineStore } from './online-models.svelte';
 
 const SERVICES = [
@@ -239,6 +240,22 @@ describe('online models in AI settings', () => {
     expect(m.problem).toBe('safe: refused');
     await m.withdraw();
     expect(s.consent).toBe(true);
+  });
+
+  // Not "cannot get to the key", which the user has just typed.
+  it('says a model was not added when the safe did not answer', async () => {
+    const s = store({ consent: true });
+    const m = createOnlineModels(io({ add: vi.fn(async () => ({ id: '', kept: false, problem: 'keysAway' })) }), s);
+    await m.startAdding();
+    m.form.pickService('openai');
+    m.form.key = 'k';
+    m.form.name = 'A';
+    await m.form.check();
+    await m.add();
+    expect(m.problem).toBe('keysAwayAdding');
+    expect(messages['ai.error.keysAwayAdding']).toContain('was not added');
+    expect(m.adding).toBe(true);
+    expect(s.online).toEqual([]);
   });
 
   it('a model not added takes back the agreement given for it', async () => {

@@ -16,7 +16,8 @@ on:
 
 concurrency:
   group: release-${{ github.ref }}
-  cancel-in-progress: true
+  # A tag's run is let finish: cut off, it could leave half a draft.
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 permissions:
   contents: read
@@ -68,7 +69,8 @@ jobs:
           if [[ "$RUNNER_OS" == "macOS" ]]; then
             wails3 task darwin:package:universal
             wails3 task darwin:create:dmg
-            [[ "$(lipo -archs bin/bava.app/Contents/MacOS/bava | tr ' ' '\n' | sort | xargs)" == "arm64 x86_64" ]]
+            archs="$(lipo -archs bin/bava.app/Contents/MacOS/bava)"
+            [[ " $archs " == *" arm64 "* && " $archs " == *" x86_64 "* ]] || { echo "::error::the app is for $archs only"; exit 1; }
           else
             wails3 package
           fi
@@ -143,5 +145,16 @@ jobs:
           cd downloads
           sha256sum bava* > SHA256SUMS.txt
           cat SHA256SUMS.txt
+          # A second run on a tag replaces its draft, and never touches a release
+          # that is out: gh would leave two drafts side by side.
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases" \
+            --jq '.[] | select(.tag_name == env.GITHUB_REF_NAME) | "\(.id) \(.draft)"' > ../earlier.txt
+          if grep -q ' false$' ../earlier.txt; then
+            echo "::error::$GITHUB_REF_NAME is published already"
+            exit 1
+          fi
+          while read -r id _; do
+            gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
+          done < ../earlier.txt
           gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "bava ${GITHUB_REF_NAME#v}" \
             --notes-file "../docs/releases/${GITHUB_REF_NAME#v}.md" ./*

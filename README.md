@@ -79,8 +79,9 @@ sent anywhere you did not choose.
   Markdown file, readable and diffable in any editor and easy to keep in
   git. The format is documented in [`docs/file-format.md`](docs/file-format.md).
 - **No service of ours.** No accounts, no sync, no telemetry, no crash
-  reporting, no update check. bava goes online only for what you ask: a
-  card for a web link, an online video, or an online model you set up.
+  reporting, no update check. bava goes online only for what you or your
+  pages ask for: a picture or video from the web, a card for a web link, or
+  an online model you set up.
 - **Desktop only.** macOS, Linux and Windows.
 
 ## Install
@@ -90,7 +91,7 @@ Download bava from this repository's
 
 | System | Download |
 |---|---|
-| macOS 12 or newer, Apple silicon and Intel | `bava.dmg` |
+| macOS 13 or newer, Apple silicon and Intel | `bava.dmg` |
 | Windows 10 or 11, 64-bit Intel or AMD | `bava-amd64-installer.exe` |
 | Ubuntu 24.04, Debian 13, or newer | `bava.deb` |
 | Fedora 40 or newer | `bava.rpm` |

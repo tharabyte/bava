@@ -345,6 +345,9 @@ func storeError(err error) error {
 			return ErrLocked
 		case goneError:
 			return ErrNotFound
+		// The bus's own words for an answer that never came.
+		case "org.freedesktop.DBus.Error.NoReply", "org.freedesktop.DBus.Error.Timeout", "org.freedesktop.DBus.Error.TimedOut":
+			return ErrNoAnswer
 		}
 	}
 	return fmt.Errorf("password store: %w", err)

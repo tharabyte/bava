@@ -422,7 +422,8 @@ for (const theme of THEMES) {
       await menu(page, 'help.about');
       await openDialog(page).getByRole('button', { name: 'Licences' }).click();
       await expect(page.locator('[data-licences]')).toContainText('Licensed under the Apache License');
-      await shotDialog(page, shot('dialogs', 'licences', 'default', theme));
+      // About is on its way out, and still there for a moment.
+      await shotDialog(page, shot('dialogs', 'licences', 'default', theme), page.getByRole('dialog', { name: 'Licences' }));
     });
 
     test('an unexpected error', async ({ page }) => {

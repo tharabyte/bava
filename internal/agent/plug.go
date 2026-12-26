@@ -93,6 +93,9 @@ type Plug struct {
 	code     string
 	kept     bool
 	oldStays bool
+	// unread: the safe may hold a code, and did not give it. Read again the
+	// next time the plug is turned on.
+	unread   bool
 	problem  string
 	edits    map[string]bool
 	nextCall uint64
@@ -125,7 +128,7 @@ func (p *Plug) Configure(allow bool, port int, editing bool, idle time.Duration)
 	defer p.configuring.Unlock()
 	p.mu.Lock()
 	wasOn, oldPort, oldIdle := p.on, p.port, p.idle
-	had, code, kept := p.code, p.code, p.kept
+	had, code, kept, unread := p.code, p.code, p.kept, p.unread
 	p.editing = editing
 	p.mu.Unlock()
 	p.server.SetTools(p.menu(editing))
@@ -134,7 +137,7 @@ func (p *Plug) Configure(allow bool, port int, editing bool, idle time.Duration)
 		_ = p.server.Stop()
 		p.mu.Lock()
 		p.on, p.problem = false, ""
-		if p.kept {
+		if p.kept || p.unread {
 			p.code = ""
 		}
 		p.mu.Unlock()
@@ -148,7 +151,7 @@ func (p *Plug) Configure(allow bool, port int, editing bool, idle time.Duration)
 	if code == "" {
 		var err error
 		code, err = LoadCode(p.opts.Safe)
-		kept = err == nil
+		kept, unread = err == nil, code == "" || errors.Is(err, secrets.ErrLocked)
 		if code == "" {
 			// The safe could not be read: a code for this run only, rather than
 			// no plug at all.
@@ -166,7 +169,7 @@ func (p *Plug) Configure(allow bool, port int, editing bool, idle time.Duration)
 	// A new code made while the old port was closing stands.
 	made := p.code != had
 	if !made {
-		p.code, p.kept = code, kept
+		p.code, p.kept, p.unread = code, kept, unread
 	}
 	latest := p.code
 	p.on, p.problem = startErr == nil, ""
@@ -195,7 +198,7 @@ func (p *Plug) NewCode() Status {
 	// The safe did not take it, and holds the one before: it was kept there,
 	// or was said to stay already, or the safe is there and may hold one.
 	p.oldStays = err != nil && (p.kept || p.oldStays || errors.Is(err, secrets.ErrLocked) || !errors.Is(err, secrets.ErrNoSafe))
-	p.code, p.kept = code, err == nil
+	p.code, p.kept, p.unread = code, err == nil, false
 	p.mu.Unlock()
 	if on {
 		p.server.SetCode(code)

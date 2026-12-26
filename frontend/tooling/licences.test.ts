@@ -24,6 +24,24 @@ describe('the list of licences the app carries', { timeout: 120_000 }, () => {
     }
   });
 
+  // What a package took from elsewhere, and the fonts, have terms beside the code they came with.
+  it('has the licences inside the packages too', () => {
+    const text = Object.fromEntries([...goPackages(), ...npmPackages()].map((p) => [p.name, p.texts.join('\n')]));
+    for (const [name, words] of [
+      ['Go', 'Redistribution and use in source and binary forms'],
+      ['Go', 'Additional IP Rights Grant'],
+      ['github.com/d2lang/d2', 'Noto Color Emoji version'],
+      ['github.com/d2lang/d2', '2010–2018 Adobe Systems Incorporated (http'],
+      ['github.com/go-text/typesetting', 'Ebrahim Byagowi'],
+      ['github.com/wailsapp/wails/v3', 'John Chadwick'],
+      ['katex', 'with Reserved Font Names KaTeX_AMS'],
+      ['katex', 'SIL OPEN FONT LICENSE'],
+    ] as const) {
+      expect(text[name], `${name}: ${words}`).toContain(words);
+    }
+    expect(Object.values(text).join('\n')).not.toMatch(/Copyright \(c\) the .* authors/);
+  });
+
   it('starts with what NOTICE says, and has the fonts\' licence', () => {
     const text = licences();
     expect(text.startsWith(readFileSync(new URL('../../NOTICE', import.meta.url), 'utf8').trim())).toBe(true);

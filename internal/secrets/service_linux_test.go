@@ -490,6 +490,15 @@ func TestSecretServiceThatDoesNotAnswer(t *testing.T) {
 	}
 }
 
+// The bus says in words of its own that an answer never came.
+func TestSecretServiceNoReply(t *testing.T) {
+	for _, name := range []string{"NoReply", "Timeout", "TimedOut"} {
+		if err := storeError(*dbus.NewError("org.freedesktop.DBus.Error."+name, nil)); !errors.Is(err, ErrNoAnswer) {
+			t.Errorf("%s: %v, want ErrNoAnswer", name, err)
+		}
+	}
+}
+
 // Some stores ask the user inside a search and answer it only then: it may
 // take as long as an answer does.
 func TestSecretServiceWaitsForASearchThatAsks(t *testing.T) {

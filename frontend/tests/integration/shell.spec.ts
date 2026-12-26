@@ -47,6 +47,8 @@ test.describe('the window', () => {
   test('About opens the licences, which the keys scroll to their end', async ({ page }) => {
     await openApp(page, 'light');
     await menu(page, 'help.about');
+    // Enter closes it, as it does any other notice.
+    await expect(openDialog(page).getByRole('button', { name: 'Close' })).toBeFocused();
     await openDialog(page).getByRole('button', { name: 'Licences' }).click();
     const list = page.locator('[data-licences]');
     // NOTICE first, a package of the Go side, one of the window's, then the logos.

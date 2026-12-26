@@ -127,7 +127,8 @@ packaging files; `go test .` fails while any of them differs. Its notes are
    ```
 
    The workflow makes the downloads again and puts them, with their checksums
-   and the notes, in a draft release.
+   and the notes, in a draft release. Run again on the same tag, it replaces
+   that draft, and never a release that is published.
 4. Publish the draft on the repository's Releases page.
 
 ## Test

@@ -124,8 +124,8 @@ downloads with the driver in them, and the job installs one:
 The browser tests' results are kept, on a failure, as `browser-<part>`, and the
 joined report as `browser-report`.
 `main` waits for one job, `all checks`, which passes when every other job did.
-In a pull request of notes alone (`docs/` but `docs/shortcuts.md`, `.claude/`,
-`.tharabyte-factory/`, the issue templates, `README.md`, `CLAUDE.md`) the test
+In a pull request of notes alone (`docs/` but `docs/shortcuts.md` and `docs/releases/`, `.claude/`,
+`.tharabyte-factory/`, the issue templates, `CLAUDE.md`) the test
 jobs are skipped and it passes at once; merged, it starts no run on `main`.
 A pull request also skips the browser tests when it changes nothing they are
 drawn from; `tests/scripts/what-changed.sh` holds both lists. It never runs

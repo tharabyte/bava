@@ -635,6 +635,30 @@ func TestStopWhileTheSafeAsksSendsNothing(t *testing.T) {
 	}
 }
 
+// While the system asks the user, whoever else needs the key waits for the
+// same answer: two readings would ask twice. Afterwards it is read anew.
+func TestAKeyIsAskedForOnce(t *testing.T) {
+	safe := askingSafe{Memory: secrets.NewMemory(), asking: make(chan struct{}), answer: make(chan struct{})}
+	_ = safe.Set(keyName("m1"), "sk")
+	s := NewChatService(ChatServiceOptions{Store: chat.Store{Dir: t.TempDir()}, Keys: NewKeys(safe)})
+	first := s.readKey("m1")
+	<-safe.asking
+	if s.readKey("m1") != first {
+		t.Error("a second reading began while the first waits for the user")
+	}
+	close(safe.answer)
+	<-first.done
+	if first.key != "sk" || first.problem != "" {
+		t.Errorf("read %q, %q", first.key, first.problem)
+	}
+	s.mu.Lock()
+	left := len(s.reading)
+	s.mu.Unlock()
+	if left != 0 {
+		t.Errorf("%d readings left behind", left)
+	}
+}
+
 // A picture that cannot go with the message is refused by a code the window
 // words, with the picture's name: too large, or gone or unreadable.
 func TestAnAttachmentTooLargeIsACode(t *testing.T) {

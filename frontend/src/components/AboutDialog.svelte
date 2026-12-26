@@ -27,7 +27,7 @@
     <p class="note">{note}</p>
     <div class="buttons">
       <button type="button" class="bava-button ghost" onclick={onLicences}>{t('about.licences')}</button>
-      <button type="button" class="bava-button" onclick={() => onOpenChange(false)}>{t('about.close')}</button>
+      <button type="button" class="bava-button" data-autofocus onclick={() => onOpenChange(false)}>{t('about.close')}</button>
     </div>
   </div>
 </Dialog>

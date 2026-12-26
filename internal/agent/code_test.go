@@ -145,6 +145,26 @@ func TestPlugKeepsItsCodeOnAnotherPort(t *testing.T) {
 	}
 }
 
+// A safe that stayed locked at the start holds the code the agents have:
+// unlocked since, turning agents off and on gives that code back.
+func TestPlugReadsTheKeptCodeOnceTheSafeOpens(t *testing.T) {
+	safe := &changingSafe{Memory: secrets.NewMemory()}
+	if err := safe.Set(codeName, "ABCD-EFGH-JKMN-PQRS"); err != nil {
+		t.Fatal(err)
+	}
+	safe.locked = true
+	p := NewPlug(PlugOptions{Safe: safe})
+	defer p.Configure(false, 0, false, 0)
+	if first := p.Configure(true, freePort(t), false, 0); first.CodeKept || first.Code == "ABCD-EFGH-JKMN-PQRS" {
+		t.Fatalf("with the safe locked: %+v", first)
+	}
+	safe.locked = false
+	p.Configure(false, 0, false, 0)
+	if on := p.Configure(true, freePort(t), false, 0); on.Code != "ABCD-EFGH-JKMN-PQRS" || !on.CodeKept {
+		t.Fatalf("off and on with the safe open: %+v, want the code it kept", on)
+	}
+}
+
 // The word that the old code stays holds until the safe takes a new one: not
 // lost by turning agents off and on, nor by a safe that is gone since.
 func TestPlugKeepsSayingTheOldCodeStays(t *testing.T) {

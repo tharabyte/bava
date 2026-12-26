@@ -93,6 +93,32 @@ func TestEveryVersionMatches(t *testing.T) {
 	}
 }
 
+// The oldest macOS bava says it runs on is the one it is built for: Go
+// decides how old that may be, and an older system must refuse to open it.
+func TestTheOldestMacOSMatches(t *testing.T) {
+	const oldest = "13"
+	for path, want := range map[string][]string{
+		"build/darwin/Info.plist":     {"<key>LSMinimumSystemVersion</key>", "<string>" + oldest + ".0.0</string>"},
+		"build/darwin/Info.dev.plist": {"<key>LSMinimumSystemVersion</key>", "<string>" + oldest + ".0.0</string>"},
+		"build/darwin/Taskfile.yml": {
+			`CGO_CFLAGS: "-mmacosx-version-min=` + oldest + `.0"`, `CGO_LDFLAGS: "-mmacosx-version-min=` + oldest + `.0"`,
+			`MACOSX_DEPLOYMENT_TARGET: "` + oldest + `.0"`,
+		},
+		"README.md":                            {"macOS " + oldest + " or newer"},
+		"docs/releases/" + app.Version + ".md": {"macOS " + oldest + " or newer"},
+	} {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, words := range want {
+			if !strings.Contains(string(data), words) {
+				t.Errorf("%s does not say %s", path, words)
+			}
+		}
+	}
+}
+
 // The release workflow makes every download the README and the notes offer,
 // without the smoke driver, and this version has its notes.
 func TestTheReleaseMakesEveryDownload(t *testing.T) {

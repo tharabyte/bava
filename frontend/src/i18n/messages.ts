@@ -903,6 +903,7 @@ export const messages = {
   'ai.error.noConsent': 'Agree to send your work in AI settings to use an online model.',
   'ai.error.keysLocked': 'This computer’s password safe is locked, so bava cannot get to the key. Try again, and unlock it when your computer asks.',
   'ai.error.keysAway': 'This computer’s password safe did not answer, so bava cannot get to the key. Try again in a moment.',
+  'ai.error.keysAwayAdding': 'The model was not added: this computer’s password safe did not answer, so it could not keep the key. Try again in a moment.',
   'ai.error.keyMayStay': 'Removed. bava could not reach a password safe on this computer. If the key was saved in one earlier, it is still there, under the name “bava”.',
   'ai.error.noKey': 'The key for this model is missing. Add the model again in AI settings.',
   'ai.error.broke': 'The reply stopped on an error in bava. Retry; if it happens again, Help ▸ Copy Diagnostics has the details.',

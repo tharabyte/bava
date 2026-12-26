@@ -8,7 +8,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** The list's file, among the app's public files. */
@@ -22,8 +22,8 @@ const FRONTEND = join(REPO, 'frontend');
 /** The systems bava is built for; each links packages of its own. */
 const SYSTEMS = ['darwin', 'linux', 'windows'];
 
-/** A package's licence, notice and patent files, a folder of them included. */
-const LICENCE_FILE = /^(licen[cs]es?|copying|notice|patents|unlicense)\b/i;
+/** A package's licence, notice and patent files, a folder of them included, and a font's licence. */
+const LICENCE_FILE = /^(licen[cs]es?|copying|notice|patents|unlicense|third_party_notices)\b|-OFL\b/i;
 
 /** What a package ships beside its code under such a name that is not a licence. */
 const CODE_FILE = /\.(go|js|cjs|mjs|ts|json|map)$/i;
@@ -39,28 +39,55 @@ function licenceTexts(dir: string): string[] {
       texts.push(readFileSync(path, 'utf8'));
     }
   }
-  return texts.map((text) => text.replaceAll('\r\n', '\n').trim());
+  return texts.map(tidy);
 }
+
+const tidy = (text: string) => text.replaceAll('\r\n', '\n').trim();
 
 const go = (args: string[], env: Record<string, string> = {}) =>
   execFileSync('go', args, { cwd: REPO, encoding: 'utf8', env: { ...process.env, ...env }, maxBuffer: 64 * 1024 * 1024 });
 
-/** The modules a release build links on `system`, as "path version folder". */
-function goModules(system: string): string[] {
-  const format = '{{with .Module}}{{if not .Main}}{{.Path}}\t{{.Version}}\t{{.Dir}}{{end}}{{end}}';
+/** The packages a release build links on `system`, as "module version module-folder package-folder". */
+function goLinked(system: string): string[] {
+  const format = '{{$dir := .Dir}}{{with .Module}}{{if not .Main}}{{.Path}}\t{{.Version}}\t{{.Dir}}\t{{$dir}}{{end}}{{end}}';
   // cgo on, as in the real builds: without it the packages behind it go unseen.
-  return go(['list', '-deps', '-tags', 'production', '-f', format, '.'], { GOOS: system, CGO_ENABLED: '1' }).split('\n').filter(Boolean);
+  // -e: main.go embeds frontend/dist, which is not built when the tests run.
+  return go(['list', '-e', '-deps', '-tags', 'production', '-f', format, '.'], { GOOS: system, CGO_ENABLED: '1' }).split('\n').filter(Boolean);
+}
+
+/** A module's own texts, then those beside the packages linked from it: code and fonts it took from elsewhere. */
+function moduleTexts(root: string, linked: Set<string>): string[] {
+  const folders = new Set<string>();
+  for (const dir of linked) {
+    const parts = relative(root, dir).split(/[\\/]/).filter(Boolean);
+    for (let depth = parts.length; depth > 0; depth--) folders.add(parts.slice(0, depth).join('/'));
+  }
+  return [...new Set(['', ...[...folders].sort()].flatMap((folder) => licenceTexts(join(root, folder))))];
+}
+
+/** Go's own texts. Some systems' packages of Go keep LICENSE a folder above the rest. */
+function goTexts(): string[] {
+  const root = go(['env', 'GOROOT']).trim();
+  return ['LICENSE', 'PATENTS'].map((name) => {
+    const path = [root, dirname(root)].map((dir) => join(dir, name)).find(existsSync);
+    if (!path) throw new Error(`Go at ${root} has no ${name}`);
+    return tidy(readFileSync(path, 'utf8'));
+  });
 }
 
 export function goPackages(): Package[] {
-  const lines = new Set(SYSTEMS.flatMap(goModules));
-  const packages = [...lines].map((line) => {
-    const [name, version, dir] = line.split('\t') as [string, string, string];
-    return { name, version, licence: '', source: `https://pkg.go.dev/${name}@${version}`, texts: licenceTexts(dir) };
-  });
+  const modules = new Map<string, { name: string; version: string; root: string; linked: Set<string> }>();
+  for (const line of SYSTEMS.flatMap(goLinked)) {
+    const [name, version, root, dir] = line.split('\t') as [string, string, string, string];
+    if (!modules.has(name)) modules.set(name, { name, version, root, linked: new Set() });
+    modules.get(name)!.linked.add(dir);
+  }
+  const packages = [...modules.values()].map(({ name, version, root, linked }) => (
+    { name, version, licence: '', source: `https://pkg.go.dev/${name}@${version}`, texts: moduleTexts(root, linked) }
+  ));
   // The version go.mod asks for, not this machine's: the list must read the same wherever it is written.
   const version = /^go (\S+)$/m.exec(readFileSync(join(REPO, 'go.mod'), 'utf8'))![1]!;
-  packages.push({ name: 'Go', version, licence: '', source: 'https://go.dev', texts: licenceTexts(go(['env', 'GOROOT']).trim()) });
+  packages.push({ name: 'Go', version, licence: '', source: 'https://go.dev', texts: goTexts() });
   return packages.sort((a, b) => (a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1));
 }
 
@@ -98,12 +125,31 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.`;
 
+/** Who holds the copyright of a package that publishes neither its licence's text nor an author: from its repository. */
+const HOLDERS: Record<string, string> = { '@ark-ui/svelte': '2024 Chakra Systems Inc.' };
+
+/** Bava's own fonts' licence, whose terms after its first line are those of every font under it. */
+const geistLicence = () => tidy(readFileSync(join(FRONTEND, 'public/fonts/GEIST-OFL.txt'), 'utf8'));
+
+/** KaTeX's package carries its code's licence only; its fonts name theirs inside each file. */
+const KATEX_FONTS = `The fonts:
+
+Copyright (c) 2009-2010, Design Science, Inc. (<www.mathjax.org>)
+Copyright (c) 2014-2018 Khan Academy (<www.khanacademy.org>),
+with Reserved Font Names KaTeX_AMS, KaTeX_Caligraphic, KaTeX_Fraktur, KaTeX_Main, KaTeX_Math, KaTeX_SansSerif, KaTeX_Script, KaTeX_Size1, KaTeX_Size2, KaTeX_Size3, KaTeX_Size4 and KaTeX_Typewriter.
+`;
+
 function npmPackage(dir: string): Package {
   const { name, version, license = '', author, repository } = manifest(dir);
   const url = typeof repository === 'string' ? repository : (repository?.url ?? '');
   const texts = licenceTexts(dir);
   // A few MIT packages leave the text out of what they publish.
-  if (texts.length === 0 && license === 'MIT') texts.push(MIT((typeof author === 'string' ? author : author?.name) ?? `the ${name} authors`));
+  if (texts.length === 0 && license === 'MIT') {
+    const holder = HOLDERS[name] ?? (typeof author === 'string' ? author : author?.name);
+    if (!holder) throw new Error(`${name} publishes no licence text and names no author: add its copyright holder to HOLDERS`);
+    texts.push(MIT(holder));
+  }
+  if (name === 'katex') texts.push(KATEX_FONTS + geistLicence().slice(geistLicence().indexOf('\n')));
   return { name, version, licence: license, source: url.replace(/^git\+/, '').replace(/\.git$/, '') || `https://www.npmjs.com/package/${name}`, texts };
 }
 
@@ -141,11 +187,10 @@ function entries(packages: Package[]): string {
 }
 
 export function licences(): string {
-  const notice = readFileSync(join(REPO, 'NOTICE'), 'utf8').replaceAll('\r\n', '\n').trim();
-  const fonts = readFileSync(join(FRONTEND, 'public/fonts/GEIST-OFL.txt'), 'utf8').replaceAll('\r\n', '\n').trim();
+  const notice = tidy(readFileSync(join(REPO, 'NOTICE'), 'utf8'));
   return [
     notice,
-    `${RULE}\nGeist and Geist Mono (the fonts)\n\n${fonts}`,
+    `${RULE}\nGeist and Geist Mono (the fonts)\n\n${geistLicence()}`,
     `${'='.repeat(72)}\nGo packages in the app\n\n${entries(goPackages())}`,
     `${'='.repeat(72)}\nPackages in the app's window\n\n${entries(npmPackages())}`,
   ].join('\n\n').trimEnd() + '\n';

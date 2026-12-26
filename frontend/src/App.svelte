@@ -577,8 +577,6 @@
         const r = await ModelService.CheckSavedKey(id);
         return { models: r.models ?? [], rooms: (r.rooms ?? {}) as Record<string, number>, problem: r.problem, cause: r.cause };
       },
-      savedKeys: () => ModelService.SavedKeys(),
-      forgetSavedKeys: () => ModelService.ForgetSavedKeys(),
     },
     {
       get online() {
@@ -767,10 +765,6 @@
       void report(error, 'agent-configure');
     }
   }
-  // Settings opening ask again whether the saved keys still open.
-  $effect(() => {
-    if (settingsOpen) void untrack(() => onlineModels.readSavedKeys()).catch(() => {});
-  });
   // The right-click menu, and where it opens.
   let contextMenu = $state.raw<{ items: MenuNode[]; anchor: { x: number; y: number } } | null>(null);
 
@@ -3877,7 +3871,6 @@
     invalidateAdvanceOnFontLoad();
     // The online services' names, for a chat error's "model · service".
     void onlineModels.loadServices().catch(() => {});
-    void onlineModels.readSavedKeys().catch(() => {});
     canvas.mount(diagramHost);
     canvas.render(history.current);
     // Custom icons are drawn once the library has been read.

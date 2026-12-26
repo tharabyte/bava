@@ -694,14 +694,12 @@ Every file pages show or link to, one folder per Space.
 - Credentials: the OS secret store, under the service `com.tharabyte.bava`:
   the Keychain on macOS; Credential Manager on Windows, a value over 2,560
   bytes kept in parts (`<name>`, `<name>#1`, ...), the first noting how
-  many. Inside Flatpak, `keys.sealed` beside the settings: JSON
-  `{"version":1,"nonce":...,"sealed":...}`, the names and values sealed
-  with AES-GCM under a key drawn (HKDF-SHA256) from the Secret portal's
-  secret for bava, a fresh nonce on every write, readable by its owner only.
-  Linux outside Flatpak keeps no credentials.
+  many; the desktop's password store on Linux (the Secret Service
+  interface), an entry labelled "bava" in the default collection with the
+  attributes `service` and `account`, the name. Without a store, or with one
+  the user leaves locked, a new credential lasts until bava quits.
 - Settings: `settings.json` in bava's config folder, `bava/` in the
-  platform config directory (inside a sandbox, under that sandbox's own
-  home: `~/.var/app/com.tharabyte.bava/config/bava` in Flatpak).
+  platform config directory.
   A missing, unreadable or malformed file reads as the defaults; a value
   that makes no sense reads as its default (`autosaveDelayMs` zero or less
   as 1000, else out of range as the nearest end; an `activeModel` no

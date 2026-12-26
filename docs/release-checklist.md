@@ -26,7 +26,8 @@ Start bava as if it had never run:
   `~/.local/state/bava` (logs) and `~/.cache/bava` if there. Where an `XDG_`
   variable moves one of these, delete it there.
 - **Saved keys:** on macOS delete the `com.tharabyte.bava` items in Keychain
-  Access; on Windows delete them in Credential Manager. Linux keeps none.
+  Access; on Windows delete them in Credential Manager; on Linux delete the
+  entries named "bava" in the desktop's password app.
 
 ## Downloads
 
@@ -169,7 +170,7 @@ On each download; a line naming a system is for that system only.
 - [ ] Canvas text the agent adds to a closed page looks the same once the page is opened as the same text typed by hand.
 - [ ] With another program on the agent port, AI settings say the port is in use and offer to choose another; a new port works.
 - [ ] macOS and Windows: the Keychain or Credential Manager keeps the code across a restart; on first use a Mac may ask once to allow bava its own item.
-- [ ] Linux: AI settings say the code lasts until bava quits, and after a restart they show a new one.
+- [ ] Linux: the desktop's password store keeps the code across a restart. With no store running, AI settings say the code lasts until bava quits, and after a restart they show a new one.
 
 ## A model on this computer
 
@@ -190,8 +191,11 @@ On each download; a line naming a system is for that system only.
 - [ ] With a real key for each of OpenAI, Anthropic and Google, Check key lists the models; a chat answers, names its model and shows its tokens; on each system.
 - [ ] One more service from the list (Other, pointed at any service that speaks the common format, or one of the rest) checks its key and answers a chat.
 - [ ] A wrong key, a spent quota and no connection each show their own words in the chat; the key appears in none of them, nor in bava's log.
-- [ ] After adding a model, the key is in the Keychain (macOS) or Credential Manager (Windows), and on no system in a plain file; Remove and Withdraw take it out of each.
-- [ ] Linux: after adding a model, AI settings say keys last until bava quits. After a restart the key is gone: a chat with that model says its key is missing, and answers again once the model is removed and added with its key.
+- [ ] After adding a model, the key is in the Keychain (macOS), Credential Manager (Windows) or the desktop's password store (Linux), and on no system in a plain file; Remove and Withdraw take it out of each.
+- [ ] Linux, on GNOME and on KDE: after a restart, a chat with an online model answers without the key being typed again. With the store locked, the desktop asks to unlock it: yes, and the chat answers; no, and the chat says the store is locked.
+- [ ] Linux: with the store locked, add a model and say no: AI settings say keys last until bava quits, and the model answers until then.
+- [ ] Linux: with the store locked and several models added, Withdraw asks to unlock it once; a no keeps the models, and says why.
+- [ ] Linux: with KeePassXC as the password store, bava asks for access at most once in a run, however many messages are sent.
 - [ ] Withdraw asks first, then the models go from AI settings and the message box answers with the model on this computer.
 - [ ] In the Model field, typing filters the list and Enter picks the first match, on each system's webview; a click elsewhere or Escape puts the chosen model back.
 - [ ] Edit on an online model lists its models without asking for the key, saves a new name and model, and the chat goes on answering with it.

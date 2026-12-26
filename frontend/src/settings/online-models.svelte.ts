@@ -18,19 +18,12 @@ export type OnlineIO = {
   /** `agreed`: the consent box is ticked in the form now. */
   checkKey(service: string, address: string, key: string, agreed: boolean): Promise<CheckResult>;
   add(model: OnlineModel, key: string): Promise<{ id: string; kept: boolean; problem: string }>;
-  /** Why the safe kept the key, or ''. */
+  /** Why the safe kept the key, or ''. After `keyMayStay` the model goes all the same. */
   remove(id: string): Promise<string>;
   withdraw(): Promise<string>;
   /** The models an added model's key can use, with the key the safe keeps: the window never sees it. */
   checkSavedKey(id: string): Promise<CheckResult>;
-  /** `keysLost` while the safe's keys no longer open on this computer, else ''. */
-  savedKeys(): Promise<string>;
-  /** Starts the safe over, its old file kept aside; why it could not, or ''. */
-  forgetSavedKeys(): Promise<string>;
 };
-
-/** Go's answer while the saved keys no longer open on this computer. */
-export const KEYS_LOST = 'keysLost';
 
 /** The settings as these models need them. */
 export type OnlineStore = {
@@ -46,6 +39,9 @@ export type OnlineStore = {
 export const ONLINE_ROOM = 128_000;
 
 export const LOCAL_MODEL = 'local';
+
+/** Go's word that the safe could not be reached: the models go, and a key kept there earlier stays, which is said. */
+const KEY_MAY_STAY = 'keyMayStay';
 
 function createForm(services: () => Service[], consented: () => boolean, io: OnlineIO) {
   let service = $state('');
@@ -197,7 +193,6 @@ export function createOnlineModels(io: OnlineIO, store: OnlineStore) {
   let editing = $state('');
   let problem = $state('');
   let kept = $state(true);
-  let keysLost = $state(false);
   const form = createForm(() => services, () => store.consent, io);
 
   return {
@@ -220,22 +215,9 @@ export function createOnlineModels(io: OnlineIO, store: OnlineStore) {
     get problem() {
       return problem;
     },
-    /** False when this system has no password safe: the key lasts until bava quits. */
+    /** False when there is no password safe, or the user would not unlock it: the key lasts until bava quits. */
     get kept() {
       return kept;
-    },
-    /** The saved keys no longer open on this computer: they must be forgotten and entered again. */
-    get keysLost() {
-      return keysLost;
-    },
-    /** Asks whether the saved keys still open: at launch and as settings open. */
-    async readSavedKeys() {
-      keysLost = (await io.savedKeys()) === KEYS_LOST;
-    },
-    /** Forgets the saved keys that no longer open, as the user asked. */
-    async forgetSavedKeys() {
-      problem = await io.forgetSavedKeys();
-      if (!problem) keysLost = false;
     },
     /** The services' names, for words such as an error's "model · service". */
     async loadServices() {
@@ -287,7 +269,6 @@ export function createOnlineModels(io: OnlineIO, store: OnlineStore) {
       const added = await io.add(entry, form.key);
       if (added.problem) {
         problem = added.problem;
-        if (added.problem === KEYS_LOST) keysLost = true;
         // Agreed for a model that was not added: the agreement goes with it.
         if (agreedNow) await store.save({ aiConsent: false, aiConsentAt: '' });
         return;
@@ -301,12 +282,12 @@ export function createOnlineModels(io: OnlineIO, store: OnlineStore) {
     },
     async remove(id: string) {
       problem = await io.remove(id);
-      if (problem) return;
+      if (problem && problem !== KEY_MAY_STAY) return;
       await store.save({ onlineModels: store.online.filter((m) => m.id !== id), ...(store.active === id ? { activeModel: LOCAL_MODEL } : {}) });
     },
     async withdraw() {
       problem = await io.withdraw();
-      if (problem) return;
+      if (problem && problem !== KEY_MAY_STAY) return;
       await store.save({ onlineModels: [], aiConsent: false, aiConsentAt: '', activeModel: LOCAL_MODEL });
     },
     async setActive(id: string) {

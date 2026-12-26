@@ -46,42 +46,35 @@ function io(over: Partial<OnlineIO> = {}): OnlineIO {
     remove: vi.fn(async () => ''),
     withdraw: vi.fn(async () => ''),
     checkSavedKey: vi.fn(async () => ({ models: ['claude-y', 'claude-x'], rooms: { 'claude-y': 200000 }, problem: '', cause: '' })),
-    savedKeys: vi.fn(async () => ''),
-    forgetSavedKeys: vi.fn(async () => ''),
     ...over,
   };
 }
 
 describe('online models in AI settings', () => {
-  // On Linux the saved keys can stop opening: settings say so until they are forgotten.
-  it('says when the saved keys no longer open, and forgets them when asked', async () => {
-    const forgetSavedKeys = vi.fn(async () => '');
-    const m = createOnlineModels(io({ savedKeys: vi.fn(async () => 'keysLost'), forgetSavedKeys }), store({ consent: true }));
-    expect(m.keysLost).toBe(false);
-    await m.readSavedKeys();
-    expect(m.keysLost).toBe(true);
-    await m.forgetSavedKeys();
-    expect(forgetSavedKeys).toHaveBeenCalledOnce();
-    expect(m.keysLost).toBe(false);
+  // A safe that stayed locked still holds the key: the model is not dropped as if its key were gone.
+  it('keeps a model whose key is in a safe that stayed locked, with why', async () => {
+    const s = store({ consent: true, online: [{ id: 'w', name: 'Work', service: 'anthropic', address: 'https://api.anthropic.com', model: 'claude-x', room: 200000, roomSet: false }] });
+    const m = createOnlineModels(io({ remove: vi.fn(async () => 'keysLocked'), withdraw: vi.fn(async () => 'keysLocked') }), s);
+    await m.remove('w');
+    expect(m.problem).toBe('keysLocked');
+    await m.withdraw();
+    expect(m.problem).toBe('keysLocked');
+    expect(s.online).toHaveLength(1);
+    expect(s.consent).toBe(true);
   });
 
-  it('keeps saying so when forgetting fails, with why', async () => {
-    const m = createOnlineModels(io({ savedKeys: vi.fn(async () => 'keysLost'), forgetSavedKeys: vi.fn(async () => 'safe: busy') }), store({ consent: true }));
-    await m.readSavedKeys();
-    await m.forgetSavedKeys();
-    expect(m.keysLost).toBe(true);
-    expect(m.problem).toBe('safe: busy');
-  });
-
-  it('learns the keys no longer open from a model it could not add', async () => {
-    const m = createOnlineModels(io({ add: vi.fn(async () => ({ id: '', kept: false, problem: 'keysLost' })) }), store({ consent: true }));
-    await m.startAdding();
-    m.form.pickService('anthropic');
-    m.form.key = 'sk';
-    await m.form.check();
-    m.form.model = 'claude-x';
-    await m.add();
-    expect(m.keysLost).toBe(true);
+  // The safe could not be reached: the models go, with a word about what it may still hold.
+  it('drops the models when the safe is gone, and says a key may stay in it', async () => {
+    const entry = (id: string) => ({ id, name: id, service: 'anthropic', address: 'https://api.anthropic.com', model: 'claude-x', room: 200000, roomSet: false });
+    const s = store({ consent: true, online: [entry('a'), entry('b')] });
+    const m = createOnlineModels(io({ remove: vi.fn(async () => 'keyMayStay'), withdraw: vi.fn(async () => 'keyMayStay') }), s);
+    await m.remove('a');
+    expect(m.problem).toBe('keyMayStay');
+    expect(s.online.map((o) => o.id)).toEqual(['b']);
+    await m.withdraw();
+    expect(m.problem).toBe('keyMayStay');
+    expect(s.online).toEqual([]);
+    expect(s.consent).toBe(false);
   });
 
   // With nothing on this computer to answer, the model just added answers.

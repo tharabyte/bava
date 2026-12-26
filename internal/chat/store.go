@@ -75,7 +75,7 @@ type Store struct{ Dir string }
 
 // DataDir is the platform's folder for an app's data: Application Support
 // on macOS, %APPDATA% on Windows, $XDG_DATA_HOME (else ~/.local/share) on
-// Linux, the sandbox's own inside Flatpak.
+// Linux.
 func DataDir() (string, error) {
 	if runtime.GOOS == "linux" {
 		if d := os.Getenv("XDG_DATA_HOME"); d != "" {

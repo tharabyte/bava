@@ -17,7 +17,6 @@ import (
 	"github.com/tharabyte/bava/internal/chat"
 	"github.com/tharabyte/bava/internal/config"
 	"github.com/tharabyte/bava/internal/model"
-	"github.com/tharabyte/bava/internal/secrets"
 )
 
 // ChatEvent carries a chat.Event as a reply goes: its words, steps, notes
@@ -282,6 +281,12 @@ func (s *ChatService) Stop(id string) {
 		cancel()
 		return
 	}
+	s.stopped(id)
+}
+
+// stopped tells the window a chat with no reply under way was stopped, and
+// gives back the pages it held.
+func (s *ChatService) stopped(id string) {
 	s.mu.Lock()
 	delete(s.online, id)
 	s.mu.Unlock()
@@ -316,10 +321,6 @@ func (s *ChatService) start(space, id string, run answer, draft chat.Draft) stri
 		return ProblemBusy
 	}
 	s.running[id] = cancel
-	delete(s.online, id)
-	if target.set.Online {
-		s.online[id] = onlineRun{model: target.model, space: space}
-	}
 	s.mu.Unlock()
 	finish := func() {
 		// A reply paused at its step limit keeps its pages, and stays online:
@@ -333,6 +334,26 @@ func (s *ChatService) start(space, id string, run answer, draft chat.Draft) stri
 		s.mu.Unlock()
 		cancel()
 	}
+	// The system may ask the user to unlock the safe and wait for the answer,
+	// so the reply counts as running by now: Stop ends it, and nothing goes out.
+	if target.set.Online {
+		target.set.Key, problem = savedKey(s.opts.Keys, target.model)
+		if ctx.Err() != nil {
+			finish()
+			s.stopped(id)
+			return ""
+		}
+		if problem != "" {
+			finish()
+			return problem
+		}
+	}
+	s.mu.Lock()
+	delete(s.online, id)
+	if target.set.Online {
+		s.online[id] = onlineRun{model: target.model, space: space}
+	}
+	s.mu.Unlock()
 	// Consent withdrawn while this reply was being counted as online.
 	if target.set.Online && !allowedOnline(s.opts.Settings(), target.model) {
 		finish()
@@ -409,7 +430,7 @@ type answering struct {
 }
 
 // target is the active model: the one on this computer, or an online one,
-// which needs the user's consent and its key.
+// which needs the user's consent, and whose key start reads.
 func (s *ChatService) target(settings config.Settings) (answering, string) {
 	if settings.ActiveModel != "" && settings.ActiveModel != config.LocalModelID {
 		for _, m := range settings.OnlineModels {
@@ -419,18 +440,8 @@ func (s *ChatService) target(settings config.Settings) (answering, string) {
 			if !settings.AIConsent {
 				return answering{}, ProblemNoConsent
 			}
-			if s.opts.Keys == nil {
-				return answering{}, ProblemNoKey
-			}
-			key, err := s.opts.Keys.Get(m.ID)
-			if errors.Is(err, secrets.ErrUnopenable) {
-				return answering{}, ProblemKeysLost
-			}
-			if err != nil || key == "" {
-				return answering{}, ProblemNoKey
-			}
 			return answering{
-				set:   chat.Settings{Online: true, Service: m.Service, Address: m.Address, Model: m.Model, Key: key, Room: m.Room},
+				set:   chat.Settings{Online: true, Service: m.Service, Address: m.Address, Model: m.Model, Room: m.Room},
 				sees:  model.SeesUnknown,
 				model: m.ID,
 			}, ""

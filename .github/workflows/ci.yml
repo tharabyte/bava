@@ -86,6 +86,7 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           webview: 'true'
+          packages: dbus-daemon dbus gnome-keyring
 
       - name: svelte-check
         working-directory: frontend
@@ -131,13 +132,20 @@ jobs:
       - name: go test
         run: go test ./internal/... .
 
-      # The real Keychain and Credential Manager, which the run above skips.
-      # Linux has a safe only inside Flatpak, which no job here runs.
+      # The real Keychain, Credential Manager and, on a bus of its own, a
+      # Linux desktop's password store, which the run above skips.
       - name: password safe
-        if: runner.os != 'Linux'
+        shell: bash
         env:
           BAVA_SYSTEM_SAFE: '1'
-        run: go test ./internal/secrets -run TestSystemSafe -v
+        run: |
+          set -euo pipefail
+          run='go test ./internal/secrets -run TestSystemSafe -v'
+          if [[ "$RUNNER_OS" == "Linux" ]]; then
+            dbus-run-session -- bash -c "printf ci | gnome-keyring-daemon --unlock --components=secrets > /dev/null && $run"
+          else
+            $run
+          fi
 
       # Called out separately because this is the cross-platform claim that
       # matters most: identical SVG bytes from identical D2 input, everywhere.

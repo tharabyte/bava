@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
-	"log/slog"
 	"net/http"
 	"time"
 
@@ -93,43 +92,53 @@ func (s *ModelService) CheckKey(service, address, key string, agreed bool) Check
 	return CheckResult{Models: checked.Models, Rooms: checked.Rooms}
 }
 
-// ProblemKeysLost: the password safe's keys no longer open on this system
-// (on Flathub, the Secret portal's secret changed); the user forgets them in
-// AI settings and enters each key again.
-const ProblemKeysLost = "keysLost"
+// ProblemKeysLocked: the password safe holds the key, and stayed locked when
+// the system asked the user to unlock it.
+const ProblemKeysLocked = "keysLocked"
 
-// ProblemKeysStuck: saved keys that no longer open could not be set aside,
-// so they are still there.
-const ProblemKeysStuck = "keysStuck"
+// ProblemKeysAway: the password safe is there and did not answer, so whether
+// it holds the key is not known.
+const ProblemKeysAway = "keysAway"
 
-// SavedKeys answers ProblemKeysLost while the saved keys no longer open, and
-// nothing otherwise.
-func (s *ModelService) SavedKeys() string {
-	if s.keys.Lost() {
-		return ProblemKeysLost
+// ProblemKeyMayStay comes with a model that was removed all the same: the
+// password safe could not be reached, and a key kept there earlier stays.
+const ProblemKeyMayStay = "keyMayStay"
+
+// safeProblem is why the safe did not do as asked, for the window.
+func safeProblem(err error) string {
+	switch {
+	case err == nil:
+		return ""
+	case errors.Is(err, errKeyMayStay):
+		return ProblemKeyMayStay
+	case errors.Is(err, secrets.ErrLocked):
+		return ProblemKeysLocked
 	}
-	return ""
+	return "safe: " + err.Error()
 }
 
-// ForgetSavedKeys starts the password safe over when its keys no longer
-// open: the old file is kept aside, never deleted, and every online model
-// needs its key entered again. Keys that still open are left alone. It
-// answers ProblemKeysStuck when the file could not be set aside, or nothing.
-func (s *ModelService) ForgetSavedKeys() string {
-	if !s.keys.Lost() {
-		return ""
+// savedKey is id's key, or why there is none to use, for the window.
+func savedKey(keys *Keys, id string) (key, problem string) {
+	if keys == nil {
+		return "", ProblemNoKey
 	}
-	if err := s.keys.ForgetSaved(); err != nil {
-		// Never the error's text: it names the file.
-		slog.Warn("forget saved keys failed")
-		return ProblemKeysStuck
+	key, err := keys.Get(id)
+	switch {
+	case errors.Is(err, secrets.ErrLocked):
+		return "", ProblemKeysLocked
+	case errors.Is(err, secrets.ErrNotFound), errors.Is(err, secrets.ErrNoSafe), err == nil && key == "":
+		return "", ProblemNoKey
+	case err != nil:
+		return "", ProblemKeysAway
 	}
-	return ""
+	return key, ""
 }
 
 // CheckSavedKey is CheckKey for a model already added, with the key the
 // password safe keeps for it, so editing the model never shows the key to
-// the window. No such model, or no key kept, answers ProblemNoKey.
+// the window. No such model, or no key kept, answers ProblemNoKey; a safe
+// that stayed locked, ProblemKeysLocked; one that did not answer,
+// ProblemKeysAway.
 func (s *ModelService) CheckSavedKey(id string) CheckResult {
 	settings := s.settings()
 	if !settings.AIConsent {
@@ -139,12 +148,9 @@ func (s *ModelService) CheckSavedKey(id string) CheckResult {
 		if m.ID != id {
 			continue
 		}
-		key, err := s.keys.Get(id)
-		if errors.Is(err, secrets.ErrUnopenable) {
-			return CheckResult{Problem: ProblemKeysLost}
-		}
-		if err != nil || key == "" {
-			return CheckResult{Problem: ProblemNoKey}
+		key, problem := savedKey(s.keys, id)
+		if problem != "" {
+			return CheckResult{Problem: problem}
 		}
 		return s.CheckKey(m.Service, m.Address, key, false)
 	}
@@ -173,35 +179,27 @@ func (s *ModelService) AddOnline(m config.OnlineModel, key string) OnlineAdded {
 		id = hex.EncodeToString(r[:])
 	}
 	kept, err := s.keys.Set(id, key)
-	if errors.Is(err, secrets.ErrUnopenable) {
-		return OnlineAdded{Problem: ProblemKeysLost}
-	}
 	if err != nil {
-		return OnlineAdded{Problem: "safe: " + err.Error()}
+		return OnlineAdded{Problem: safeProblem(err)}
 	}
 	return OnlineAdded{ID: id, Kept: kept}
 }
 
 // RemoveOnline deletes an online model's key, answering why the safe kept
-// it, or nothing.
+// it, or nothing. With ProblemKeyMayStay the model goes all the same.
 func (s *ModelService) RemoveOnline(id string) string {
-	if err := s.keys.Delete(id); err != nil {
-		return "safe: " + err.Error()
-	}
-	return ""
+	return safeProblem(s.keys.Delete(id))
 }
 
 // Withdraw deletes every online model's key, answering why the safe kept
-// one, or nothing; only then does the window clear the models and the
-// consent.
+// one, or nothing; only then, or with ProblemKeyMayStay, does the window
+// clear the models and the consent.
 func (s *ModelService) Withdraw() string {
-	problem := ""
+	var ids []string
 	for _, m := range s.settings().OnlineModels {
-		if err := s.keys.Delete(m.ID); err != nil && problem == "" {
-			problem = "safe: " + err.Error()
-		}
+		ids = append(ids, m.ID)
 	}
-	return problem
+	return safeProblem(s.keys.Delete(ids...))
 }
 
 // Connect asks the app at address which models it offers.

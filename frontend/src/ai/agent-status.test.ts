@@ -54,7 +54,7 @@ describe('the agent view', () => {
 
   it('keeps the status and clears the steps', () => {
     const view = createAgentView();
-    view.status({ on: true, address: 'http://127.0.0.1:7341/bava', code: 'X', codeKept: true, connected: 2, editing: false, problem: '' });
+    view.status({ on: true, address: 'http://127.0.0.1:7341/bava', code: 'X', codeKept: true, oldCodeStays: false, connected: 2, editing: false, problem: '' });
     view.step(step('a', 'search', 'done', 'x'));
     expect(view.current.connected).toBe(2);
     view.clear();

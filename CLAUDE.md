@@ -13,8 +13,7 @@ once into ordinary shapes and arrows; documents share the same file.
 2. **Files are the source of truth.** Work is plain text on disk, readable and
    diffable anywhere; no database or hidden state. bava's own state lives in
    documented locations outside the project; credentials go to the OS secret
-   store (inside Flatpak, a file encrypted with the Secret portal's lock; other
-   Linux builds keep none), never a plain file.
+   store, never a file.
 3. **Desktop only.** macOS, Linux, Windows. `build/android/` and `build/ios/`
    are never revived.
 4. **Git goes through branches and pull requests.** Commit or push only when

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { THEMES, emit, menu, openApp, openPage, openSpace, restPointer, shot, shotPane } from '../helpers';
 
-const CONNECTED = { on: true, address: 'http://127.0.0.1:7341/bava', code: 'K7Q2-9XFM-T4WD-3HNP', codeKept: true, connected: 1, editing: false, problem: '' };
+const CONNECTED = { on: true, address: 'http://127.0.0.1:7341/bava', code: 'K7Q2-9XFM-T4WD-3HNP', codeKept: true, oldCodeStays: false, connected: 1, editing: false, problem: '' };
 
 const steps = [
   { id: 'call-1', tool: 'list_pages', state: 'done', subject: '' },

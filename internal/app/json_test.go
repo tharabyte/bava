@@ -90,7 +90,7 @@ func TestAIAndIconTypesKeepTheirJSONKeys(t *testing.T) {
 		{"IconsResult", app.IconsResult{Icons: []icons.Icon{{Name: "n"}}, Error: "e"}, []string{"error", "icons"}},
 		{"AddResult", app.AddResult{Added: []string{"a"}, Problems: []string{"p"}, Error: "e"}, []string{"added", "error", "problems"}},
 		{"icons.Icon", icons.Icon{Name: "n", SVG: "<svg/>", DarkSVG: "<svg/>"}, []string{"darkSvg", "name", "svg"}},
-		{"agent.Status", agent.Status{On: true, Address: "a", Code: "c", CodeKept: true, Connected: 1, Editing: true, Problem: "p"}, []string{"address", "code", "codeKept", "connected", "editing", "on", "problem"}},
+		{"agent.Status", agent.Status{On: true, Address: "a", Code: "c", CodeKept: true, OldCodeStays: true, Connected: 1, Editing: true, Problem: "p"}, []string{"address", "code", "codeKept", "connected", "editing", "oldCodeStays", "on", "problem"}},
 		{"agent.Step", *step, []string{"id", "state", "subject", "tool"}},
 		{"agent.Claim", agent.Claim{Page: "Plan.md", Holder: "agent"}, []string{"holder", "page"}},
 		{"model.Service", model.Service{ID: "openai", Name: "OpenAI", Address: "a", Format: "f"}, []string{"address", "format", "id", "name"}},

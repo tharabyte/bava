@@ -76,8 +76,8 @@ export type Boot = {
   notices?: { kind: string; session: string }[];
   /** Folders that are not there at launch. */
   lost?: string[];
-  /** The password safe's keys no longer open on this computer, until forgotten. */
-  keysLost?: boolean;
+  /** The password safe is locked, and the user leaves it so. */
+  keysLocked?: boolean;
 };
 
 const boot = (): Boot => (globalThis as { __bavaBoot?: Boot }).__bavaBoot ?? {};
@@ -170,7 +170,7 @@ export function createFakes(first: FakeSpace = seedSpace()) {
   let settingsRead = false;
   /** Online models' keys, as Go's password safe keeps them. */
   const keys = new Map<string, string>();
-  let keysLost = boot().keysLost ?? false;
+  const keysLocked = boot().keysLocked ?? false;
   /** Chats as Go's ChatService keeps them, by Space then id. */
   const chats = new Map<string, { id: string; name: string; page: string; at: string; records: unknown[]; needsPicking: string[] }>();
   // Chats replying or holding pages, which Go will not delete.
@@ -183,6 +183,7 @@ export function createFakes(first: FakeSpace = seedSpace()) {
     address: agent.on ? `http://127.0.0.1:${agent.port}/bava` : '',
     code: agent.on ? agent.code : '',
     codeKept: true,
+    oldCodeStays: false,
     connected: agent.on ? agent.connected : 0,
     editing: agent.editing,
     problem: agent.portInUse && !agent.on ? 'portInUse' : '',
@@ -1153,21 +1154,15 @@ export function createFakes(first: FakeSpace = seedSpace()) {
         if (!settings.aiConsent) return { id: '', kept: false, problem: 'noConsent' };
         const id = `m${keys.size + 1}`;
         keys.set(id, key);
-        return { id, kept: true, problem: '' };
+        return { id, kept: !keysLocked, problem: '' };
       },
       async RemoveOnline(id: string) {
+        if (keysLocked) return 'keysLocked';
         keys.delete(id);
+        return '';
       },
       async Withdraw() {
         keys.clear();
-      },
-      async SavedKeys() {
-        return keysLost ? 'keysLost' : '';
-      },
-      async ForgetSavedKeys() {
-        keysLost = false;
-        keys.clear();
-        return '';
       },
     },
     AgentService: {

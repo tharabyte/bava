@@ -10,10 +10,16 @@ export interface Status {
     "code": string;
 
     /**
-     * CodeKept is false when there is no password safe: the code then lasts
-     * until bava quits.
+     * CodeKept is false when the password safe does not hold the code, as
+     * there is none or it stayed locked: the code then lasts until bava quits.
      */
     "codeKept": boolean;
+
+    /**
+     * OldCodeStays: a new code was made, and the password safe did not take it
+     * in place of the one it holds, which works again after a restart.
+     */
+    "oldCodeStays": boolean;
     "connected": number;
     "editing": boolean;
     "problem": string;

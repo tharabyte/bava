@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { PARENT, SPACE, menu, menus, onDisk, openApp, openSpace, personPace, rightClick, sidePane, statusMessage } from '../helpers';
+import { PARENT, SPACE, anotherSpace, emit, menu, menus, onDisk, openApp, openLoosePage, openSpace, personPace, rightClick, sidePane, statusMessage } from '../helpers';
 
 // Import, from each way in: File ▸ Import ▸ Folder and ▸ Files, and a
 // folder's right-click. The stand-in's disk holds a "Q4 notes" folder: two
@@ -192,8 +192,8 @@ test.describe('pictures from outside an import', () => {
   };
 
   /** Imports the folder those pages are in, up to the question. */
-  async function importFolder(page: Page, more: Record<string, string> = {}, links: Record<string, string> = {}) {
-    await openApp(page, 'light');
+  async function importFolder(page: Page, more: Record<string, string> = {}, links: Record<string, string> = {}, storage: Record<string, string> = {}) {
+    await openApp(page, 'light', storage);
     await openSpace(page);
     await onDisk(page, { ...files, ...more }, { folder: `${PARENT}/From Sam` }, links);
     await menu(page, 'file.importFolder');
@@ -237,6 +237,56 @@ test.describe('pictures from outside an import', () => {
       expect(await media(page)).not.toContain('beach.png');
     });
   }
+
+  // bava may be quit before the answer: only the pictures asked about wait for it.
+  test('are the only ones that wait for the answer', async ({ page }) => {
+    await importFolder(page);
+    expect(await textOf(page, 'From Sam/Brief.md')).toBe(
+      '# Brief\n\n![own](../.bava/attachments/own.png)\n\n![beach](../../Pictures/beach.png)\n\n![gone](../../Pictures/gone.png)\n',
+    );
+  });
+
+  // The menu still works while an import copies and while its question is open.
+  const recents = { 'bava.recents': JSON.stringify([{ path: `${PARENT}/Thesis`, kind: 'space', openedAt: Date.UTC(2026, 8, 20) }]) };
+  async function openThesis(page: Page) {
+    await emit(page, 'menu:command', { id: 'file.openRecent', arg: `${PARENT}/Thesis` });
+    await expect(page.locator('.bava-space-switcher')).toContainText('Thesis');
+  }
+  /** Agrees, with something else open by now: all of it still goes to the Space imported into, and the message names that one. */
+  async function goesToTheFirst(page: Page) {
+    await question(page).getByRole('button', { name: 'Copy in' }).click();
+    await expect(statusMessage(page)).toHaveText('Imported into Acme Product.');
+    const brief = await textOf(page, 'From Sam/Brief.md');
+    expect(brief).toContain('![own](../.bava/attachments/own.png)');
+    expect(brief).toContain('![beach](../.bava/attachments/beach.png)');
+    expect(await media(page)).toContain('beach.png');
+  }
+
+  for (const [what, leave] of [
+    ['another Space', openThesis],
+    ['a page in no Space', openLoosePage],
+  ] as const) {
+    test(`go to the Space imported into, with ${what} opened before the answer`, async ({ page }) => {
+      await importFolder(page, {}, {}, recents);
+      await anotherSpace(page, 'Thesis');
+      await leave(page);
+      await goesToTheFirst(page);
+    });
+  }
+
+  test('go to the Space imported into, with another Space opened while it copies', async ({ page }) => {
+    await openApp(page, 'light', recents);
+    await openSpace(page);
+    await anotherSpace(page, 'Thesis');
+    await onDisk(page, files, { folder: `${PARENT}/From Sam` });
+    await harness(page, { faults: { slowImport: 400 } });
+    await menu(page, 'file.importFolder');
+    await dialog(page).getByRole('button', { name: 'Import' }).click();
+    await expect(dialog(page)).toContainText('Importing');
+    await openThesis(page);
+    await expect(question(page)).toHaveCount(0);
+    await goesToTheFirst(page);
+  });
 
   test('through a link in the picked folder are named by where it leads', async ({ page }) => {
     const scan = '/Users/you/Private/scan.png';

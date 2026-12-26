@@ -164,8 +164,13 @@ export type OutsideFile = {
   picked: boolean;
 };
 
-/** How an import finds the files its pages show from outside it, asks about them and copies them. */
-export type OutsideIO = {
+/** What addressing an import works on: the Space it went into, the files around it, and the user. */
+export type ImportIO = {
+  /** The Space's pages as they read now, by path. */
+  read(): Promise<Map<string, string>>;
+  /** Writes each page that still reads as `before`. */
+  write(edits: { path: string; before: string; after: string }[]): Promise<void>;
+  /** Which of these files from outside the import are there. */
   find(paths: string[]): Promise<OutsideFile[]>;
   /** One question for them all, by where they are; whether the user agreed. */
   ask(files: string[]): Promise<boolean>;
@@ -176,49 +181,46 @@ export type OutsideIO = {
 };
 
 /**
- * The imported pages whose addresses have to change, each with its text
- * before and after. A picture or video from outside what the user picked is
- * copied in only once they agreed; otherwise its address stays as written.
+ * Rewrites the imported pages' addresses where they must change. A picture or
+ * video from outside what the user picked is copied in only once they agreed;
+ * otherwise its address stays as written. All that needs no answer is written
+ * before the question: it can stay open for long, and bava be quit meanwhile.
  */
-export async function importedEdits(
-  brought: ImportBrought,
-  texts: Map<string, string>,
-  outside: OutsideIO,
-): Promise<{ path: string; before: string; after: string }[]> {
-  // Read first with nothing let in, which tells what the pages show from outside.
-  const wanted = new Set<string>();
-  const read: { page: ImportBrought['pages'][number]; before: string; after: string | null; wants: boolean }[] = [];
-  for (const page of brought.pages) {
-    const before = texts.get(page.path);
-    if (before === undefined) continue;
-    let wants = false;
-    const after = await importedText(page, before, brought, async (path) => {
-      wants = true;
-      wanted.add(path);
-      return null;
-    });
-    read.push({ page, before, after, wants });
-  }
-
-  const allowed = new Map<string, string>();
-  if (wanted.size > 0) {
-    const found = await outside.find([...wanted]);
-    const unpicked = [...new Set(found.filter((f) => !f.picked).map((f) => f.file))];
-    const agreed = unpicked.length > 0 && (await outside.ask(unpicked));
-    if (agreed) await outside.agree(unpicked);
-    for (const f of found) if (f.picked || agreed) allowed.set(f.path, f.file);
-  }
-
-  const edits: { path: string; before: string; after: string }[] = [];
-  for (const { page, before, after: without, wants } of read) {
-    let after = without;
-    if (wants && allowed.size > 0) {
-      after = await importedText(page, before, brought, async (path) => {
-        const file = allowed.get(path);
-        return file === undefined ? null : outside.attach(file);
-      });
+export async function addressImport(brought: ImportBrought, io: ImportIO): Promise<void> {
+  const rewrite = async (by: ImportBrought, attach: (path: string) => Promise<string | null>) => {
+    const texts = await io.read();
+    const edits: { path: string; before: string; after: string }[] = [];
+    for (const page of brought.pages) {
+      const before = texts.get(page.path);
+      const after = before === undefined ? null : await importedText(page, before, by, attach);
+      if (before !== undefined && after !== null) edits.push({ path: page.path, before, after });
     }
-    if (after !== null) edits.push({ path: page.path, before, after });
-  }
-  return edits;
+    if (edits.length > 0) await io.write(edits);
+  };
+
+  const wanted = new Set<string>();
+  await rewrite(brought, async (path) => {
+    wanted.add(path);
+    return null;
+  });
+  if (wanted.size === 0) return;
+
+  // What the import brought is addressed by now. Read again as an address from
+  // before it, `Goals 2.md` could be another page: only these files are looked for.
+  const outsideOnly = { ...brought, pages: [], attached: {} };
+  const copyIn = async (files: OutsideFile[]) => {
+    const at = new Map(files.map((f) => [f.path, f.file]));
+    if (at.size === 0) return;
+    await rewrite(outsideOnly, async (path) => {
+      const file = at.get(path);
+      return file === undefined ? null : io.attach(file);
+    });
+  };
+  const found = await io.find([...wanted]);
+  await copyIn(found.filter((f) => f.picked));
+  const unpicked = found.filter((f) => !f.picked);
+  const files = [...new Set(unpicked.map((f) => f.file))];
+  if (files.length === 0 || !(await io.ask(files))) return;
+  await io.agree(files);
+  await copyIn(unpicked);
 }

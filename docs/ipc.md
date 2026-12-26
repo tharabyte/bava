@@ -30,12 +30,15 @@ Nothing is written, so a new launch starts with nothing chosen.
 **A picture from outside an import is copied in only once the user agrees.**
 An imported page can show a picture or video that did not come in with it: one
 elsewhere on the disk, beside a page picked on its own, or behind a link. Once
-the pages are in, the frontend asks `ImportOutside` which of these are there,
-shows the user those outside what was picked, by where they really are, in one
-question for them all, and passes a yes to `AgreeOutside`. `attach` then takes
-exactly those files: nothing beside them, and they do not count as chosen for a
-file card or an import. On a no nothing is copied and the addresses stay as
-written.
+the pages are in, the frontend first writes every address that needs no answer
+(`relink`), so quitting later leaves those working. It then asks
+`ImportOutside` which of these files are there, shows the user those outside
+what was picked, by where they really are, in one question for them all, and
+passes a yes to `AgreeOutside`. `attach` then takes exactly those files:
+nothing beside them, and they do not count as chosen for a file card or an
+import. A second `relink`, from the pages as they read by then, writes the
+addresses that lead to them. On a no nothing is copied and those addresses stay
+as written.
 
 **Long tasks are stopped by name.** `Import`, `ExportZip` and `SpacePDF`
 take a `run`, a random name the frontend gives the task, so it stays unique

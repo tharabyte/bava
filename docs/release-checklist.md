@@ -135,6 +135,7 @@ On each download; a line naming a system is for that system only.
 - [ ] File ▸ Import ▸ Folder and ▸ Files open the system's own dialogs (Files offers pages and zips only), and a folder's right-click Import does too.
 - [ ] Import a folder of notes with pictures from elsewhere on disk: bava asks about those, by where they are; Copy in: it lands whole, its pictures show, and its links between pages still work. Leave out: only the pictures from elsewhere are missing.
 - [ ] Import one page whose picture is beside it: bava asks about the picture, and it shows after Copy in.
+- [ ] Quit while bava asks about pictures from elsewhere, then open the Space again: the pages are there, and the pictures that came with them show.
 - [ ] Import the same folder again: it comes in numbered, and nothing is overwritten.
 - [ ] Import a Space's zip into another Space: pages, pictures and templates arrive; the Space's own settings are untouched.
 - [ ] A large import counts "Importing N of M", the window stays usable, and Cancel leaves the Space as it was.

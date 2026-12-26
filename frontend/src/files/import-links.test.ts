@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { importedEdits, importedText, type ImportBrought, type OutsideFile } from './import-links';
+import { addressImport, importedText, type ImportBrought, type OutsideFile } from './import-links';
 
 /** An import of one folder, `Notes`, picked from `/d/home/docs`. */
 function folderImport(pages: ImportBrought['pages'], attached: Record<string, string> = {}): ImportBrought {
@@ -103,9 +103,14 @@ describe('an imported page’s addresses', () => {
   });
 });
 
-/** Go and the user, as an import meets them: the files there, and the answer to the one question. */
-function outside(there: OutsideFile[], answer = true) {
+/** The Space an import went into, Go and the user, as an import meets them: its pages, the files there, and the answer to the one question. */
+function around(pages: Record<string, string>, there: OutsideFile[], answer = true) {
   return {
+    pages,
+    read: vi.fn(async () => new Map(Object.entries(pages))),
+    write: vi.fn(async (edits: { path: string; before: string; after: string }[]) => {
+      for (const edit of edits) if (pages[edit.path] === edit.before) pages[edit.path] = edit.after;
+    }),
     find: vi.fn(async (paths: string[]) => there.filter((file) => paths.includes(file.path))),
     ask: vi.fn(async (_files: string[]) => answer),
     agree: vi.fn(async (_files: string[]) => {}),
@@ -118,64 +123,108 @@ describe('pictures from outside an import', () => {
     { path: 'Notes/A.md', origin: 0, from: 'Notes/A.md' },
     { path: 'Notes/B.md', origin: 0, from: 'Notes/B.md' },
   ]);
-  const texts = new Map([
-    ['Notes/A.md', '![](../../pics/x.png)\n\n![](../../pics/gone.png)\n'],
-    ['Notes/B.md', '![](../../pics/x.png)\n\n![](../../pics/y.mp4)\n\n[A](A.md)\n'],
-  ]);
+  const texts = () => ({
+    'Notes/A.md': '![](../../pics/x.png)\n\n![](../../pics/gone.png)\n',
+    'Notes/B.md': '![](../../pics/x.png)\n\n![](../../pics/y.mp4)\n\n[A](A.md)\n',
+  });
   const x = { path: '/d/home/pics/x.png', file: '/d/home/pics/x.png', picked: false };
   const y = { path: '/d/home/pics/y.mp4', file: '/d/home/pics/y.mp4', picked: false };
 
   it('are asked about once, by where they are, and come in when the user agrees', async () => {
-    const io = outside([x, y]);
-    const edits = await importedEdits(brought, texts, io);
+    const io = around(texts(), [x, y]);
+    await addressImport(brought, io);
     expect(io.ask.mock.calls).toEqual([[[x.file, y.file]]]);
     expect(io.agree.mock.calls).toEqual([[[x.file, y.file]]]);
     expect(io.agree.mock.invocationCallOrder[0]).toBeLessThan(io.attach.mock.invocationCallOrder[0]);
-    expect(edits).toEqual([
-      { path: 'Notes/A.md', before: texts.get('Notes/A.md'), after: '![](../.bava/attachments/x.png)\n\n![](../../pics/gone.png)\n' },
-      { path: 'Notes/B.md', before: texts.get('Notes/B.md'), after: '![](../.bava/attachments/x.png)\n\n![](../.bava/attachments/y.mp4)\n\n[A](A.md)\n' },
-    ]);
+    expect(io.pages).toEqual({
+      'Notes/A.md': '![](../.bava/attachments/x.png)\n\n![](../../pics/gone.png)\n',
+      'Notes/B.md': '![](../.bava/attachments/x.png)\n\n![](../.bava/attachments/y.mp4)\n\n[A](A.md)\n',
+    });
   });
 
-  it('stay out when the user does not agree, while what the import brought still works', async () => {
-    const io = outside([x, y], false);
-    const withOwn = { ...brought, attached: { '0:Notes/own.png': 'own 2.png' } };
-    const page = '![](own.png)\n\n![](../../pics/x.png)\n';
-    const edits = await importedEdits(withOwn, new Map([['Notes/A.md', page]]), io);
+  it('stay out when the user does not agree', async () => {
+    const io = around(texts(), [x, y], false);
+    await addressImport(brought, io);
     expect(io.agree).not.toHaveBeenCalled();
     expect(io.attach).not.toHaveBeenCalled();
-    expect(edits).toEqual([{ path: 'Notes/A.md', before: page, after: '![](../.bava/attachments/own%202.png)\n\n![](../../pics/x.png)\n' }]);
+    expect(io.pages).toEqual(texts());
+  });
+
+  it('are asked about once what the import brought already works, as bava may be quit before the answer', async () => {
+    const own = { ...brought, attached: { '0:Notes/own.png': 'own 2.png' } };
+    const io = around({ 'Notes/A.md': '![](own.png)\n\n![](../../pics/x.png)\n' }, [x]);
+    let asked = '';
+    io.ask.mockImplementation(async () => {
+      asked = io.pages['Notes/A.md'];
+      return true;
+    });
+    await addressImport(own, io);
+    expect(asked).toBe('![](../.bava/attachments/own%202.png)\n\n![](../../pics/x.png)\n');
+    expect(io.pages['Notes/A.md']).toBe('![](../.bava/attachments/own%202.png)\n\n![](../.bava/attachments/x.png)\n');
+  });
+
+  it('are pointed at in the page as it reads by the time of the answer', async () => {
+    const io = around(texts(), [x]);
+    io.ask.mockImplementation(async () => {
+      io.pages['Notes/A.md'] = `# Added meanwhile\n\n${io.pages['Notes/A.md']}`;
+      delete io.pages['Notes/B.md'];
+      return true;
+    });
+    await addressImport(brought, io);
+    expect(io.pages).toEqual({ 'Notes/A.md': '# Added meanwhile\n\n![](../.bava/attachments/x.png)\n\n![](../../pics/gone.png)\n' });
+  });
+
+  // Both pages were numbered, one to the name the other had: a link already
+  // rewritten reads as the address of the other page before the import.
+  it('leave the addresses written before the question as they are', async () => {
+    const numbered = folderImport([
+      { path: 'Goals 2.md', origin: 0, from: 'Goals.md' },
+      { path: 'Goals 2 2.md', origin: 0, from: 'Goals 2.md' },
+      { path: 'Page.md', origin: 0, from: 'Page.md' },
+    ]);
+    const io = around({ 'Page.md': '[goals](Goals.md)\n\n![](../pics/x.png)\n' }, [x]);
+    await addressImport(numbered, io);
+    expect(io.pages['Page.md']).toBe('[goals](Goals%202.md)\n\n![](.bava/attachments/x.png)\n');
   });
 
   it('ask nothing when none is there, or no page shows any', async () => {
-    const io = outside([]);
-    expect(await importedEdits(brought, texts, io)).toEqual([]);
+    const io = around(texts(), []);
+    await addressImport(brought, io);
     expect(io.ask).not.toHaveBeenCalled();
-    const quiet = outside([x]);
-    expect(await importedEdits(brought, new Map([['Notes/A.md', '# A\n']]), quiet)).toEqual([]);
+    expect(io.write).not.toHaveBeenCalled();
+    const quiet = around({ 'Notes/A.md': '# A\n' }, [x]);
+    await addressImport(brought, quiet);
     expect(quiet.find).not.toHaveBeenCalled();
+    expect(quiet.write).not.toHaveBeenCalled();
   });
 
-  it('need no answer when they are in the pick after all', async () => {
-    const io = outside([{ path: '/d/home/docs/Notes/ a.png', file: '/d/home/docs/Notes/ a.png', picked: true }]);
-    const edits = await importedEdits(brought, new Map([['Notes/A.md', '![](%20a.png)\n']]), io);
-    expect(io.ask).not.toHaveBeenCalled();
-    expect(io.attach).toHaveBeenCalledWith('/d/home/docs/Notes/ a.png');
-    expect(edits).toHaveLength(1);
+  it('need no answer when they are in the pick after all, and come in before one is asked for', async () => {
+    const inPick = { path: '/d/home/docs/Notes/ a.png', file: '/d/home/docs/Notes/ a.png', picked: true };
+    const alone = around({ 'Notes/A.md': '![](%20a.png)\n' }, [inPick]);
+    await addressImport(brought, alone);
+    expect(alone.ask).not.toHaveBeenCalled();
+    expect(alone.attach.mock.calls).toEqual([[inPick.file]]);
+    expect(alone.pages['Notes/A.md']).toBe('![](../.bava/attachments/%20a.png)\n');
+    const both = around({ 'Notes/A.md': '![](%20a.png)\n\n![](../../pics/x.png)\n' }, [inPick, x], false);
+    await addressImport(brought, both);
+    expect(both.ask.mock.calls).toEqual([[[x.file]]]);
+    expect(both.attach.mock.calls).toEqual([[inPick.file]]);
+    expect(both.attach.mock.invocationCallOrder[0]).toBeLessThan(both.ask.mock.invocationCallOrder[0]);
   });
 
   it('are named and copied by where a link leads, each once', async () => {
     const link = { path: '/d/home/docs/Notes/link.png', file: x.file, picked: false };
-    const io = outside([link, x]);
-    const edits = await importedEdits(brought, new Map([['Notes/A.md', '![](link.png)\n\n![](../../pics/x.png)\n']]), io);
+    const io = around({ 'Notes/A.md': '![](link.png)\n\n![](../../pics/x.png)\n' }, [link, x]);
+    await addressImport(brought, io);
     expect(io.ask.mock.calls).toEqual([[[x.file]]]);
     expect(io.attach.mock.calls.every(([file]) => file === x.file)).toBe(true);
-    expect(edits[0].after).toBe('![](../.bava/attachments/x.png)\n\n![](../.bava/attachments/x.png)\n');
+    expect(io.pages['Notes/A.md']).toBe('![](../.bava/attachments/x.png)\n\n![](../.bava/attachments/x.png)\n');
   });
 
   it('that cannot be copied keep their addresses as written', async () => {
-    const io = outside([x]);
+    const io = around(texts(), [x]);
     io.attach.mockResolvedValue(null);
-    expect(await importedEdits(brought, texts, io)).toEqual([]);
+    await addressImport(brought, io);
+    expect(io.pages).toEqual(texts());
   });
 });

@@ -2,7 +2,12 @@
  * The pretend Space the browser tests open: the one the mockups draw, so a
  * screenshot can be read against them. Fixed content, fixed dates.
  */
-export type FakePage = { source: string; scene: { version: number; elements: unknown[] } };
+export type FakePage = {
+  source: string;
+  scene: { version: number; elements: unknown[] };
+  /** How many times its links were rewritten in its file, which moves the file's stamp. */
+  rewrites?: number;
+};
 export type FakeTrashItem = { id: string; path: string; kind: 'page' | 'folder' | 'attachment'; deletedAt: string; size: number };
 export type FakeAttachment = { name: string; size: number; modified: string };
 

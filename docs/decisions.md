@@ -8,7 +8,7 @@ that could have gone another way, and says why it went this way.
 | Decision | Why |
 |---|---|
 | bava is licensed Apache-2.0 | It keeps MIT dependencies and store distribution open (bava is in no store today), and adds a patent grant and a trademark clause. |
-| bava is a download from its GitHub Releases on macOS, Windows and Linux, and is in no store | Every system gets a release from the same place. There is no updater or update check, so a new version is downloaded by hand. The Flatpak and MSIX packaging files and Flatpak's way of saving keys stay in the repository, unused by the downloads. |
+| bava is a download from its GitHub Releases on macOS, Windows and Linux, and is in no store | Every system gets a release from the same place. There is no updater or update check, so a new version is downloaded by hand. Flatpak's way of saving keys stays in the code, unused by the downloads. |
 | Replaced by the row above: bava ships through the Microsoft Store and Flathub, and on macOS as a download from GitHub Releases | All three cost nothing to publish, and the stores would have updated bava. |
 | Work reaches `main` through a branch and a pull request, merged once CI passes; a release is a version tag on `main` | `main` stays green, and every change has its CI run before it lands. |
 | Canvas code adapted from MIT-licensed sources keeps its attribution in `NOTICE` | That is the usual way to reuse such code; rewriting it would risk the canvas's most delicate parts for no gain. |
@@ -167,6 +167,7 @@ that could have gone another way, and says why it went this way.
 | A table cell holds formatted text, never blocks | Both table forms can hold it, so other apps show the same table. |
 | A date chip is a date tag around the readable date | `<time datetime="…">`: other apps show the date. |
 | A page link's text follows the page's name, unless reworded | A relative, `%20`-encoded link; a rename rewrites addresses and unreworded text. |
+| A page, a template or another Space opens only once a rename, move or Trash under way is done, at its new path if it moved meanwhile; of several asked for, only the last opens, and choosing the open page again keeps it | The tree shows the new name before every link has followed it: a page read in between would show the old link, and the page left would keep it in its file. Going on together, an earlier click could undo a later one. A Space slow to load waits again before it shows, or a rename still to come, the Space's own included, would be done in it instead. |
 | One reader decides what a link is | A rename touches exactly the links the page shows, and only changed pages are written. |
 | A click on a link shows its card; `⌘`/`Ctrl`-click opens it | A click can still place the caret. |
 | Emoji use the system's emoji font, listed up to Unicode emoji 14.0 | A colour emoji font would add about 10 MB; newer emoji show as boxes on older system fonts. |
@@ -222,7 +223,7 @@ that could have gone another way, and says why it went this way.
 | Only necessary shortcuts are bound | Universal, drawing, Flip, Lock, view and point-editing keys are kept; rare or clashing ones live in menus. |
 | Menu-bound shortcuts leave the JS keymap | Handled in both places, a key would act twice. |
 | Edit commands route by focus | The focused element decides, so Select All then Delete cannot empty a hidden canvas. |
-| A dropdown that closes takes the focus back only if no other field has it | Ark gives it back a frame late without looking, and has no option for it, so what is typed in the next field could change the dropdown, or land in a searchable list's search. `components/focus-moved-on.ts` holds it off for both. |
+| A dropdown that closes takes the focus back only if no other field has it | Ark gives it back a frame late without looking, and has no option for it, so what is typed in the next field could change the dropdown. `components/late-focus.ts` holds it off for `Select.svelte` and `Combobox.svelte`. |
 | Cut, Copy and Paste are commands, not native roles | The roles never reach the canvas on Windows and Linux; the Wails clipboard works on all three. |
 | Punctuation shortcuts are handled by the page | Wails on Windows never fires a punctuation accelerator, so the page matches `event.code`. |
 | ⌘O opens a Space; ⇧⌘O opens a file; ⌘N makes a page beside the open one | A Space is the main way in; a new page is named in the tree first. |
@@ -269,7 +270,7 @@ that could have gone another way, and says why it went this way.
 | Page numbers read as the number alone, bottom centre, stamped in Helvetica | The webview printed them white over each page on macOS and misplaced them; the one exception to Geist everywhere. |
 | A zip carries everything but the Trash | It reopens as the same Space. |
 | Import takes pages, folders and bava zips, into a folder chosen | A folder comes in whole; a clash is numbered, never overwritten; other files are attached; hidden files are left behind; a zip brings its templates but never its settings; addresses are rewritten only where they must change. |
-| A picture from outside an import is copied in only once the user agrees | A page from someone else could name any picture on the disk, and a shared Space would carry it. One question lists them all by where they really are; a no leaves the addresses as written. Never copying them would lose the pictures of a page imported on its own. |
+| A picture from outside an import is copied in only once the user agrees | A page from someone else could name any picture on the disk, and a shared Space would carry it. One question lists them all by where they really are; a no leaves the addresses as written. Everything that needs no answer is written before it is asked, so quitting then leaves the rest of the import working. Never copying them would lose the pictures of a page imported on its own. |
 | Import and export count their work and can be cancelled | A long task is stopped by a name the page gives it, so its call answers how it really ended. |
 
 ## AI and credentials

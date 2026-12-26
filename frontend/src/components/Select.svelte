@@ -10,7 +10,7 @@
    * Presentational: it reports the value picked.
    */
   import { Portal, Select, createListCollection } from '@ark-ui/svelte';
-  import { keepFocusMovedOn } from './focus-moved-on';
+  import { keepFocusMovedOn } from './late-focus';
   import { portalRoot } from './portal-root';
   import ToolIcon from './ToolIcon.svelte';
 
@@ -54,7 +54,7 @@
     if (next !== undefined && next !== value) onValueChange(next as T);
   }}
   onOpenChange={(details) => {
-    if (!details.open) keepFocusMovedOn(trigger, '.bava-select', list);
+    if (!details.open) keepFocusMovedOn(trigger, () => [trigger?.closest('.bava-select'), list]);
   }}
 >
   <!-- Hidden from sight, it names the trigger, the list and the hidden select. -->

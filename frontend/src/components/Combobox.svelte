@@ -5,13 +5,14 @@
    * typed, in any case, the match marked. Wraps Ark's Combobox, which
    * supplies the combobox semantics and the keys: the arrows move, Enter
    * picks, Escape closes and the field shows the chosen option again. The
-   * field keeps the focus, unless a person has already moved it to another.
+   * field has the focus back when the list closes, unless a person has already
+   * moved it to another one.
    *
    * Presentational: it reports the value picked.
    */
   import { Combobox, Portal, createListCollection, useCombobox } from '@ark-ui/svelte';
   import { t } from '../i18n/t';
-  import { keepFocusMovedOn } from './focus-moved-on';
+  import { keepFocusMovedOn } from './late-focus';
   import { portalRoot } from './portal-root';
   import ToolIcon from './ToolIcon.svelte';
 
@@ -32,7 +33,7 @@
   // click that gave focus must not put the caret back when it ends.
   let justFocused = false;
 
-  let fieldEl = $state<HTMLElement | null>(null);
+  let field = $state<HTMLElement | null>(null);
   let list = $state<HTMLElement | null>(null);
 
   const chosen = $derived(options.find((option) => option.value === value)?.label ?? '');
@@ -70,7 +71,7 @@
     },
     onOpenChange: (details: { open: boolean }) => {
       if (details.open) return;
-      keepFocusMovedOn(fieldEl, '.bava-combobox', list);
+      keepFocusMovedOn(field, () => [field?.closest('.bava-combobox'), list]);
       // Closed without a pick: the field shows the chosen option again.
       if (query) combobox().setInputValue(chosen, 'script');
       query = '';
@@ -111,7 +112,7 @@
   <Combobox.Control class="bava-combobox-control">
     <span class="bava-combobox-icon" aria-hidden="true"><ToolIcon id="search" size="sm" /></span>
     <Combobox.Input
-      bind:ref={fieldEl}
+      bind:ref={field}
       class="bava-combobox-input"
       spellcheck={false}
       autocomplete="off"

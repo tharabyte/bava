@@ -3,11 +3,10 @@
 package main
 
 import (
-	"embed"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
-	"path/filepath"
 	"runtime"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -18,15 +17,6 @@ import (
 	"github.com/tharabyte/bava/internal/logs"
 )
 
-// The walks and the files they pick, built in for a sandboxed run, which
-// cannot read the repository.
-//
-//go:embed tests/e2e/*.json
-var smokeScenarios embed.FS
-
-//go:embed testdata/fixtures/media
-var smokeFixtures embed.FS
-
 // smokeRun is the smoke test build's extra wiring: the driver's service, and
 // folder pickers answered from the scenario. BAVA_E2E_SCENARIO names the
 // scenario, BAVA_E2E_OUT where screenshots go, BAVA_E2E_SCRATCH the folder
@@ -35,49 +25,15 @@ func smokeRun(_ func() *application.App, closeSession func(), recentLog func() [
 	// The run starts in the repository, whose test files a scenario may pick.
 	repo, _ := os.Getwd()
 	out, scratch := os.Getenv("BAVA_E2E_OUT"), os.Getenv("BAVA_E2E_SCRATCH")
-	read := func() ([]byte, error) { return os.ReadFile(os.Getenv("BAVA_E2E_SCENARIO")) }
-	// Inside a sandbox the repository and the runner's folders are
-	// out of reach: the run lays itself out in its own home, from the
-	// scenarios and fixtures built into it, and BAVA_E2E_SCENARIO is a
-	// scenario's name.
-	capture := e2e.Capture
-	name := os.Getenv("BAVA_E2E_SCENARIO")
-	sandboxed := os.Getenv("BAVA_E2E_SANDBOX") == "1"
-	// A package the system starts gets no environment: the walk is named in
-	// a file in the home, and runs as it does in a sandbox.
-	if name == "" {
-		home, _ := os.UserHomeDir()
-		from, ok := e2e.RunFile(home)
-		if !ok {
-			stop("no walk named", fmt.Errorf("no %s", filepath.Join(home, ".bava-e2e")))
-		}
-		name, sandboxed = from, true
+	path := os.Getenv("BAVA_E2E_SCENARIO")
+	if path == "" {
+		stop("no walk named", errors.New("BAVA_E2E_SCENARIO is not set"))
 	}
-	if sandboxed {
-		// The sandbox may refuse the screenshot tool: a picture is noted
-		// missing, never a reason the walk fails.
-		capture = func(path string) error {
-			if err := e2e.Capture(path); err != nil {
-				fmt.Fprintln(os.Stderr, "screenshot skipped in the sandbox:", err)
-			}
-			return nil
-		}
-		home, err := os.UserHomeDir()
-		if err == nil {
-			repo, scratch, out, err = e2e.SandboxRun(e2e.SandboxHome(home), smokeFixtures)
-		}
-		if err != nil {
-			stop("sandboxed run", err)
-		}
-		read = func() ([]byte, error) {
-			return smokeScenarios.ReadFile("tests/e2e/" + name + ".json")
-		}
-	}
-	vars := map[string]string{"SCRATCH": scratch, "REPO": repo}
-	data, err := read()
+	data, err := os.ReadFile(path)
 	if err != nil {
 		stop("scenario", err)
 	}
+	vars := map[string]string{"SCRATCH": scratch, "REPO": repo}
 	scenario, err := e2e.Parse(data, vars)
 	if err != nil {
 		stop("scenario", err)
@@ -89,7 +45,7 @@ func smokeRun(_ func() *application.App, closeSession func(), recentLog func() [
 		Scenario: scenario,
 		Out:      out,
 		Scratch:  scratch,
-		Capture:  capture,
+		Capture:  e2e.Capture,
 		// Straight to exit with the run's code, the session closed first:
 		// asking the app to quit ends the process with 0 on some platforms, so
 		// a failed run would pass.
@@ -123,7 +79,7 @@ func smokeRun(_ func() *application.App, closeSession func(), recentLog func() [
 }
 
 // stop ends a run that could not begin. The reason goes to the log as well
-// as stderr: a package the system starts has no stderr anyone reads.
+// as stderr.
 func stop(stage string, err error) {
 	fmt.Fprintf(os.Stderr, "%s: %v\n", stage, err)
 	slog.Error("e2e: run could not begin", "stage", stage, "err", err)

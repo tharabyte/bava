@@ -59,7 +59,7 @@ func TestPackageMakesEveryDownloadOfItsSystem(t *testing.T) {
 	}{
 		{"darwin", []string{"package:app", "create:dmg"}},
 		{"linux", []string{"build", "create:appimage", "create:deb", "create:rpm"}},
-		{"windows", []string{`'{{if eq (.FORMAT | default "nsis") "msix"}}create:msix:package{{else}}create:nsis:installer{{end}}'`}},
+		{"windows", []string{"create:nsis:installer"}},
 	} {
 		got := []string{}
 		for _, call := range calls.FindAllStringSubmatch(taskBody(t, c.system, "package"), -1) {

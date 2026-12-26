@@ -49,7 +49,7 @@ func TestNoBuildLinksTheTestHelpers(t *testing.T) {
 	}
 }
 
-// Every packaging file names the version build/config.yml gives: a store
+// Every packaging file names the version build/config.yml gives: the system
 // shows one, the window's About another, and the installer a third
 // otherwise.
 func TestEveryVersionMatches(t *testing.T) {
@@ -77,8 +77,6 @@ func TestEveryVersionMatches(t *testing.T) {
 		{"build/windows/info.json", `"(?:file_version|product_version|FileVersion|ProductVersion)":\s*"([^"]+)"`, 4},
 		{"build/windows/nsis/wails_tools.nsh", `(?m)^\s*!define INFO_PRODUCTVERSION "([^"]+)"`, 1},
 		{"build/windows/wails.exe.manifest", `<assemblyIdentity [^>]*name="com\.tharabyte\.bava" version="([^"]+)"`, 1},
-		{"build/windows/msix/app_manifest.xml", `(?s)<Identity[^>]*Version="([^"]+)\.0"`, 1},
-		{"build/windows/msix/template.xml", `(?s)<PackageInformation[^>]*Version="([^"]+)\.0"`, 1},
 	} {
 		found := regexp.MustCompile(c.pattern).FindAllStringSubmatch(read(c.path), -1)
 		if len(found) != c.count {

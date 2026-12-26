@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { PARENT, SPACE, anotherSpace, editor, fault, menu, menus, newLineAtEnd, openApp, openPage, openSpace, restPointer, rightClick, sidePane, statusMessage } from '../helpers';
+import { PARENT, SPACE, anotherSpace, editor, emit, fault, menu, menus, newLineAtEnd, openApp, openDialog, openPage, openSpace, restPointer, rightClick, sidePane, statusMessage } from '../helpers';
 
 const RECENTS = [
   { path: '/Users/you/Documents/Acme Product', kind: 'space', openedAt: Date.UTC(2026, 8, 26) },
@@ -331,6 +331,527 @@ test('a file outside the Space is asked for once, then opens', async ({ page }) 
   const files = await page.evaluate(() => (window as unknown as Files).__bava.fakes.harness);
   expect(files.askedForFiles).toEqual(['../Contracts/deal.pdf']);
   expect(files.openedFiles).toEqual(['../Contracts/deal.pdf', '../Contracts/deal.pdf']);
+});
+
+// A rename shows in the tree before the other pages' links have followed it.
+// What is opened in between waits for them: a page read too early would show
+// the old link, and the page left would keep it in its file.
+test.describe('opening while a rename is under way', () => {
+  type Harness = {
+    __bava: {
+      fakes: {
+        harness: { source(root: string, path: string): string | undefined; setSource(root: string, path: string, source: string): void; pagesOpened: string[]; spacesOpened: number; quits: number };
+        SpaceService: { Open(dir: string): Promise<{ error: string }> };
+      };
+    };
+  };
+  const HANDBOOK = 'Team handbook.md';
+  const PRESS = 'Marketing/Press release.md';
+  const source = (page: Page, path: string, space = SPACE) => page.evaluate(([root, at]) => (window as unknown as Harness).__bava.fakes.harness.source(root, at), [space, path] as const);
+  const pagesOpened = (page: Page) => page.evaluate(() => (window as unknown as Harness).__bava.fakes.harness.pagesOpened);
+  const row = (page: Page, path: string) => sidePane(page).locator(`[data-path="${path}"]`);
+
+  /** The Space with two pages linking to the handbook, one of them or the handbook open. */
+  async function openLinked(page: Page, open: string, storage: Record<string, string> = {}) {
+    await openApp(page, 'light', { 'bava.recents': JSON.stringify(RECENTS), ...storage });
+    await page.evaluate((root) => {
+      const { harness } = (window as unknown as Harness).__bava.fakes;
+      harness.setSource(root, 'Roadmap.md', '# Roadmap\n\nSee [Team handbook](Team%20handbook.md) and [Brand guide](Marketing/Brand%20guide.md).\n');
+      harness.setSource(root, 'Marketing/Press release.md', '# Press\n\nSee [Team handbook](../Team%20handbook.md).\n');
+    }, SPACE);
+    await openPage(page, open);
+  }
+
+  async function rename(page: Page, path: string, name: string) {
+    await rightClick(page, row(page, path));
+    await menus(page).getByRole('menuitem', { name: 'Rename' }).click();
+    const field = page.locator('input.rename').filter({ visible: true });
+    await expect(field).toBeFocused();
+    await field.fill(name);
+    await field.press('Enter');
+    await expect(field).toHaveCount(0);
+  }
+
+  /** Lets the operation held go on, once what was asked for meanwhile has had a turn to happen. */
+  async function letGo(page: Page) {
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    await fault(page, 'heldOperations', []);
+  }
+
+  /** Lets the rename go on to its end, and what waited for it take its turn. */
+  async function letRenameEnd(page: Page) {
+    await letGo(page);
+    await expect.poll(() => source(page, PRESS)).toContain('[Goal](../Goal.md)');
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)));
+  }
+
+  async function chooseSpace(page: Page, name: string) {
+    await page.locator('.bava-space-switcher').click();
+    await menus(page).getByRole('menuitem', { name }).click();
+    await expect(menus(page)).toHaveCount(0);
+  }
+
+  /** Lets the Space held while it loads be read, `held` still held back, and what comes next have a turn to happen. */
+  async function letSpaceBeRead(page: Page, held: string[]) {
+    const read = () => page.evaluate(() => (window as unknown as Harness).__bava.fakes.harness.spacesOpened);
+    const before = await read();
+    await fault(page, 'heldOperations', held);
+    await expect.poll(read).toBe(before + 1);
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)));
+  }
+
+  async function saveSpaceSettings(page: Page, name: string, width?: string) {
+    await menu(page, 'file.spaceSettings');
+    await page.locator('#space-name').fill(name);
+    if (width) await openDialog(page).getByText(width, { exact: true }).click();
+    await openDialog(page).getByRole('button', { name: 'Save' }).click();
+    await expect(openDialog(page)).toHaveCount(0);
+  }
+
+  test('a page opened before its links are rewritten shows the new link, and saves it', async ({ page }) => {
+    await openLinked(page, HANDBOOK);
+    await fault(page, 'heldOperations', ['relink']);
+    await rename(page, HANDBOOK, 'Goal');
+    await expect(row(page, 'Goal.md')).toBeVisible();
+    await row(page, 'Roadmap.md').click();
+    await letGo(page);
+    await expect(page.locator('header')).toContainText('Roadmap');
+    await expect(editor(page).locator("a[href='Goal.md']")).toHaveText('Goal');
+    await newLineAtEnd(page);
+    await page.keyboard.type('Agreed');
+    await menu(page, 'file.save');
+    await expect.poll(() => source(page, 'Roadmap.md')).toContain('Agreed');
+    expect(await source(page, 'Roadmap.md')).toContain('See [Goal](Goal.md) and');
+    await expect(openDialog(page)).toHaveCount(0);
+  });
+
+  test('the page left for another keeps its new link', async ({ page }) => {
+    await openLinked(page, 'Roadmap.md');
+    await fault(page, 'heldOperations', ['rename']);
+    await rename(page, HANDBOOK, 'Goal');
+    await row(page, 'Marketing').click();
+    await row(page, 'Marketing/Press release.md').click();
+    await letGo(page);
+    // Its link followed as an edit, so leaving it asks.
+    await openDialog(page).getByRole('button', { name: 'Save' }).click();
+    await expect(page.locator('header')).toContainText('Press release');
+    expect(await source(page, 'Roadmap.md')).toContain('See [Goal](Goal.md) and');
+    // The page opened was read with its own link already new.
+    await expect(editor(page).locator("a[href='../Goal.md']")).toHaveText('Goal');
+    await expect(page.locator('header .state')).not.toHaveText('unsaved');
+  });
+
+  test('a template opened keeps the new link of the page left for it', async ({ page }) => {
+    await openLinked(page, 'Roadmap.md');
+    await fault(page, 'heldOperations', ['rename']);
+    await rename(page, HANDBOOK, 'Goal');
+    await page.locator('.bava-space-switcher').click();
+    await page.getByRole('menuitem', { name: 'Templates' }).click();
+    await page.getByRole('dialog', { name: 'Templates' }).getByRole('button', { name: 'Edit Weekly sync' }).click();
+    await letGo(page);
+    await openDialog(page).getByRole('button', { name: 'Save' }).click();
+    await expect(page.locator('.template-bar')).toContainText('Weekly sync');
+    expect(await source(page, 'Roadmap.md')).toContain('See [Goal](Goal.md) and');
+  });
+
+  test('another Space opened leaves the links of the one before rewritten', async ({ page }) => {
+    await openLinked(page, HANDBOOK);
+    await anotherSpace(page, 'Thesis');
+    await fault(page, 'heldOperations', ['rename']);
+    await rename(page, HANDBOOK, 'Goal');
+    await page.locator('.bava-space-switcher').click();
+    await menus(page).getByRole('menuitem', { name: 'Thesis' }).click();
+    await letGo(page);
+    await expect(page.locator('.bava-space-switcher')).toContainText('Thesis');
+    expect(await source(page, 'Roadmap.md')).toContain('See [Goal](Goal.md) and');
+  });
+
+  test('a page waits for a second rename asked for before the first is done', async ({ page }) => {
+    await openLinked(page, HANDBOOK);
+    await fault(page, 'heldOperations', ['relink']);
+    await rename(page, HANDBOOK, 'Goal');
+    await expect(row(page, 'Goal.md')).toBeVisible();
+    await row(page, 'Roadmap.md').click();
+    await rename(page, 'Marketing', 'Growth');
+    // The first goes on to its end, and the second is held as it starts.
+    await fault(page, 'heldOperations', ['rename']);
+    await expect.poll(() => source(page, 'Roadmap.md')).toContain('See [Goal](Goal.md) and');
+    await letGo(page);
+    await expect(page.locator('header')).toContainText('Roadmap');
+    await expect(editor(page).locator("a[href='Growth/Brand%20guide.md']")).toHaveText('Brand guide');
+    // Read with both links new, not changed on the page once it was open.
+    await expect(page.locator('header .state')).not.toHaveText('unsaved');
+  });
+
+  test('a page renamed while it waits opens under its new name', async ({ page }) => {
+    await openLinked(page, HANDBOOK);
+    await fault(page, 'heldOperations', ['relink']);
+    await rename(page, HANDBOOK, 'Goal');
+    await expect(row(page, 'Goal.md')).toBeVisible();
+    await row(page, 'Roadmap.md').click();
+    await rename(page, 'Roadmap.md', 'Plan');
+    await letGo(page);
+    await expect(row(page, 'Plan.md')).toHaveAttribute('data-selected', '');
+    await expect(page.locator('header')).toContainText('Plan');
+    await expect(editor(page).locator("a[href='Goal.md']")).toHaveText('Goal');
+    await expect(statusMessage(page)).toHaveCount(0);
+  });
+
+  test('a page opens at its new place when the rename of its folder was still to come', async ({ page }) => {
+    await openLinked(page, HANDBOOK);
+    await row(page, 'Marketing').click();
+    await fault(page, 'heldOperations', ['relink']);
+    await rename(page, HANDBOOK, 'Goal');
+    await expect(row(page, 'Goal.md')).toBeVisible();
+    await rename(page, 'Marketing', 'Growth');
+    await row(page, 'Marketing/Press release.md').click();
+    await letGo(page);
+    await expect(row(page, 'Growth/Press release.md')).toHaveAttribute('data-selected', '');
+    await expect(editor(page).locator("a[href='../Goal.md']")).toHaveText('Goal');
+    await expect(statusMessage(page)).toHaveCount(0);
+  });
+
+  test('a page clicked under its old name, its file already renamed, opens', async ({ page }) => {
+    await openLinked(page, HANDBOOK);
+    await fault(page, 'heldOperations', ['list']);
+    await rename(page, 'Roadmap.md', 'Plan');
+    await expect.poll(() => source(page, 'Plan.md')).toContain('# Roadmap');
+    await row(page, 'Roadmap.md').click();
+    await letGo(page);
+    await expect(row(page, 'Plan.md')).toHaveAttribute('data-selected', '');
+    await expect(page.locator('header')).toContainText('Plan');
+    await expect(statusMessage(page)).toHaveCount(0);
+  });
+
+  test('a search result opens at its match when its page is renamed while it waits', async ({ page }) => {
+    await openLinked(page, HANDBOOK);
+    await fault(page, 'heldOperations', ['relink']);
+    await rename(page, HANDBOOK, 'Goal');
+    await expect(row(page, 'Goal.md')).toBeVisible();
+    await menu(page, 'file.search');
+    const search = page.getByRole('dialog', { name: 'Search' });
+    await search.getByRole('searchbox', { name: 'Search' }).fill('see');
+    await search.getByRole('option').filter({ hasText: 'Roadmap' }).click();
+    await expect(search).toHaveCount(0);
+    await rename(page, 'Roadmap.md', 'Plan');
+    await letGo(page);
+    await expect(row(page, 'Plan.md')).toHaveAttribute('data-selected', '');
+    await expect(page.getByRole('search', { name: 'Find in page' }).getByRole('searchbox', { name: 'Find' })).toHaveValue('see');
+  });
+
+  test('a page opens in its Space, its link new, when the Space is renamed while it waits', async ({ page }) => {
+    await openLinked(page, HANDBOOK);
+    await fault(page, 'heldOperations', ['relink']);
+    await rename(page, HANDBOOK, 'Goal');
+    await expect(row(page, 'Goal.md')).toBeVisible();
+    await row(page, 'Roadmap.md').click();
+    await saveSpaceSettings(page, 'Acme Launch');
+    await letGo(page);
+    await expect(row(page, 'Roadmap.md')).toHaveAttribute('data-selected', '');
+    await expect(page.locator('.bava-space-switcher')).toContainText('Acme Launch');
+    await expect(editor(page).locator("a[href='Goal.md']")).toHaveText('Goal');
+    await expect(statusMessage(page)).toHaveCount(0);
+  });
+
+  test('a template renamed while it waits opens under its new name', async ({ page }) => {
+    await openLinked(page, HANDBOOK);
+    await fault(page, 'heldOperations', ['relink']);
+    await rename(page, HANDBOOK, 'Goal');
+    await expect(row(page, 'Goal.md')).toBeVisible();
+    const dialog = page.getByRole('dialog', { name: 'Templates' });
+    await menu(page, 'space.templates');
+    await dialog.getByRole('button', { name: 'Edit Weekly sync' }).click();
+    await expect(dialog).toHaveCount(0);
+    await menu(page, 'space.templates');
+    await dialog.getByRole('listitem').filter({ hasText: 'Weekly sync' }).hover();
+    await dialog.getByRole('button', { name: 'Rename Weekly sync' }).click();
+    const field = dialog.locator('input.rename');
+    await expect(field).toBeFocused();
+    await field.fill('Monday sync');
+    await field.press('Enter');
+    await expect(dialog.getByRole('button', { name: 'Edit Monday sync' })).toHaveCount(1);
+    await letGo(page);
+    await expect(page.locator('.template-bar')).toContainText('Monday sync');
+    await expect(statusMessage(page)).toHaveCount(0);
+  });
+
+  // A Space chosen before the rename, and slow to load, shows only once what
+  // was asked for in the Space still open is done there.
+  test.describe('another Space still loading', () => {
+    const isSpace = (page: Page, name: string) =>
+      page.evaluate(async (dir) => (await (window as unknown as Harness).__bava.fakes.SpaceService.Open(dir)).error === '', `${PARENT}/${name}`);
+
+    /** Another Space chosen, and held while it loads, with `held` held from then on. */
+    async function loadAnother(page: Page, held: string[]) {
+      await openLinked(page, HANDBOOK);
+      await anotherSpace(page, 'Thesis');
+      await fault(page, 'heldOperations', ['open', ...held]);
+      await chooseSpace(page, 'Thesis');
+    }
+
+    test('keeps its name when the open one is renamed', async ({ page }) => {
+      await loadAnother(page, ['relink']);
+      await rename(page, HANDBOOK, 'Goal');
+      await expect(row(page, 'Goal.md')).toBeVisible();
+      await saveSpaceSettings(page, 'Acme Launch');
+      await letSpaceBeRead(page, ['relink']);
+      await letGo(page);
+      await expect(page.locator('.bava-space-switcher')).toContainText('Thesis');
+      expect(await isSpace(page, 'Thesis')).toBe(true);
+      // The name went to the Space it was typed for.
+      expect(await source(page, 'Roadmap.md', `${PARENT}/Acme Launch`)).toContain('See [Goal](Goal.md) and');
+    });
+
+    test('keeps its name when the open one is renamed and its page width set', async ({ page }) => {
+      await loadAnother(page, ['setPageWidth']);
+      await saveSpaceSettings(page, 'Acme Launch', 'Wide');
+      await letSpaceBeRead(page, ['setPageWidth']);
+      await letGo(page);
+      await expect(page.locator('.bava-space-switcher')).toContainText('Thesis');
+      await expect.poll(() => isSpace(page, 'Acme Launch')).toBe(true);
+      expect(await isSpace(page, 'Thesis')).toBe(true);
+    });
+
+    test('leaves the links of the one before rewritten', async ({ page }) => {
+      await loadAnother(page, ['rename']);
+      await rename(page, HANDBOOK, 'Goal');
+      await letSpaceBeRead(page, ['rename']);
+      await letGo(page);
+      await expect(page.locator('.bava-space-switcher')).toContainText('Thesis');
+      expect(await source(page, 'Roadmap.md')).toContain('See [Goal](Goal.md) and');
+    });
+  });
+
+  // Asked for one after the other while a rename is under way, only the last
+  // goes on: the one before it is not even read.
+  test.describe('the last thing asked for wins', () => {
+    /** A page open, the handbook's rename under way, and `path` clicked meanwhile. */
+    async function clickDuringRename(page: Page, open: string, path: string) {
+      await openLinked(page, open);
+      await anotherSpace(page, 'Thesis');
+      if (path === PRESS) await row(page, 'Marketing').click();
+      await fault(page, 'heldOperations', ['relink']);
+      await rename(page, HANDBOOK, 'Goal');
+      await expect(row(page, 'Goal.md')).toBeVisible();
+      await row(page, path).click();
+    }
+
+    test('a template after a page', async ({ page }) => {
+      await clickDuringRename(page, HANDBOOK, 'Roadmap.md');
+      await page.locator('.bava-space-switcher').click();
+      await page.getByRole('menuitem', { name: 'Templates' }).click();
+      await page.getByRole('dialog', { name: 'Templates' }).getByRole('button', { name: 'Edit Weekly sync' }).click();
+      await letRenameEnd(page);
+      await expect(page.locator('.template-bar')).toContainText('Weekly sync');
+      expect(await pagesOpened(page)).not.toContain(`${SPACE}/Roadmap.md`);
+    });
+
+    test('another Space after a page', async ({ page }) => {
+      await clickDuringRename(page, HANDBOOK, 'Roadmap.md');
+      await chooseSpace(page, 'Thesis');
+      await letRenameEnd(page);
+      await expect(page.locator('.bava-space-switcher')).toContainText('Thesis');
+      await expect(page.locator('header')).not.toContainText('Roadmap');
+      expect(await pagesOpened(page)).not.toContain(`${SPACE}/Roadmap.md`);
+    });
+
+    test('another Space after a page, the open page asked about once', async ({ page }) => {
+      // The open page's own link follows the rename as an edit, so leaving it asks.
+      await clickDuringRename(page, 'Roadmap.md', PRESS);
+      await chooseSpace(page, 'Thesis');
+      await letRenameEnd(page);
+      await openDialog(page).getByRole('button', { name: 'Save' }).click();
+      await expect(page.locator('.bava-space-switcher')).toContainText('Thesis');
+      await expect(openDialog(page)).toHaveCount(0);
+      expect(await source(page, 'Roadmap.md')).toContain('See [Goal](Goal.md) and');
+      expect(await pagesOpened(page)).not.toContain(`${SPACE}/${PRESS}`);
+    });
+
+    test('a page after another Space', async ({ page }) => {
+      await openLinked(page, HANDBOOK);
+      await anotherSpace(page, 'Thesis');
+      await fault(page, 'heldOperations', ['relink']);
+      await rename(page, HANDBOOK, 'Goal');
+      await expect(row(page, 'Goal.md')).toBeVisible();
+      await chooseSpace(page, 'Thesis');
+      await row(page, 'Roadmap.md').click();
+      await letRenameEnd(page);
+      await expect(page.locator('header')).toContainText('Roadmap');
+      await expect(row(page, 'Roadmap.md')).toHaveAttribute('data-selected', '');
+      await expect(page.locator('.bava-space-switcher')).toContainText('Acme Product');
+    });
+
+    test('another Space after one still loading, which never shows', async ({ page }) => {
+      const thesis = `${PARENT}/Thesis`;
+      await openLinked(page, HANDBOOK, {
+        'bava.recents': JSON.stringify([...RECENTS, { path: `${PARENT}/Drafts`, kind: 'space', openedAt: Date.UTC(2026, 8, 19) }]),
+        [`bava.space.lastPage:${thesis}`]: JSON.stringify('Chapter 1.md'),
+      });
+      await anotherSpace(page, 'Thesis');
+      await anotherSpace(page, 'Drafts');
+      await fault(page, 'heldOperations', ['open', 'relink']);
+      await chooseSpace(page, 'Thesis');
+      await rename(page, HANDBOOK, 'Goal');
+      await expect(row(page, 'Goal.md')).toBeVisible();
+      await chooseSpace(page, 'Drafts');
+      // The first is read while the second still waits for the rename.
+      await letSpaceBeRead(page, ['relink']);
+      await expect(page.locator('.bava-space-switcher')).toContainText('Acme Product');
+      await letRenameEnd(page);
+      await expect(page.locator('.bava-space-switcher')).toContainText('Drafts');
+      expect(await pagesOpened(page)).not.toContain(`${thesis}/Chapter 1.md`);
+    });
+
+    test('a page after a Space already read, which waits to show', async ({ page }) => {
+      await openLinked(page, HANDBOOK);
+      await anotherSpace(page, 'Thesis');
+      await fault(page, 'heldOperations', ['open', 'relink']);
+      await chooseSpace(page, 'Thesis');
+      await rename(page, HANDBOOK, 'Goal');
+      await expect(row(page, 'Goal.md')).toBeVisible();
+      await letSpaceBeRead(page, ['relink']);
+      await row(page, 'Roadmap.md').click();
+      await letRenameEnd(page);
+      await expect(page.locator('header')).toContainText('Roadmap');
+      await expect(row(page, 'Roadmap.md')).toHaveAttribute('data-selected', '');
+      await expect(page.locator('.bava-space-switcher')).toContainText('Acme Product');
+    });
+
+    test('another Space after one whose tree is being read, whose last page is left alone', async ({ page }) => {
+      const thesis = `${PARENT}/Thesis`;
+      await openLinked(page, HANDBOOK, {
+        'bava.recents': JSON.stringify([...RECENTS, { path: `${PARENT}/Drafts`, kind: 'space', openedAt: Date.UTC(2026, 8, 19) }]),
+        [`bava.space.lastPage:${thesis}`]: JSON.stringify('Chapter 1.md'),
+      });
+      await anotherSpace(page, 'Thesis');
+      await anotherSpace(page, 'Drafts');
+      await fault(page, 'heldOperations', ['list', 'renameSpace']);
+      await chooseSpace(page, 'Thesis');
+      await expect(page.locator('.bava-space-switcher')).toContainText('Thesis');
+      await saveSpaceSettings(page, 'Essay');
+      await chooseSpace(page, 'Drafts');
+      // Its tree is there, and what opening it does next has a turn to happen.
+      await fault(page, 'heldOperations', ['renameSpace']);
+      await expect(row(page, HANDBOOK)).toHaveCount(0);
+      await letGo(page);
+      await expect(page.locator('.bava-space-switcher')).toContainText('Drafts');
+      expect((await pagesOpened(page)).filter((path) => path.endsWith('Chapter 1.md'))).toEqual([]);
+    });
+
+    test('the open Space after another one', async ({ page }) => {
+      await openLinked(page, HANDBOOK);
+      await anotherSpace(page, 'Thesis');
+      await fault(page, 'heldOperations', ['relink']);
+      await rename(page, HANDBOOK, 'Goal');
+      await expect(row(page, 'Goal.md')).toBeVisible();
+      await chooseSpace(page, 'Thesis');
+      await chooseSpace(page, 'Acme Product');
+      await letRenameEnd(page);
+      await expect(page.locator('.bava-space-switcher')).toContainText('Acme Product');
+      await expect(page.locator('header')).toContainText('Goal');
+    });
+
+    test('a page of the open Space, that Space chosen again after it', async ({ page }) => {
+      await clickDuringRename(page, HANDBOOK, 'Roadmap.md');
+      await chooseSpace(page, 'Acme Product');
+      await letRenameEnd(page);
+      await expect(page.locator('header')).toContainText('Roadmap');
+    });
+
+    test('a search result on the open page after another page', async ({ page }) => {
+      await clickDuringRename(page, 'Roadmap.md', PRESS);
+      await menu(page, 'file.search');
+      const search = page.getByRole('dialog', { name: 'Search' });
+      await search.getByRole('searchbox', { name: 'Search' }).fill('see');
+      await search.getByRole('option').filter({ hasText: 'Roadmap' }).click();
+      await expect(search).toHaveCount(0);
+      await letRenameEnd(page);
+      await expect(openDialog(page)).toHaveCount(0);
+      await expect(page.locator('header')).toContainText('Roadmap');
+      await expect(page.getByRole('search', { name: 'Find in page' }).getByRole('searchbox', { name: 'Find' })).toHaveValue('see');
+    });
+
+    for (const how of ['clicked', 'chosen by Enter'] as const) {
+      test(`the open page ${how} in the tree after another page`, async ({ page }) => {
+        // Its own link follows the rename as an edit, so leaving it would ask.
+        await clickDuringRename(page, 'Roadmap.md', PRESS);
+        const read = await pagesOpened(page);
+        if (how === 'clicked') await row(page, 'Roadmap.md').click();
+        else {
+          await row(page, 'Roadmap.md').focus();
+          await page.keyboard.press('Enter');
+        }
+        await letRenameEnd(page);
+        await expect(page.locator('header .state')).toHaveText('unsaved');
+        await expect(openDialog(page)).toHaveCount(0);
+        await expect(page.locator('header')).toContainText('Roadmap');
+        await expect(row(page, 'Roadmap.md')).toHaveAttribute('data-selected', '');
+        // Neither page was read: the open one is the same, its edit with it.
+        expect(await pagesOpened(page)).toEqual(read);
+      });
+    }
+
+    test('the open page clicked under its old name after another page', async ({ page }) => {
+      await openLinked(page, 'Roadmap.md');
+      await page.evaluate(([root, path]) => (window as unknown as Harness).__bava.fakes.harness.setSource(root, path, '# Handbook\n\nSee [Roadmap](Roadmap.md).\n'), [SPACE, HANDBOOK] as const);
+      const read = await pagesOpened(page);
+      await fault(page, 'heldOperations', ['list']);
+      await rename(page, 'Roadmap.md', 'Plan');
+      await expect(page.locator('header')).toContainText('Plan');
+      await row(page, HANDBOOK).click();
+      await row(page, 'Roadmap.md').click();
+      await letGo(page);
+      await expect.poll(() => source(page, HANDBOOK)).toContain('[Plan](Plan.md)');
+      await expect(row(page, 'Plan.md')).toHaveAttribute('data-selected', '');
+      expect(await pagesOpened(page)).toEqual(read);
+    });
+
+    test('the Space taken off the list after a page in it', async ({ page }) => {
+      await clickDuringRename(page, HANDBOOK, 'Roadmap.md');
+      await page.locator('.bava-space-switcher').click();
+      await page.getByRole('menuitem', { name: 'Remove from List' }).click();
+      await openDialog(page).getByRole('button', { name: 'Remove' }).click();
+      await expect(page.getByRole('button', { name: 'New Space' })).toBeVisible();
+      await letRenameEnd(page);
+      await expect(page.getByRole('button', { name: 'New Space' })).toBeVisible();
+      expect(await pagesOpened(page)).not.toContain(`${SPACE}/Roadmap.md`);
+    });
+
+    test('another Space still opens when the open one is taken off the list after it', async ({ page }) => {
+      await openLinked(page, HANDBOOK);
+      await anotherSpace(page, 'Thesis');
+      await fault(page, 'heldOperations', ['relink']);
+      await rename(page, HANDBOOK, 'Goal');
+      await expect(row(page, 'Goal.md')).toBeVisible();
+      await chooseSpace(page, 'Thesis');
+      await page.locator('.bava-space-switcher').click();
+      await page.getByRole('menuitem', { name: 'Remove from List' }).click();
+      await openDialog(page).getByRole('button', { name: 'Remove' }).click();
+      await expect(page.getByRole('button', { name: 'New Space' })).toBeVisible();
+      await letRenameEnd(page);
+      await expect(page.locator('.bava-space-switcher')).toContainText('Thesis');
+    });
+
+    test('quitting after a page', async ({ page }) => {
+      await clickDuringRename(page, 'Roadmap.md', PRESS);
+      await emit(page, 'app:quit', null);
+      await expect(openDialog(page)).toContainText('Unsaved changes');
+      await letRenameEnd(page);
+      await openDialog(page).getByRole('button', { name: 'Discard' }).click();
+      await expect.poll(() => page.evaluate(() => (window as unknown as Harness).__bava.fakes.harness.quits)).toBe(1);
+      expect(await pagesOpened(page)).not.toContain(`${SPACE}/${PRESS}`);
+    });
+  });
+
+  test('a rename refused lets the page waiting for it open', async ({ page }) => {
+    await openLinked(page, HANDBOOK);
+    await fault(page, 'heldOperations', ['rename']);
+    await rename(page, HANDBOOK, 'Roadmap');
+    await row(page, 'Roadmap.md').click();
+    await letGo(page);
+    await expect(statusMessage(page)).toHaveText('Something with that name is already there.');
+    await expect(page.locator('header')).toContainText('Roadmap');
+  });
 });
 
 // Opening another Space reopens its last page, unless a page was opened

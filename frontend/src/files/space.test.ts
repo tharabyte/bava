@@ -66,6 +66,34 @@ describe('a Space', () => {
     ]);
   });
 
+  it('shows a Space read only once its turn comes', async () => {
+    const space = createSpace(fakeIO(tree()), { storage: memoryStorage() });
+    await space.open('/w/Acme');
+    let take: ((at: string | null) => void) | undefined;
+    const opened = space.open('/w/Thesis', () => new Promise((resolve) => (take = resolve)));
+    await vi.waitFor(() => expect(take).toBeDefined());
+    expect(space.root).toBe('/w/Acme');
+    take!('/w/Thesis');
+    expect(await opened).toBe('');
+    expect(space.root).toBe('/w/Thesis');
+  });
+
+  it('leaves the Space shown when another one read is not wanted any more', async () => {
+    const space = createSpace(fakeIO(tree()), { storage: memoryStorage() });
+    await space.open('/w/Acme');
+    expect(await space.open('/w/Thesis', async () => null)).toBeNull();
+    expect(space.root).toBe('/w/Acme');
+    expect(space.rows).toHaveLength(2);
+  });
+
+  it('reads a Space again where its folder is when its turn comes', async () => {
+    const io = fakeIO(tree());
+    const space = createSpace(io, { storage: memoryStorage() });
+    expect(await space.open('/w/Acme/Drafts', async () => '/w/Acme/Sketches')).toBe('');
+    expect(io.open.mock.calls).toEqual([['/w/Acme/Drafts'], ['/w/Acme/Sketches']]);
+    expect(space.root).toBe('/w/Acme/Sketches');
+  });
+
   it('shows a folder when expanded, and remembers it for the next time', async () => {
     const storage = memoryStorage();
     const space = createSpace(fakeIO(tree()), { storage });

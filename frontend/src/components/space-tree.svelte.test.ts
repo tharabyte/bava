@@ -119,6 +119,35 @@ describe('the Files tree', () => {
     expect(row?.querySelector('.dot')?.getAttribute('aria-label')).toBeTruthy();
   });
 
+  // Ark tells only of a change of row, and the open page's is the one chosen
+  // all along: choosing it again keeps it open over a page that waits.
+  it.each(['a click', 'Enter', ' '])('reports the open page chosen again, by %j', (how) => {
+    const { target, handlers } = setup();
+    const row = target.querySelector<HTMLElement>('[data-path="Marketing/Launch plan.md"]')!;
+    if (how === 'a click') row.click();
+    else row.dispatchEvent(new KeyboardEvent('keydown', { key: how, bubbles: true, cancelable: true }));
+    expect(handlers.onOpen.mock.calls).toEqual([['Marketing/Launch plan.md']]);
+  });
+
+  it.each(['a click', 'Enter', ' '])('reports another page once, by %j', (how) => {
+    const { target, handlers } = setup();
+    const row = target.querySelector<HTMLElement>('[data-path="Roadmap.md"]')!;
+    if (how === 'a click') row.click();
+    else row.dispatchEvent(new KeyboardEvent('keydown', { key: how, bubbles: true, cancelable: true }));
+    expect(handlers.onOpen.mock.calls).toEqual([['Roadmap.md']]);
+  });
+
+  it('does not take a space typed to find a row for choosing the open page', () => {
+    const { target, handlers } = setup();
+    const row = target.querySelector<HTMLElement>('[data-path="Marketing/Launch plan.md"]')!;
+    row.focus();
+    for (const typed of ['l', 'a', 'u', 'n', 'c', 'h', ' ']) {
+      row.dispatchEvent(new KeyboardEvent('keydown', { key: typed, bubbles: true, cancelable: true }));
+      flushSync();
+    }
+    expect(handlers.onOpen).not.toHaveBeenCalled();
+  });
+
   it('indents a row by its depth', () => {
     const { target } = setup();
     const row = target.querySelector<HTMLElement>('[data-path="Marketing/Launch plan.md"]');
@@ -189,6 +218,18 @@ describe('naming in the Files tree', () => {
     await settle();
     expect(renameInput(target)).toBeTruthy();
     expect(handlers.onRenameStarted).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not take a click in the open page\'s name field, or a key there, for choosing the page', async () => {
+    const { target, handlers } = setup({ renameRequest: 'Marketing/Launch plan.md' });
+    await new Promise((done) => requestAnimationFrame(done));
+    await settle();
+    const input = renameInput(target)!;
+    input.click();
+    key(input, ' ');
+    key(input, 'Enter');
+    await settle();
+    expect(handlers.onOpen).not.toHaveBeenCalled();
   });
 
   it('renames nothing when a rename is cancelled', async () => {

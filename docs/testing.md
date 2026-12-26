@@ -110,8 +110,8 @@ the browser tests' forced states.
 | `nokey` | `text` (a key): no file in bava's settings or chats folders holds it |
 | `measure` | `target` (a page in the scratch folder), `name` (a text element's id): its stored size equals what the window measures |
 
-The Mac download ships as an `.app` without a sandbox. The
-`app walks (macos)` job walks that shape: it packs the end-to-end build with
+The Mac download is a disk image that holds an `.app` without a sandbox. The
+`app walks (macos)` job walks that `.app`: it packs the end-to-end build with
 `wails3 package` and `EXTRA_TAGS=e2e`, signs it ad hoc without entitlements,
 and runs the same walks from `bin/bava.app`. What it leaves is kept as
 `app-walks-macos`.

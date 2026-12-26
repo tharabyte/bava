@@ -3,6 +3,11 @@
   "maintainer": ["tenesh"],
   "check": "sh .tharabyte-factory/check.sh",
   "issuesAtOnce": 1,
+  "artifacts": {
+    "designSystem": "https://claude.ai/artifact/5nDKaWWmUrmCkTMm9265a6",
+    "mockup": "https://claude.ai/artifact/LezjymH1AjUrUVadL2G11p",
+    "sdlc": ""
+  },
   "reviewFocus": [
     "No service of tharabyte's own: no backend, accounts, sync, telemetry, analytics, crash reporting or update check.",
     "The network is used only where the user configured or triggered it.",

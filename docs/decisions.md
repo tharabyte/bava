@@ -315,6 +315,8 @@ that could have gone another way, and says why it went this way.
 | `@wailsio/runtime` is pinned exactly, matching the Go module's tag | A floating version drifted a beta ahead of the Go side. |
 | The module is `github.com/tharabyte/bava` and the app ID `com.tharabyte.bava` | Both are fixed from the first release. |
 | bava ships as packages for macOS, Windows and Linux, with no updater and no update check | A new version is downloaded by hand, so bava makes no network call of its own. |
+| The Windows installer is for the current user, not for everyone on the computer | It needs no administrator, and neither does the next version. |
+| The Windows uninstaller deletes bava's own files by name, and its folder only when that is empty | The user picks the folder and may keep a Space in it. Settings and the window's own storage stay, as on macOS and Linux. |
 | Help ▸ Report Issue is built but hidden (`REPORT_ISSUE_ENABLED`) until the public issue tracker is confirmed | It opens a new issue with a template in the browser and sends nothing itself, so it needs a tracker people can reach. |
 | Each CI build is kept as a download for 14 days | The real app on real files, to try before a release. |
 

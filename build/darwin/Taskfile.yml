@@ -114,6 +114,12 @@ tasks:
       - rm -f "{{.BIN_DIR}}/{{.APP_NAME}}-amd64" "{{.BIN_DIR}}/{{.APP_NAME}}-arm64"
 
   package:
+    summary: Makes the download, a `.dmg`, and leaves the `.app` it holds beside it
+    cmds:
+      - task: package:app
+      - task: create:dmg
+
+  package:app:
     summary: Packages the application into a `.app` bundle
     deps:
       - task: build
@@ -126,13 +132,6 @@ tasks:
       - task: build:universal
     cmds:
       - task: create:app:bundle
-
-  package:dmg:
-    summary: Packages the application into a styled `.dmg`
-    deps:
-      - task: package
-    cmds:
-      - task: create:dmg
 
   create:dmg:
     summary: Creates a configurable `.dmg` from the `.app` bundle
@@ -149,7 +148,7 @@ tasks:
     vars:
       DMG_BACKGROUND: '{{.DMG_BACKGROUND | default "build/darwin/dmg-background.png"}}'
       DMG_VOLUME_ICON: '{{.DMG_VOLUME_ICON | default "build/darwin/icons.icns"}}'
-      DMG_FILE_ICON: '{{.DMG_FILE_ICON | default "build/darwin/dmg-file-icon.icns"}}'
+      DMG_FILE_ICON: '{{.DMG_FILE_ICON | default "build/darwin/icons.icns"}}'
       DMG_WINDOW_WIDTH: '{{.DMG_WINDOW_WIDTH | default "540"}}'
       DMG_WINDOW_HEIGHT: '{{.DMG_WINDOW_HEIGHT | default "380"}}'
       DMG_FILES: '{{.DMG_FILES | default ""}}'
@@ -202,7 +201,7 @@ tasks:
       Uses signing identity from `wails3 setup` (stored in ~/.config/wails/defaults.yaml).
       Override with: task darwin:sign -- --identity "Developer ID Application: ..."
     deps:
-      - task: package
+      - task: package:app
     cmds:
       - wails3 tool sign --input "{{.BIN_DIR}}/{{.APP_NAME}}.app" {{.CLI_ARGS}}
 
@@ -215,6 +214,6 @@ tasks:
       First-time setup:
         wails3 setup
     deps:
-      - task: package
+      - task: package:app
     cmds:
       - wails3 tool sign --input "{{.BIN_DIR}}/{{.APP_NAME}}.app" --notarize {{.CLI_ARGS}}

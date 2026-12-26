@@ -134,9 +134,7 @@ What is true now and affects the gates. Update it when a gate's numbers or an
 open problem change.
 
 **Not yet for release:** Help ▸ Report Issue is hidden
-(`REPORT_ISSUE_ENABLED` in `frontend/src/shell/report-issue.ts`); the
-installer art (the DMG icon and background in `build/darwin/`) is still the
-Wails template.
+(`REPORT_ISSUE_ENABLED` in `frontend/src/shell/report-issue.ts`).
 
 **Toolchain:** module `github.com/tharabyte/bava`, `go 1.27.4` in `go.mod`
 (CI installs exactly the directive's version); D2 `v0.10.1` (TALA in-library);

@@ -37,6 +37,21 @@ describe('ConfirmDialog', () => {
   });
 });
 
+describe('a question about files', () => {
+  it('lists each by its whole path, in a list with a name', async () => {
+    const paths = ['/Users/you/Pictures/a.png', '/Users/you/Movies/b.mp4'];
+    await setup({ files: { label: 'Files outside the import', paths } });
+    const list = document.querySelector('.files')!;
+    expect(list.getAttribute('aria-label')).toBe('Files outside the import');
+    expect([...list.querySelectorAll('li')].map((li) => li.textContent)).toEqual(paths);
+  });
+
+  it('draws no list unless asked', async () => {
+    await setup();
+    expect(document.querySelector('.files')).toBeNull();
+  });
+});
+
 describe('an answer that cannot be undone', () => {
   it('is drawn in the danger colour, not the accent', async () => {
     render(ConfirmDialog, { open: true, title: 'Delete?', body: 'Gone for good.', options: [{ value: 'cancel', label: 'Cancel' }, { value: 'yes', label: 'Delete', tone: 'danger' }], onChoose: vi.fn() } as never);

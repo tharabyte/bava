@@ -41,7 +41,7 @@
   import PageExportDialog from './components/PageExportDialog.svelte';
   import SpaceExportDialog from './components/SpaceExportDialog.svelte';
   import ImportDialog from './components/ImportDialog.svelte';
-  import { importedText } from './files/import-links';
+  import { addressImport } from './files/import-links';
   import type { Imported, ImportPlan, RunningImport, RunningZip } from './files/space.svelte';
   import { attachmentsFor, zipName } from './files/export-zip';
   import { defaultPaper, includeChoice, pdfName, spaceEntries, type Include } from './files/export-pdf';
@@ -2495,6 +2495,9 @@
   async function runImport() {
     const asked = importing;
     if (!asked?.plan?.plan || asked.progress) return;
+    // Another Space can be opened while this one is copied into, or while the
+    // user is asked: what follows stays with this one.
+    const { root, name } = space;
     importing = { ...asked, progress: { done: 0, total: asked.plan.plan.entries.length } };
     const running = space.startImport(asked.sources, asked.into);
     runningImport = running;
@@ -2505,39 +2508,48 @@
       notify(t('import.cancelled'));
       return;
     }
-    if (!outcome.result) {
+    if (!outcome.result || !root) {
       if (importing) importing = { ...importing, progress: null, plan: { plan: null, error: outcome.error } };
       return;
     }
-    await addressImported(outcome.result);
+    await addressImported(outcome.result, root);
     importing = null;
     await space.refresh();
     await Promise.all([refreshTemplates(), refreshMedia()]);
     void refreshTags();
-    notify(t('import.done').replace('{place}', asked.into || space.name));
+    notify(t('import.done').replace('{place}', asked.into || name));
   }
 
-  /** Rewrites the imported pages' addresses where they must change, as one write per page. */
-  async function addressImported(result: Imported) {
+  /** The files an import's pages show from outside it, waiting for the user's one answer. */
+  let outsideAsked = $state.raw<{ files: string[]; resolve: (yes: boolean) => void } | null>(null);
+
+  /**
+   * Rewrites the addresses of the pages imported into the Space at `root`
+   * where they must change. A picture from outside the import comes in only
+   * once the user agrees.
+   */
+  async function addressImported(result: Imported, root: string) {
     try {
-      const pages = (await space.index(true)) ?? [];
-      const texts = new Map(pages.map((p) => [p.path, p.text]));
-      const brought = { origins: result.plan.origins, pages: result.pages, attached: result.attached };
-      const attach = async (path: string) => {
-        const attached = await space.apply({ kind: 'attach', source: path }, { refresh: false });
-        return attached.error ? null : (attached.name ?? null);
-      };
-      const edits: { path: string; before: string; after: string }[] = [];
-      for (const page of result.pages) {
-        const before = texts.get(page.path);
-        if (before === undefined) continue;
-        const after = await importedText(page, before, brought, attach);
-        if (after !== null) edits.push({ path: page.path, before, after });
-      }
-      if (edits.length === 0) return;
-      const written = await space.apply({ kind: 'relink', edits }, { refresh: false });
-      const message = linksMissedMessage(written.error ? edits.map((e) => e.path) : (written.missed ?? []));
-      if (message) notify(message);
+      const origins = result.plan.origins;
+      await addressImport({ origins, pages: result.pages, attached: result.attached }, {
+        read: async () => {
+          const pages = await space.index(true, root);
+          if (!pages) throw new Error('the pages of the Space could not be read');
+          return new Map(pages.map((p) => [p.path, p.text]));
+        },
+        write: async (edits) => {
+          const written = await space.apply({ kind: 'relink', edits }, { refresh: false, root });
+          const message = linksMissedMessage(written.error ? edits.map((e) => e.path) : (written.missed ?? []));
+          if (message) notify(message);
+        },
+        find: (paths) => space.importOutside(origins.map((origin) => origin.path), paths),
+        ask: (files) => new Promise((resolve) => (outsideAsked = { files, resolve })),
+        agree: (files) => space.agreeOutside(files),
+        attach: async (file) => {
+          const attached = await space.apply({ kind: 'attach', source: file }, { refresh: false, root });
+          return attached.error ? null : (attached.name ?? null);
+        },
+      });
     } catch (error) {
       void report(error, 'import');
       notify(t('links.missedSpace'));
@@ -5387,6 +5399,24 @@
       const pending = confirming;
       confirming = null;
       pending?.resolve(choice === 'yes');
+    }}
+  />
+{/if}
+
+{#if outsideAsked}
+  <ConfirmDialog
+    open
+    title={t('import.outside.title')}
+    body={t('import.outside.body')}
+    files={{ label: t('import.outside.files'), paths: outsideAsked.files }}
+    options={[
+      { value: 'cancel', label: t('import.outside.no') },
+      { value: 'copy', label: t('import.outside.yes'), tone: 'primary' },
+    ]}
+    onChoose={(choice) => {
+      const asked = outsideAsked;
+      outsideAsked = null;
+      asked?.resolve(choice === 'copy');
     }}
   />
 {/if}

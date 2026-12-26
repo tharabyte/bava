@@ -6,6 +6,7 @@
  */
 import { PARENT, SPACE_ROOT, seedSpace, type FakePage, type FakeSpace } from '../fixtures/space';
 import { linkName } from '../../src/docs/links';
+import { mediaKind } from '../../src/docs/markdown';
 import { fakeSearch, type FakeOpenPage } from './fake-search';
 import { fakeZipPlan, type FakeZipScope } from './fake-zip';
 
@@ -345,6 +346,7 @@ export function createFakes(first: FakeSpace = seedSpace()) {
       // for the same bytes here (bytes pasted: compared when known).
       case 'attach':
       case 'attachData': {
+        if (op.kind === 'attach' && !copyable(op.source ?? '')) return ok(refusal('outside', `${op.source} was not chosen`));
         let name = op.kind === 'attach' ? baseOf(op.source ?? '') : op.name || 'Pasted image.png';
         const taken = (each: string) => space.attachments.some((entry) => entry.name === each);
         const known = pictures.get(name);
@@ -473,6 +475,22 @@ export function createFakes(first: FakeSpace = seedSpace()) {
     [`${PARENT}/Old notes/Q3?/Recap.md`]: '# Recap\n',
   };
 
+  /** Links on that disk, by path: where each leads. */
+  const links: Record<string, string> = {};
+  /** Where a path really is, links followed. */
+  const realOf = (path: string) => links[path] ?? path;
+  const isInside = (folder: string, path: string) => path === folder || path.startsWith(`${folder}/`);
+  /** Whether Go lets a file be copied in: chosen, really in a folder chosen, or agreed to. */
+  function copyable(path: string): boolean {
+    const file = realOf(path);
+    return harness.chosen.includes(path) || harness.chosen.some((c) => isInside(c, file)) || harness.agreed.includes(file);
+  }
+  /** The picture or video at a path, where it really is, or null: Go never names one in a hidden folder. */
+  function mediaAt(path: string): string | null {
+    const file = realOf(path);
+    return file in disk && mediaKind(file) && !file.split('/').some((part) => part.startsWith('.')) ? file : null;
+  }
+
   /** What importing `sources` into `into` brings, numbered as Go numbers it, or Go's refusal. */
   function planImport(space: FakeSpace, sources: string[], into: string): FakeImportPlan | { error: string; code: string } {
     if (into && !isFolder(space, into)) return refusal('notFolder', `"${into}" is not a folder`);
@@ -549,8 +567,12 @@ export function createFakes(first: FakeSpace = seedSpace()) {
     clipboardImage: '',
     /** What the picture picker answers. */
     pickedImages: [] as string[],
-    /** Files on the user's disk an import reads, by absolute path. */
+    /** Files on the user's disk an import reads, by absolute path, and its links. */
     disk,
+    links,
+    /** What the user chose through a dialog or dropped, and the files they agreed to have copied in, as Go remembers them. */
+    chosen: [] as string[],
+    agreed: [] as string[],
     /** What the import file picker answers. */
     importFiles: [] as string[],
     /** What the folder picker answers when asked for a folder to import; '' answers as for any folder. */
@@ -582,6 +604,11 @@ export function createFakes(first: FakeSpace = seedSpace()) {
     /** The pages the user's agent holds, as Go tells the window. */
     agentClaims(pages: string[]) {
       sendAgent('agent:claims', pages.map((page) => ({ page, holder: 'agent' })));
+    },
+    /** Files dropped on the window at a point: chosen, then the page told, as Go does. */
+    drop(paths: string[], x: number, y: number) {
+      harness.chosen.push(...paths);
+      sendAgent('files:dropped', { paths, x, y });
     },
     /** Folder grants forgotten, by path, as Go's SpaceService.Forget hears them. */
     forgotten: [] as string[],
@@ -822,6 +849,15 @@ export function createFakes(first: FakeSpace = seedSpace()) {
         })();
         return run.finally(() => stops.delete(name));
       },
+      async ImportOutside(sources: string[], paths: string[]) {
+        return paths.flatMap((path) => {
+          const file = mediaAt(path);
+          return file ? [{ path, file, picked: sources.some((source) => isInside(realOf(source), file)) }] : [];
+        });
+      },
+      async AgreeOutside(files: string[]) {
+        harness.agreed.push(...files.filter((file) => mediaAt(file) === file));
+      },
       ExportZip(root: string, name: string, scope: FakeZipScope, out: string) {
         let cancelled = false;
         stops.set(name, () => void (cancelled = true));
@@ -851,15 +887,20 @@ export function createFakes(first: FakeSpace = seedSpace()) {
       },
       async ChooseFolder(title: string, near = '') {
         // A folder to import is one on the user's disk, outside the Space.
-        if (title === 'Choose a folder to import') return { path: harness.importFolder, error: '' };
+        if (title === 'Choose a folder to import') {
+          harness.chosen.push(harness.importFolder);
+          return { path: harness.importFolder, error: '' };
+        }
         // The user accepts the folder suggested, else picks the seeded Space.
         harness.chosenNear.push(near);
         const path = near || SPACE_ROOT;
+        harness.chosen.push(path);
         harness.lost = harness.lost.filter((p) => p !== path);
         return { path, error: '' };
       },
       async Forget(path: string) {
         harness.forgotten.push(path);
+        harness.chosen = harness.chosen.filter((p) => p !== path);
       },
       // Everything is there unless a test marks it lost.
       async Reachable(paths: string[]) {
@@ -905,7 +946,9 @@ export function createFakes(first: FakeSpace = seedSpace()) {
         return { path: `${PARENT}/${suggestedName}`, error: '' };
       },
       async ChooseMedia(kind: string) {
-        return { paths: kind === 'import' ? [...harness.importFiles] : kind === 'image' ? [...harness.pickedImages] : [], error: '' };
+        const paths = kind === 'import' ? [...harness.importFiles] : kind === 'image' ? [...harness.pickedImages] : [];
+        harness.chosen.push(...paths);
+        return { paths, error: '' };
       },
       async ClipboardImage() {
         return harness.clipboardImage;

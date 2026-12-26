@@ -31,6 +31,8 @@ is raised first.
 ## Every path the user picks or drops is remembered until bava quits
 Every dialog result and drop goes through `allow` (`internal/app/access.go`).
 Ask `Granted` before a file card or an import reads a path outside the opened
-folders; `Reachable` only says a path is there, never that it may be read.
+folders, and `Copyable` before `attach` copies one: it follows links, and also
+takes the files the user agreed to in an import (`AgreeOutside`). `Reachable`
+and `ImportOutside` only say a path is there, never that it may be read.
 The one exception is `ChatService.Pick`: its picks go to `Picked`, a list of
 its own.

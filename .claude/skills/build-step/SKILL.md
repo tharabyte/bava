@@ -159,8 +159,8 @@ job fails when `frontend/bindings` differ from the bound Go. CI runs the browser
 
 **Gates:** all green on the host (go vet, also `GOOS=windows` and `-tags e2e`;
 go test 20 packages, `-race` on the changed ones; 2 golden fixtures; check,
-lint, `npm test` 3,704 passed (1 skipped), build); `npm run browser` 719 tests,
-386 references in `testdata/visual/`; CI end-to-end green, from the
+lint, `npm test` 3,718 passed (1 skipped), build); `npm run browser` 731 tests,
+388 references in `testdata/visual/`; CI end-to-end green, from the
 Mac `.app` too. `npm run build`'s minifier rejects some CSS the browser
 tests accept (WebKit-only selectors).
 

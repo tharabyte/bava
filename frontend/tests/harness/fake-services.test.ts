@@ -42,6 +42,32 @@ describe('the stand-in Go side', () => {
     expect(renamed).toMatchObject({ name: 'mark.png', error: '' });
   });
 
+  it('copies in only what was chosen or agreed to, as Go does', async () => {
+    const f = createFakes(seedSpace());
+    const root = '/Users/you/Documents/Acme Product';
+    const attach = (source: string) => f.SpaceService.Apply(root, { path: '', folder: '', name: '', index: -1, id: '', width: '', kind: 'attach', source });
+    f.harness.pickedImages = ['/Users/you/Pictures/picked.png'];
+    await f.FileService.ChooseMedia('image');
+    expect(await attach('/Users/you/Pictures/picked.png')).toMatchObject({ name: 'picked.png', error: '' });
+    Object.assign(f.harness.disk, { '/Users/you/Pictures/a.png': 'a', '/Users/you/Pictures/b.png': 'b' });
+    expect((await attach('/Users/you/Pictures/a.png')).code).toBe('outside');
+    await f.SpaceService.AgreeOutside(['/Users/you/Pictures/a.png']);
+    expect(await attach('/Users/you/Pictures/a.png')).toMatchObject({ name: 'a.png', error: '' });
+    expect((await attach('/Users/you/Pictures/b.png')).code).toBe('outside');
+  });
+
+  it('finds what is outside an import by where it really is', async () => {
+    const f = createFakes(seedSpace());
+    const notes = '/Users/you/Documents/Q4 notes';
+    Object.assign(f.harness.disk, { '/Users/you/Pictures/a.png': 'a', '/Users/you/.secret/b.png': 'b' });
+    Object.assign(f.harness.links, { [`${notes}/link.png`]: '/Users/you/Pictures/a.png' });
+    const paths = [`${notes}/chart.png`, `${notes}/link.png`, '/Users/you/.secret/b.png', '/Users/you/Pictures/gone.png'];
+    expect(await f.SpaceService.ImportOutside([notes], paths)).toEqual([
+      { path: `${notes}/chart.png`, file: `${notes}/chart.png`, picked: true },
+      { path: `${notes}/link.png`, file: '/Users/you/Pictures/a.png', picked: false },
+    ]);
+  });
+
   it('answers code with a map left open as D2 does: a diagnostic on its line, and nothing drawn', async () => {
     const result = await fakes.RenderService.Render('a -> b\nb: {\n', {});
     expect(result.svg).toBe('');

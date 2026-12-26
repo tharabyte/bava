@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/tharabyte/bava/internal/access"
 	"github.com/tharabyte/bava/internal/app"
 	"github.com/tharabyte/bava/internal/format"
 	"github.com/tharabyte/bava/internal/space"
@@ -232,6 +233,36 @@ func TestSpaceAttachesFilesAndRenamesThem(t *testing.T) {
 	renamed := s.Apply(root, app.Operation{Kind: "renameAttachment", Attachment: "logo.png", Name: "brand"})
 	if renamed.Error != "" || renamed.Name != "brand.png" {
 		t.Fatalf("renameAttachment = %+v", renamed)
+	}
+}
+
+// attach copies in what the user chose through a dialog or dropped, itself or
+// in a folder chosen, and nothing else: a page cannot have bava read a file
+// the user never picked. Bytes pasted name no file, so they need no choice.
+func TestAttachTakesOnlyWhatTheUserChose(t *testing.T) {
+	root, disk := t.TempDir(), t.TempDir()
+	testutil.WriteTree(t, disk, map[string]string{"logo.png": "logo", "Notes/img/a.png": "a", "secret.png": "secret"})
+	grants := access.New()
+	s := app.NewSpaceService(app.SpaceServiceOptions{Access: grants})
+	s.Open(root)
+	attach := func(name string) app.OpResult {
+		return s.Apply(root, app.Operation{Kind: "attach", Source: filepath.Join(disk, filepath.FromSlash(name))})
+	}
+	app.AllowDropped(grants, []string{filepath.Join(disk, "logo.png"), filepath.Join(disk, "Notes")})
+	if got := attach("logo.png"); got.Error != "" || got.Name != "logo.png" {
+		t.Errorf("a chosen file: %+v", got)
+	}
+	if got := attach("Notes/img/a.png"); got.Error != "" || got.Name != "a.png" {
+		t.Errorf("a file in a chosen folder: %+v", got)
+	}
+	if got := attach("secret.png"); got.Code != "outside" || got.Name != "" {
+		t.Errorf("a file never chosen: %+v, want it refused as outside", got)
+	}
+	if _, err := os.Stat(filepath.Join(root, ".bava", "attachments", "secret.png")); err == nil {
+		t.Error("a file never chosen was copied in")
+	}
+	if got := s.Apply(root, app.Operation{Kind: "attachData", Name: "Pasted.png", Data: base64.StdEncoding.EncodeToString([]byte("png"))}); got.Error != "" {
+		t.Errorf("a pasted image: %+v", got)
 	}
 }
 

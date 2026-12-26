@@ -263,7 +263,8 @@ export interface Operation {
     "edits": PageEdit[] | null;
 
     /**
-     * Source is the file attach copies in, from anywhere on disk.
+     * Source is the file attach copies in, from anywhere on disk: one the
+     * user chose, or agreed to (AgreeOutside).
      */
     "source": string;
 
@@ -282,6 +283,28 @@ export interface Operation {
      * redrawn; without it, the first picture takes a free name.
      */
     "replace": boolean;
+}
+
+/**
+ * OutsideFile is a picture or video an imported page shows that the import
+ * did not bring.
+ */
+export interface OutsideFile {
+    /**
+     * Path is where the page's address leads, as it was asked.
+     */
+    "path": string;
+
+    /**
+     * File is where the file really is, links followed: what the user is
+     * shown, and what attach is then given.
+     */
+    "file": string;
+
+    /**
+     * Picked: it is in what the user picked, so there is nothing to ask.
+     */
+    "picked": boolean;
 }
 
 /**

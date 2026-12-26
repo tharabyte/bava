@@ -35,7 +35,7 @@ concurrency:
 permissions:
   contents: read
 
-# Every walk in tests/e2e, once: each job below runs this list
+# Every walk in tests/e2e, once: the job `walks` runs this list
 # (internal/e2e/ci_test.go keeps it matching the folder).
 env:
   WALKS: create reopen canvas export-proof import agent chat online
@@ -46,32 +46,26 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       code: ${{ steps.look.outputs.code }}
+      browser: ${{ steps.look.outputs.browser }}
     steps:
       - uses: actions/checkout@v7
         with:
           # A pull request is checked out merged into main: the commit before it
           # is main.
           fetch-depth: 2
-      - name: code, or notes alone
+      - name: what the change needs
         id: look
+        shell: bash
         run: |
-          # The paths are those above: a push of notes alone never gets here.
+          # main runs everything: a push of notes alone never gets here, by the
+          # paths above.
           if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
-            echo "code=true" >> "$GITHUB_OUTPUT"
+            printf 'code=true\nbrowser=true\n' >> "$GITHUB_OUTPUT"
             exit
           fi
           changed=$(git diff --name-only --no-renames HEAD^1 HEAD)
           echo "$changed"
-          code=false
-          while read -r file; do
-            case "$file" in
-              docs/shortcuts.md) code=true ;; # a unit test holds it to the menus
-              docs/* | .claude/* | .tharabyte-factory/*) ;;
-              .github/ISSUE_TEMPLATE/* | README.md | CLAUDE.md) ;;
-              *) code=true ;;
-            esac
-          done <<< "$changed"
-          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "$changed" | tests/scripts/what-changed.sh | tee -a "$GITHUB_OUTPUT"
 
   test:
     name: test (${{ matrix.os }})
@@ -158,10 +152,13 @@ jobs:
       - name: golden files
         run: go test ./internal/render -run Golden -v
 
+  # The app to try by hand, from main or from a branch started by hand. A pull
+  # request makes none: its walks build and package the app already.
   build:
     name: build (${{ matrix.os }})
     runs-on: ${{ matrix.runner }}
     needs: test
+    if: github.event_name != 'pull_request'
     strategy:
       # One system failing must not hide the others; that is the whole point
       # of a matrix here.
@@ -218,12 +215,13 @@ jobs:
   #
   # Split in four, each part on its own machine, started at once rather than
   # after the Go tests: it was the longest job by far. `browser report` joins
-  # the parts, and fails on a reference no part compared.
+  # the parts, and fails on a reference no part compared. A pull request that
+  # changes nothing they are drawn from skips them (tests/scripts/what-changed.sh).
   browser:
     name: browser (${{ matrix.part }}/4)
     runs-on: ubuntu-24.04-arm
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.browser == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -295,13 +293,16 @@ jobs:
           include-hidden-files: true
           retention-days: 14
 
-  # End-to-end: the real app, built with the e2e driver (-tags e2e), makes a
-  # Space in a scratch folder, a page and a shape, saves, quits, reopens, and
-  # checks it is all still there, taking screenshots on the way.
+  # End-to-end: the app as people download it, packaged with the e2e driver
+  # (-tags e2e) and installed, makes a Space in a scratch folder, a page and a
+  # shape, saves, quits, reopens, and checks it is all still there, taking
+  # screenshots on the way. Started at once rather than after the tests: those
+  # wait for a macOS machine, which can take longer than the tests themselves.
   walks:
     name: walks (${{ matrix.os }})
     runs-on: ${{ matrix.runner }}
-    needs: test
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     strategy:
       # One system failing must not hide the others; that is the whole point
       # of a matrix here.
@@ -319,10 +320,18 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           webview: 'true'
-          packages: xvfb imagemagick fonts-dejavu-core
+          # The last three are for the AppImage (docs/setup.md).
+          packages: xvfb imagemagick fonts-dejavu-core file ibus-gtk4 librsvg2-common
           userns: 'true'
           install: 'false'
           wails: 'true'
+
+      - name: NSIS, which makes the Windows installer
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          choco install nsis --yes --no-progress
+          echo 'C:\Program Files (x86)\NSIS' >> "$GITHUB_PATH"
 
       # screencapture needs the screen-recording permission; the runner image
       # lets the job grant it to the process that asks.
@@ -333,77 +342,32 @@ jobs:
             sudo sqlite3 "$db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier, flags) VALUES ('kTCCServiceScreenCapture', '/usr/sbin/screencapture', 1, 2, 4, 1, 'UNUSED', 0);" || true
           done
 
-      - name: build with the smoke driver
-        run: wails3 build EXTRA_TAGS=e2e
+      - name: make the downloads, with the smoke driver in them
+        run: wails3 package EXTRA_TAGS=e2e
 
-      - name: run the walks
+      # macOS: the .app the disk image holds, ad-hoc signed with no
+      # entitlements (no account needed), started from inside the bundle.
+      - name: install the app from its download
         shell: bash
-        timeout-minutes: 10
         run: |
           set -euo pipefail
-          out="$RUNNER_TEMP/smoke-out"; scratch="$RUNNER_TEMP/smoke-scratch"
-          mkdir -p "$out" "$scratch"
-          export BAVA_E2E_OUT="$out" BAVA_E2E_SCRATCH="$scratch"
-          app=bin/bava; [[ "$RUNNER_OS" == "Windows" ]] && app=bin/bava.exe
-          run() {
-            export BAVA_E2E_SCENARIO="tests/e2e/$1.json"
-            if [[ "$RUNNER_OS" == "Linux" ]]; then
-              # WebKitGTK without a GPU: software drawing, or the window is blank.
-              WEBKIT_DISABLE_DMABUF_RENDERER=1 GSK_RENDERER=cairo LIBGL_ALWAYS_SOFTWARE=1 \
-                xvfb-run -a -s "-screen 0 1440x900x24" "$app"
-            else
-              "$app"
-            fi
-          }
-          # Each run must leave a PASS: the exit code alone is not trusted, and a
-          # run that crashed before reporting leaves no result at all.
-          for scenario in $WALKS; do
-            run "$scenario" || true
-            result="$out/$scenario-result.txt"
-            if [[ ! -f "$result" ]]; then echo "::error::$scenario left no result"; exit 1; fi
-            cat "$result"
-            grep -q '^PASS' "$result" || { echo "::error::$scenario failed"; exit 1; }
-          done
+          ls -l bin
+          case "$RUNNER_OS" in
+            macOS)
+              codesign --force --deep --sign - bin/bava.app
+              codesign -d --entitlements - bin/bava.app
+              app=bin/bava.app/Contents/MacOS/bava ;;
+            Linux)
+              sudo apt-get install -y ./bin/bava.deb
+              app=/usr/local/bin/bava ;;
+            Windows)
+              powershell -NoProfile -Command '$p = Start-Process -FilePath bin\bava-amd64-installer.exe -ArgumentList "/S" -Wait -PassThru; exit $p.ExitCode'
+              app="$(cygpath -u "$LOCALAPPDATA")/Programs/bava/bava.exe" ;;
+          esac
+          [[ -x "$app" ]] || { echo "::error::the download put no app at $app"; exit 1; }
+          echo "APP=$app" >> "$GITHUB_ENV"
 
-      - name: upload screenshots
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: walks-${{ matrix.os }}
-          path: ${{ runner.temp }}/smoke-out/
-          retention-days: 14
-
-  # The walks in the Mac app as the download ships it: the end-to-end build
-  # packed as an .app the way a release is, ad-hoc signed with no
-  # entitlements (no account needed), started from inside the bundle.
-  app-walks-macos:
-    name: app walks (macos)
-    runs-on: macos-latest
-    needs: test
-    env:
-      VITE_BAVA_E2E: '1'
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup
-        with:
-          install: 'false'
-          wails: 'true'
-
-      # screencapture needs the screen-recording permission; the runner image
-      # lets the job grant it to the process that asks.
-      - name: Allow screenshots
-        run: |
-          for db in "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "/Library/Application Support/com.apple.TCC/TCC.db"; do
-            sudo sqlite3 "$db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier, flags) VALUES ('kTCCServiceScreenCapture', '/usr/sbin/screencapture', 1, 2, 4, 1, 'UNUSED', 0);" || true
-          done
-
-      - name: package the end-to-end build as the download is
-        run: |
-          wails3 package EXTRA_TAGS=e2e
-          codesign --force --deep --sign - bin/bava.app
-          codesign -d --entitlements - bin/bava.app
-
-      - name: run the walks from the app
+      - name: run the walks in the installed app
         shell: bash
         timeout-minutes: 12
         run: |
@@ -411,25 +375,60 @@ jobs:
           out="$RUNNER_TEMP/smoke-out"; scratch="$RUNNER_TEMP/smoke-scratch"
           mkdir -p "$out" "$scratch"
           export BAVA_E2E_OUT="$out" BAVA_E2E_SCRATCH="$scratch"
+          run() {
+            export BAVA_E2E_SCENARIO="tests/e2e/$1.json"
+            if [[ "$RUNNER_OS" == "Linux" ]]; then
+              # WebKitGTK without a GPU: software drawing, or the window is blank.
+              WEBKIT_DISABLE_DMABUF_RENDERER=1 GSK_RENDERER=cairo LIBGL_ALWAYS_SOFTWARE=1 \
+                xvfb-run -a -s "-screen 0 1440x900x24" "$APP"
+            else
+              "$APP"
+            fi
+          }
           # Every walk runs, so one failing does not hide what the others show.
+          # Each must leave a PASS: the exit code alone is not trusted, and a
+          # run that crashed before reporting leaves no result at all.
           failed=0
           for scenario in $WALKS; do
-            BAVA_E2E_SCENARIO="tests/e2e/$scenario.json" bin/bava.app/Contents/MacOS/bava || true
+            run "$scenario" || true
             result="$out/$scenario-result.txt"
-            if [[ ! -f "$result" ]]; then echo "::error::$scenario left no result in the app"; failed=1; continue; fi
+            if [[ ! -f "$result" ]]; then echo "::error::$scenario left no result"; failed=1; continue; fi
             cat "$result"
-            grep -q '^PASS' "$result" || { echo "::error::$scenario failed in the app"; failed=1; }
+            grep -q '^PASS' "$result" || { echo "::error::$scenario failed"; failed=1; }
           done
           exit "$failed"
 
-      - name: upload what the app walks left
+      # The AppImage carries its own copy of the libraries, so it can fail
+      # where the .deb works: one walk shows it starts, draws and saves. In a
+      # home of its own, as if bava had never run. Unpacked rather than
+      # mounted, as a runner may lack what mounting needs.
+      - name: start the AppImage
+        if: ${{ !cancelled() && runner.os == 'Linux' && env.APP != '' }}
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          home="$RUNNER_TEMP/appimage-home"; out="$RUNNER_TEMP/appimage-out"; scratch="$RUNNER_TEMP/appimage-scratch"
+          mkdir -p "$home" "$out" "$scratch"
+          chmod +x bin/bava-x86_64.AppImage
+          env -u XDG_CONFIG_HOME -u XDG_DATA_HOME -u XDG_STATE_HOME -u XDG_CACHE_HOME HOME="$home" \
+            BAVA_E2E_OUT="$out" BAVA_E2E_SCRATCH="$scratch" BAVA_E2E_REPO="$PWD" BAVA_E2E_SCENARIO="$PWD/tests/e2e/create.json" \
+            APPIMAGE_EXTRACT_AND_RUN=1 WEBKIT_DISABLE_DMABUF_RENDERER=1 GSK_RENDERER=cairo LIBGL_ALWAYS_SOFTWARE=1 \
+            xvfb-run -a -s "-screen 0 1440x900x24" bin/bava-x86_64.AppImage || true
+          result="$out/create-result.txt"
+          if [[ ! -f "$result" ]]; then echo "::error::the AppImage left no result"; exit 1; fi
+          cat "$result"
+          grep -q '^PASS' "$result" || { echo "::error::the AppImage failed"; exit 1; }
+
+      - name: upload what the walks left
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: app-walks-macos
+          name: walks-${{ matrix.os }}
           path: |
             ${{ runner.temp }}/smoke-out/
-            ~/Library/Logs/bava/
+            ${{ runner.temp }}/appimage-out/
+            ${{ runner.os == 'macOS' && '~/Library/Logs/bava/' || '' }}
           if-no-files-found: warn
           retention-days: 14
 
@@ -480,20 +479,28 @@ jobs:
           fi
 
   # The one job main waits for, whatever the others are called. A skipped job is
-  # fine only when the change was notes alone.
+  # fine only where it was meant to be: every one for notes alone, `build` in a
+  # pull request, and the browser tests where nothing they read has changed.
   result:
     name: all checks
     runs-on: ubuntu-latest
     if: ${{ always() }}
-    needs: [changes, test, build, browser, browser-report, walks, app-walks-macos,
-      bindings, release-check]
+    needs: [changes, test, build, browser, browser-report, walks, bindings,
+      release-check]
     steps:
       - name: every job passed
         env:
           JOBS: ${{ toJSON(needs) }}
           CODE: ${{ needs.changes.outputs.code }}
+          BROWSER: ${{ needs.changes.outputs.browser }}
+          EVENT: ${{ github.event_name }}
         run: |
           echo "$JOBS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          echo "$JOBS" | jq -e --arg code "$CODE" \
-            'all(.[]; .result == "success" or (.result == "skipped" and $code == "false"))' > /dev/null ||
+          echo "$JOBS" | jq -e --arg event "$EVENT" --arg code "$CODE" --arg browser "$BROWSER" \
+            'all(to_entries[]; .value.result == "success" or (.value.result == "skipped" and (
+              $code == "false"
+              or (.key == "build" and $event == "pull_request")
+              or (.key == "browser" and $browser == "false")
+              or (.key == "browser-report" and $browser == "false")
+            )))' > /dev/null ||
             { echo "::error::a job above did not pass"; exit 1; }

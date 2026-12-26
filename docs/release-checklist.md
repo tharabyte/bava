@@ -33,7 +33,7 @@ Start bava as if it had never run:
 
 On each download; a line naming a system is for that system only.
 
-- [ ] Linux: the `.deb` and the `.rpm` each install with the packages they need and put bava, with its icon, among the applications; the AppImage starts once it is allowed to run.
+- [ ] Linux: the `.deb` and the `.rpm` each install with the packages they need and put bava, with its icon, among the applications; the AppImage starts once it is allowed to run. CI never installs the `.rpm`: open a Space and a page in it.
 - [ ] macOS: the disk image opens on a plain light window with bava and Applications side by side, both names readable in light and dark; bava dragged onto Applications starts from there.
 - [ ] Windows: from an account without administrator rights, the installer runs to the end and never asks for one; the panda is at the left of its first and last page.
 - [ ] Windows: on a computer without the WebView2 Runtime, the installer fetches it and bava opens.

@@ -350,13 +350,22 @@ export function createSpace(
       return expanded.includes(folder);
     },
 
-    /** Open a folder as a Space. Resolves with an error message, or ''. */
-    async open(dir: string): Promise<string> {
+    /**
+     * Open a folder as a Space. Resolves with an error message, or ''. With
+     * `turn`, the Space shown stays until the folder read has its turn: where
+     * the folder is by then, or null when it is not wanted any more, and then
+     * so does this.
+     */
+    async open(dir: string, turn?: (dir: string) => Promise<string | null>): Promise<string | null> {
       const info = await io.open(dir);
       if (info.error) {
         error = spaceMessage(info);
         return error;
       }
+      const at = turn ? await turn(dir) : dir;
+      if (at === null) return null;
+      // Its folder moved since it was read.
+      if (at !== dir) return this.open(at, turn);
       root = info.root;
       name = info.name;
       pageWidth = info.pageWidth;

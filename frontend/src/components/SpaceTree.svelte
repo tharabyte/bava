@@ -28,6 +28,7 @@
     /** The row whose right-click menu is open, marked while it is. */
     menuPath?: string | null;
     onToggle: (folder: string) => void;
+    /** A page chosen; the open one too, when its row is chosen again. */
     onOpen: (path: string) => void;
     onRename: (path: string, name: string) => void;
     onCommitNew: (name: string) => void;
@@ -218,6 +219,22 @@
     onTrash(path);
   }
 
+  /**
+   * Ark tells only of a change of row, so the open page's row chosen again,
+   * by a click or a key, is told here. Not a click in its name field.
+   */
+  function chosenAgain(event: Event) {
+    const target = event.target as HTMLElement;
+    if (target.tagName === 'INPUT') return;
+    const path = target.closest<HTMLElement>('[data-path]')?.dataset.path;
+    if (path && path === activePath) onOpen(path);
+  }
+
+  /** Heard after the tree, which has prevented a key it chose a row with; a space typed to find a row is not one. */
+  function keyChosenAgain(event: KeyboardEvent) {
+    if ((event.key === 'Enter' || event.key === ' ') && event.defaultPrevented) chosenAgain(event);
+  }
+
   function contextMenu(event: MouseEvent) {
     event.preventDefault();
     const path = (event.target as HTMLElement).closest<HTMLElement>('[data-path]')?.dataset.path ?? null;
@@ -272,6 +289,7 @@
         data-drop={over?.path === node.value ? over.zone : undefined}
         style={`--depth: ${depthOf(node.value)}`}
         draggable={node.value === PENDING ? 'false' : 'true'}
+        onclick={chosenAgain}
         ondragstart={(event: DragEvent) => dragStart(event, node)}
         ondragover={(event: DragEvent) => dragOver(event, node)}
         ondrop={drop}
@@ -283,7 +301,7 @@
   </TreeView.NodeProvider>
 {/snippet}
 
-<TreeView.RootProvider value={tree} class="space-tree">
+<TreeView.RootProvider value={tree} class="space-tree" onkeydown={keyChosenAgain}>
   <TreeView.Tree class="tree" aria-label={t('pane.files')} onkeydown={keydown} oncontextmenu={contextMenu}>
     {#each collection.rootNode.children ?? [] as node, index (node.value)}
       {@render renderNode(node, [index])}

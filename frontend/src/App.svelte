@@ -1491,7 +1491,8 @@
       if (doc.isOpen && !(await fileActions.close())) return false;
       loadScene([]);
     }
-    const error = await space.open(at);
+    const error = await space.open(at, turnToShow);
+    if (error === null) return false;
     if (error) {
       if (!missingSpaces.includes(at)) missingSpaces = [...missingSpaces, at];
       if (!quiet) notify(error);
@@ -1541,9 +1542,10 @@
     return doc.path === path;
   }
 
-  /** A page of the Space shown, for a place on it: opened, unless it is the one open. Resolves as `openPath` does. */
+  /** A page of the Space shown, chosen in the tree or for a place on it: opened, unless it is the one open. Resolves as `openPath` does. */
   async function showPage(rel: string): Promise<boolean> {
-    if (openRel !== rel) return openPath(space.absolute(rel));
+    const path = space.absolute(rel);
+    if (openRel === null || openRel !== space.relative(movedAlready(path))) return openPath(path);
     // The open page is the one wanted now, not what waits to replace it.
     waiting = null;
     return true;
@@ -1835,6 +1837,9 @@
     return moved === null ? path : space.absolute(moved);
   }
 
+  /** Where a page is whose file has moved while the tree still shows it at its old path. */
+  const movedAlready = (path: string) => (unshown ? movedPath(path, unshown.from, unshown.to) : path);
+
   /**
    * Whatever replaces the open page, a page, a template or another Space,
    * waits here until `relocationsDone`: a page read before its links are
@@ -1844,12 +1849,21 @@
    * changes or closes anything.
    */
   async function turnToOpen(path: string): Promise<string | null> {
-    const mine = { path: unshown ? movedPath(path, unshown.from, unshown.to) : path };
+    const mine = { path: movedAlready(path) };
     waiting = mine;
     await relocationsDone();
     if (waiting !== mine) return null;
     waiting = null;
     return mine.path;
+  }
+
+  /**
+   * Another Space, read, takes its turn once more before it shows: a rename,
+   * move or Trash asked for while it was read is for the Space shown until
+   * then, and would go on in this one. Null when something was asked for since.
+   */
+  async function turnToShow(dir: string): Promise<string | null> {
+    return waiting ? null : turnToOpen(dir);
   }
 
   /** A rename or move in the tree; the open page follows its file. */
@@ -4609,7 +4623,7 @@
         onToggle={(folder) => {
           if (!filteredTree) void space.toggle(folder);
         }}
-        onOpen={(path) => void openPath(space.absolute(path))}
+        onOpen={(path) => void showPage(path)}
         onRename={(path, name) => void userRelocate({ kind: 'rename', path, name })}
         onCommitNew={(name) => void commitNew(name)}
         onCancelNew={() => space.cancelNew()}
@@ -5285,7 +5299,12 @@
     name={space.name}
     root={space.root}
     pageWidth={(space.pageWidth as '' | 'narrow' | 'wide' | 'full') ?? ''}
-    onSave={(changes) => void saveSpaceSettings(changes, { setWidth: setSpacePageWidth, rename: (name) => queued(() => renameSpace(name)) })}
+    onSave={(changes) => {
+      const save = () => saveSpaceSettings(changes, { setWidth: setSpacePageWidth, rename: renameSpace });
+      // A new name takes its turn now, with a width saved before it: no other
+      // Space can show in between and be the one renamed.
+      void (changes.name === undefined ? save() : queued(save));
+    }}
     onReveal={() => void revealPath()}
     onOpenChange={(open) => (spaceSettingsOpen = open)}
   />

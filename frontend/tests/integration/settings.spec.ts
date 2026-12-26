@@ -1,7 +1,30 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { holdFrames, menu, nextFrames, openApp, openDialog, placed, savedSettings } from '../helpers';
 
 // Settings as a person changes them: each control's new state, and what it saves.
+
+/** An online model being added, its service's many models listed and searched down to the last. */
+async function searchModels(page: Page) {
+  await openApp(page, 'light');
+  await menu(page, 'app.settings');
+  await page.getByRole('tab', { name: 'AI' }).click();
+  const dialog = openDialog(page);
+  await dialog.locator('[data-online-add]').click();
+  const form = dialog.locator('[data-online-form]');
+  await form.locator('.bava-select-trigger').first().click();
+  await page.locator(".bava-select-item[data-value='openai']").click();
+  await form.locator('[data-online-key]').fill('many');
+  await form.locator('[data-consent-box]').check();
+  await form.locator('[data-online-check]').click();
+  const field = form.locator('.bava-combobox-input');
+  await expect(field).toHaveValue('model-01');
+  await field.click();
+  await field.fill('model-60');
+  const list = page.locator('.bava-combobox-content');
+  await expect(list.locator('.bava-select-item[data-highlighted]')).toHaveText('model-60');
+  await placed(list);
+  return { form, field, list };
+}
 
 test.describe('settings changed', () => {
   test('Appearance: following the system, pages narrow', async ({ page }) => {
@@ -122,6 +145,43 @@ test.describe('settings changed', () => {
     await page.keyboard.type('sk-ant');
     await expect(key).toHaveValue('sk-ant');
     await expect(service).toHaveText('Anthropic');
+  });
+
+  // So does the searchable list of models.
+  test('AI: the name keeps the focus when reached right after a model is picked', async ({ page }) => {
+    const { form, field, list } = await searchModels(page);
+    const release = await holdFrames(page);
+    await list.locator(".bava-select-item[data-value='model-60']").click();
+    await expect(field).toHaveValue('model-60');
+    const name = form.locator('[data-online-name]');
+    await name.click();
+    await expect(name).toBeFocused();
+    await release();
+    await nextFrames(page);
+    await expect(name).toBeFocused();
+    await name.fill('');
+    await page.keyboard.type('Team');
+    await expect(name).toHaveValue('Team');
+    await expect(field).toHaveValue('model-60');
+    await expect(form.locator(".bava-combobox[data-value='model-60']")).toHaveCount(1);
+  });
+
+  test('AI: the searchable list has the focus back after a pick, by click and by Enter', async ({ page }) => {
+    const { field, list } = await searchModels(page);
+    // Nothing has the focus when the pick is made: it goes back to the list's field.
+    await field.blur();
+    await list.locator(".bava-select-item[data-value='model-60']").click();
+    await expect(list).toHaveCount(0);
+    await expect(field).toHaveValue('model-60');
+    await expect(field).toBeFocused();
+    // Picked by Enter, the focus never leaves it.
+    await field.fill('model-59');
+    await expect(list.locator('.bava-select-item[data-highlighted]')).toHaveText('model-59');
+    await page.keyboard.press('Enter');
+    await expect(list).toHaveCount(0);
+    await nextFrames(page);
+    await expect(field).toHaveValue('model-59');
+    await expect(field).toBeFocused();
   });
 
   // On Linux the saved keys can stop opening: AI settings say so, and the button forgets them.

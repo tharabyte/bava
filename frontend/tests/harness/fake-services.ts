@@ -107,6 +107,8 @@ export type Faults = {
   slowZip: number;
   /** How long a Space's PDF takes to print, in milliseconds. */
   slowPrint: number;
+  /** An operation on the Space, by its kind, that waits for as long as it is named here. */
+  heldOperation: string | null;
 };
 
 type FakeImportEntry = { kind: string; origin: number; from: string; entry: string; to: string; size: number };
@@ -140,7 +142,7 @@ function d2Errors(source: string) {
 
 export function createFakes(first: FakeSpace = seedSpace()) {
   const spaces = new Map<string, FakeSpace>([[first.root, first]]);
-  const faults: Faults = { changedOnDisk: false, saveFails: false, settingsSaveFails: false, undrawable: null, unreadable: null, canvasUnreadable: null, slowOpen: 0, slowSpaceOpen: 0, unprintable: null, slowImport: 0, slowZip: 0, slowPrint: 0 };
+  const faults: Faults = { changedOnDisk: false, saveFails: false, settingsSaveFails: false, undrawable: null, unreadable: null, canvasUnreadable: null, slowOpen: 0, slowSpaceOpen: 0, unprintable: null, slowImport: 0, slowZip: 0, slowPrint: 0, heldOperation: null };
   let settings = {
     debounceMs: 250,
     layoutEngine: 'tala',
@@ -430,6 +432,7 @@ export function createFakes(first: FakeSpace = seedSpace()) {
             // A canvas in the text is the page's scene again.
             const parts = page.scene.elements.length > 0 ? fromFileText(edit.after) : null;
             Object.assign(page, parts ?? { source: edit.after });
+            page.rewrites = (page.rewrites ?? 0) + 1;
           } else missed.push(edit.path);
         }
         return ok({ missed });
@@ -656,7 +659,8 @@ export function createFakes(first: FakeSpace = seedSpace()) {
     return null;
   }
 
-  const stamp = { size: 0, modifiedUnixNano: '0' as `${number}` };
+  /** A file as Go stamps it when read or saved: a page whose links were rewritten since reads as changed. */
+  const stampOf = (page?: FakePage) => ({ size: 0, modifiedUnixNano: `${page?.rewrites ?? 0}` as `${number}` });
   const info = (space: FakeSpace) => ({ root: space.root, name: baseOf(space.root), pageWidth: space.pageWidth, error: '', code: '' });
 
   return {
@@ -701,6 +705,7 @@ export function createFakes(first: FakeSpace = seedSpace()) {
         return { entries, error: '', code: '' };
       },
       async Apply(root: string, op: Op) {
+        while (faults.heldOperation === op.kind) await new Promise((resolve) => setTimeout(resolve, 10));
         const space = spaceOf(root);
         return space ? apply(space, op) : ok(refusal('notSpace', 'not a Space'));
       },
@@ -866,25 +871,26 @@ export function createFakes(first: FakeSpace = seedSpace()) {
     },
     FileService: {
       async Open(path: string) {
-        if (path in loose) return { path, source: loose[path].source, scene: structuredClone(loose[path].scene), stamp, error: '' };
+        if (path in loose) return { path, source: loose[path].source, scene: structuredClone(loose[path].scene), stamp: stampOf(), error: '' };
         harness.pagesOpened.push(path);
         const found = pageAt(path);
         if (faults.slowOpen) await new Promise((resolve) => setTimeout(resolve, faults.slowOpen));
-        if (!found || found.rel === faults.unreadable) return { path, source: '', scene: { version: 1, elements: [] }, stamp, error: `open ${path}: no such file` };
+        if (!found || found.rel === faults.unreadable) return { path, source: '', scene: { version: 1, elements: [] }, stamp: stampOf(), error: `open ${path}: no such file` };
         const page = found.space.pages[found.rel];
         const canvasError = found.rel === faults.canvasUnreadable ? 'canvas block: unexpected end of JSON input' : '';
-        return { path, source: page.source, scene: structuredClone(page.scene), stamp, error: '', canvasError };
+        return { path, source: page.source, scene: structuredClone(page.scene), stamp: stampOf(page), error: '', canvasError };
       },
       async Save(path: string, source: string, scene: FakeSpace['pages'][string]['scene']) {
         harness.saves += 1;
         if (faults.saveFails) throw new Error('the call to Save failed');
         if (path in loose) loose[path] = { source, scene: structuredClone(scene) };
         const found = pageAt(path);
-        if (found) found.space.pages[found.rel] = { source, scene: structuredClone(scene) };
-        return { path, stamp, error: '' };
+        if (found) found.space.pages[found.rel] = { ...found.space.pages[found.rel], source, scene: structuredClone(scene) };
+        return { path, stamp: stampOf(found?.space.pages[found.rel]), error: '' };
       },
-      async ChangedOnDisk(_path: string, _stamp: unknown) {
-        return faults.changedOnDisk;
+      async ChangedOnDisk(path: string, stamp: { modifiedUnixNano: string } | null) {
+        const found = pageAt(path);
+        return faults.changedOnDisk || (found !== null && stamp?.modifiedUnixNano !== stampOf(found.space.pages[found.rel]).modifiedUnixNano);
       },
       async ChooseFileToOpen() {
         return { path: harness.fileToOpen, error: '' };

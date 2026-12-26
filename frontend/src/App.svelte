@@ -1484,6 +1484,7 @@
       return true;
     }
     const pagesBefore = pageOpensAsked;
+    await relocationsDone();
     if (!keepPage) {
       if (doc.isOpen && !(await fileActions.close())) return false;
       loadScene([]);
@@ -1517,6 +1518,7 @@
       await openSpace(path);
       return;
     }
+    await relocationsDone();
     if (!(await fileActions.open(path))) return;
     recents.add(path, 'file');
     autosave.resume();
@@ -1718,6 +1720,7 @@
   /** A template opened in the main area like a page, under its bar; never in the Files tree. */
   async function editTemplate(path: string) {
     templatesOpen = false;
+    await relocationsDone();
     if (await fileActions.open(space.absolute(path))) autosave.resume();
   }
 
@@ -1782,6 +1785,21 @@
       () => {},
     );
     return next;
+  }
+
+  /**
+   * Resolves once no rename, move or Trash is under way, those asked for
+   * meanwhile included, whether they worked or not. Whatever replaces the open
+   * page waits for it: a page read before its links are rewritten shows the
+   * old ones, and the page left would keep them. Work in the queue never
+   * waits for it, or it would wait for itself.
+   */
+  async function relocationsDone(): Promise<void> {
+    let last: Promise<void>;
+    do {
+      last = relocating;
+      await last;
+    } while (last !== relocating);
   }
 
   /** A rename or move in the tree; the open page follows its file. */

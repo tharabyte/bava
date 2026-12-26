@@ -4,12 +4,15 @@
    * chosen option, which filters the list to the options containing what is
    * typed, in any case, the match marked. Wraps Ark's Combobox, which
    * supplies the combobox semantics and the keys: the arrows move, Enter
-   * picks, Escape closes and the field shows the chosen option again.
+   * picks, Escape closes and the field shows the chosen option again. The
+   * field has the focus back when the list closes, unless a person has already
+   * moved it to another one.
    *
    * Presentational: it reports the value picked.
    */
   import { Combobox, Portal, createListCollection, useCombobox } from '@ark-ui/svelte';
   import { t } from '../i18n/t';
+  import { keepFocusMovedOn } from './late-focus';
   import { portalRoot } from './portal-root';
   import ToolIcon from './ToolIcon.svelte';
 
@@ -29,6 +32,9 @@
   // Focus selects the chosen option's words, so typing replaces them; the
   // click that gave focus must not put the caret back when it ends.
   let justFocused = false;
+
+  let field = $state<HTMLElement | null>(null);
+  let list = $state<HTMLElement | null>(null);
 
   const chosen = $derived(options.find((option) => option.value === value)?.label ?? '');
   const shown = $derived(query ? options.filter((option) => option.label.toLowerCase().includes(query.toLowerCase())) : options);
@@ -65,6 +71,7 @@
     },
     onOpenChange: (details: { open: boolean }) => {
       if (details.open) return;
+      keepFocusMovedOn(field, () => [field?.closest('.bava-combobox'), list]);
       // Closed without a pick: the field shows the chosen option again.
       if (query) combobox().setInputValue(chosen, 'script');
       query = '';
@@ -105,6 +112,7 @@
   <Combobox.Control class="bava-combobox-control">
     <span class="bava-combobox-icon" aria-hidden="true"><ToolIcon id="search" size="sm" /></span>
     <Combobox.Input
+      bind:ref={field}
       class="bava-combobox-input"
       spellcheck={false}
       autocomplete="off"
@@ -126,7 +134,7 @@
   </Combobox.Control>
   <Portal container={portalRoot()}>
     <Combobox.Positioner>
-      <Combobox.Content class="bava-menu bava-select-content bava-combobox-content">
+      <Combobox.Content bind:ref={list} class="bava-menu bava-select-content bava-combobox-content">
         {#each shown as option (option.value)}
           {@const [before, match, after] = parts(option.label)}
           <Combobox.Item item={option} class="bava-menu-item bava-select-item">

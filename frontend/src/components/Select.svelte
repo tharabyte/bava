@@ -10,6 +10,7 @@
    * Presentational: it reports the value picked.
    */
   import { Portal, Select, createListCollection } from '@ark-ui/svelte';
+  import { keepFocusMovedOn } from './late-focus';
   import { portalRoot } from './portal-root';
   import ToolIcon from './ToolIcon.svelte';
 
@@ -32,28 +33,6 @@
 
   let trigger = $state<HTMLElement | null>(null);
   let list = $state<HTMLElement | null>(null);
-
-  /** Whether something other than this dropdown has the focus. What holds the dropdown, the page or a dialog, does not count. */
-  function focusIsElsewhere(button: HTMLElement): boolean {
-    const active = document.activeElement;
-    if (!active || active.contains(button)) return false;
-    return !button.closest('.bava-select')?.contains(active) && !list?.contains(active);
-  }
-
-  /**
-   * Ark focuses the trigger a frame after the list closes, wherever the focus
-   * is by then, and has no option for it. Until that frame has passed, the
-   * trigger refuses focus given by code while another field has it.
-   */
-  function keepFocusMovedOn() {
-    const button = trigger;
-    if (!button) return;
-    button.focus = (options) => {
-      if (!focusIsElsewhere(button)) HTMLElement.prototype.focus.call(button, options);
-    };
-    // Ark asks for its frame just after this one, so it is over by the next.
-    requestAnimationFrame(() => requestAnimationFrame(() => Reflect.deleteProperty(button, 'focus')));
-  }
 </script>
 
 <!--
@@ -75,7 +54,7 @@
     if (next !== undefined && next !== value) onValueChange(next as T);
   }}
   onOpenChange={(details) => {
-    if (!details.open) keepFocusMovedOn();
+    if (!details.open) keepFocusMovedOn(trigger, () => [trigger?.closest('.bava-select'), list]);
   }}
 >
   <!-- Hidden from sight, it names the trigger, the list and the hidden select. -->

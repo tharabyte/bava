@@ -167,6 +167,7 @@ that could have gone another way, and says why it went this way.
 | A table cell holds formatted text, never blocks | Both table forms can hold it, so other apps show the same table. |
 | A date chip is a date tag around the readable date | `<time datetime="…">`: other apps show the date. |
 | A page link's text follows the page's name, unless reworded | A relative, `%20`-encoded link; a rename rewrites addresses and unreworded text. |
+| A page, a template or another Space opens only once a rename, move or Trash under way is done | The tree shows the new name before every link has followed it: a page read in between would show the old link, and the page left would keep it in its file. |
 | One reader decides what a link is | A rename touches exactly the links the page shows, and only changed pages are written. |
 | A click on a link shows its card; `⌘`/`Ctrl`-click opens it | A click can still place the caret. |
 | Emoji use the system's emoji font, listed up to Unicode emoji 14.0 | A colour emoji font would add about 10 MB; newer emoji show as boxes on older system fonts. |
@@ -222,7 +223,7 @@ that could have gone another way, and says why it went this way.
 | Only necessary shortcuts are bound | Universal, drawing, Flip, Lock, view and point-editing keys are kept; rare or clashing ones live in menus. |
 | Menu-bound shortcuts leave the JS keymap | Handled in both places, a key would act twice. |
 | Edit commands route by focus | The focused element decides, so Select All then Delete cannot empty a hidden canvas. |
-| A dropdown that closes takes the focus back only if no other field has it | Ark gives it back a frame late without looking, and has no option for it, so what is typed in the next field could change the dropdown. `Select.svelte` holds it off. |
+| A dropdown that closes takes the focus back only if no other field has it | Ark gives it back a frame late without looking, and has no option for it, so what is typed in the next field could change the dropdown. `components/late-focus.ts` holds it off for `Select.svelte` and `Combobox.svelte`. |
 | Cut, Copy and Paste are commands, not native roles | The roles never reach the canvas on Windows and Linux; the Wails clipboard works on all three. |
 | Punctuation shortcuts are handled by the page | Wails on Windows never fires a punctuation accelerator, so the page matches `event.code`. |
 | ⌘O opens a Space; ⇧⌘O opens a file; ⌘N makes a page beside the open one | A Space is the main way in; a new page is named in the tree first. |

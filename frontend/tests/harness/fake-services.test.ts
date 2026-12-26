@@ -79,6 +79,34 @@ describe('what the app checks need from the stand-in', () => {
     expect(await f.FileService.SaveSettings(await f.FileService.Settings())).not.toBe('');
   });
 
+  it('holds an operation back until it is let go', async () => {
+    const f = createFakes(seedSpace());
+    f.harness.faults.heldOperation = 'rename';
+    const op = { path: 'Roadmap.md', folder: '', index: -1, id: '', width: '', kind: 'rename', name: 'Plan' };
+    const renamed = f.SpaceService.Apply(root, op);
+    // Another kind goes through meanwhile.
+    expect((await f.SpaceService.Apply(root, { ...op, kind: 'createPage', name: 'Budget' })).path).toBe('Budget.md');
+    expect(f.harness.source(root, 'Roadmap.md')).toContain('# Roadmap');
+    f.harness.faults.heldOperation = null;
+    expect((await renamed).path).toBe('Plan.md');
+  });
+
+  it('tells a page whose links were rewritten since it was read from one read after', async () => {
+    const f = createFakes(seedSpace());
+    const path = `${root}/Marketing/Press release.md`;
+    f.harness.setSource(root, 'Marketing/Press release.md', '# Press\n');
+    const read = await f.FileService.Open(path);
+    expect(await f.FileService.ChangedOnDisk(path, read.stamp)).toBe(false);
+    const edits = [{ path: 'Marketing/Press release.md', before: read.source, after: '# Press release\n' }];
+    await f.SpaceService.Apply(root, { path: '', folder: '', name: '', index: -1, id: '', width: '', kind: 'relink', edits });
+    expect(await f.FileService.ChangedOnDisk(path, read.stamp)).toBe(true);
+    const again = await f.FileService.Open(path);
+    expect(await f.FileService.ChangedOnDisk(path, again.stamp)).toBe(false);
+    // The app's own save hands back the stamp the next check goes by.
+    const saved = await f.FileService.Save(path, '# Press release\n\nSaved.\n', again.scene);
+    expect(await f.FileService.ChangedOnDisk(path, saved.stamp)).toBe(false);
+  });
+
   it('opens the page kept in no Space, once Open File is to answer it', async () => {
     const f = createFakes(seedSpace());
     expect((await f.FileService.ChooseFileToOpen()).path).toBe('');

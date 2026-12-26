@@ -70,6 +70,9 @@ type fakeStore struct {
 	neverSay   bool // the user never answers
 	asked      int
 	searches   []map[string]string
+	askers     map[dbus.Sender]bool // the connections that searched
+	silent     bool                 // a session is never opened
+	slowSearch time.Duration        // a search takes this long
 	read       []dbus.ObjectPath
 	afterwards map[dbus.ObjectPath]func() dbus.Variant
 }
@@ -83,7 +86,7 @@ func newFakeStore(t *testing.T, address string) *fakeStore {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { conn.Close() })
-	f := &fakeStore{conn: conn, items: map[dbus.ObjectPath]*fakeItem{}, afterwards: map[dbus.ObjectPath]func() dbus.Variant{}}
+	f := &fakeStore{conn: conn, items: map[dbus.ObjectPath]*fakeItem{}, askers: map[dbus.Sender]bool{}, afterwards: map[dbus.ObjectPath]func() dbus.Variant{}}
 	f.export(t, map[string]any{"OpenSession": f.openSession, "SearchItems": f.searchItems, "Unlock": f.unlock, "ReadAlias": f.readAlias, "CreateCollection": f.createCollection}, servicePath, serviceInterface)
 	f.export(t, map[string]any{"CreateItem": f.createItem}, fakeCollection, collectionInterface)
 	f.export(t, map[string]any{"Get": f.property}, fakeCollection, "org.freedesktop.DBus.Properties")
@@ -101,16 +104,27 @@ func (f *fakeStore) export(t *testing.T, methods map[string]any, path dbus.Objec
 }
 
 func (f *fakeStore) openSession(algorithm string, _ dbus.Variant) (dbus.Variant, dbus.ObjectPath, *dbus.Error) {
+	f.mu.Lock()
+	silent := f.silent
+	f.mu.Unlock()
+	if silent {
+		select {}
+	}
 	if algorithm != "plain" {
 		return dbus.Variant{}, noObject, dbus.NewError("org.freedesktop.DBus.Error.NotSupported", nil)
 	}
 	return dbus.MakeVariant(""), "/org/freedesktop/secrets/session/1", nil
 }
 
-func (f *fakeStore) searchItems(wanted map[string]string) (unlocked, locked []dbus.ObjectPath, _ *dbus.Error) {
+func (f *fakeStore) searchItems(wanted map[string]string, asker dbus.Sender) (unlocked, locked []dbus.ObjectPath, _ *dbus.Error) {
+	f.mu.Lock()
+	slow := f.slowSearch
+	f.mu.Unlock()
+	time.Sleep(slow)
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.searches = append(f.searches, wanted)
+	f.askers[asker] = true
 	unlocked, locked = []dbus.ObjectPath{}, []dbus.ObjectPath{}
 	for path, item := range f.items {
 		if !f.has(item, wanted) {
@@ -251,7 +265,8 @@ func (f *fakeStore) set(change func()) {
 func storeOn(address string) *secretService {
 	return &secretService{
 		connect: func() (*dbus.Conn, error) { return dbus.Connect(address) },
-		wait:    5 * time.Second,
+		call:    5 * time.Second,
+		answer:  5 * time.Second,
 	}
 }
 
@@ -394,7 +409,7 @@ func TestSecretServiceStopsWaitingForAnAnswer(t *testing.T) {
 	store := newFakeStore(t, address)
 	store.set(func() { store.locked, store.neverSay = true, true })
 	safe := storeOn(address)
-	safe.wait = 200 * time.Millisecond
+	safe.answer = 200 * time.Millisecond
 	if err := safe.Set("online:m1", "sk"); !errors.Is(err, ErrLocked) {
 		t.Fatalf("Set: %v, want ErrLocked", err)
 	}
@@ -431,5 +446,62 @@ func TestSecretServiceMissing(t *testing.T) {
 				t.Errorf("%s, %s: %v, want ErrNoSafe alone", name, call, err)
 			}
 		}
+	}
+}
+
+// Some stores let a program in by its connection and ask the user again for
+// a new one: every use shares one, made anew only when it is lost.
+func TestSecretServiceKeepsOneConnection(t *testing.T) {
+	address := privateBus(t)
+	store := newFakeStore(t, address)
+	safe := storeOn(address)
+	if err := safe.Set("online:m1", "sk-1"); err != nil {
+		t.Fatal(err)
+	}
+	for range 3 {
+		if got, err := safe.Get("online:m1"); err != nil || got != "sk-1" {
+			t.Fatalf("Get: %q, %v", got, err)
+		}
+	}
+	store.set(func() {
+		if len(store.askers) != 1 {
+			t.Errorf("%d connections asked, want one", len(store.askers))
+		}
+	})
+	_ = safe.conn.Close()
+	if got, err := safe.Get("online:m1"); err != nil || got != "sk-1" {
+		t.Fatalf("Get once the connection was lost: %q, %v", got, err)
+	}
+}
+
+// A store that is there and does not answer may hold what was kept earlier:
+// it is not a system without one.
+func TestSecretServiceThatDoesNotAnswer(t *testing.T) {
+	address := privateBus(t)
+	store := newFakeStore(t, address)
+	store.set(func() { store.silent = true })
+	safe := storeOn(address)
+	safe.call = 100 * time.Millisecond
+	_, getErr := safe.Get("online:m1")
+	for call, err := range map[string]error{"Get": getErr, "Set": safe.Set("online:m1", "sk"), "Delete": safe.Delete("online:m1")} {
+		if err == nil || errors.Is(err, ErrNoSafe) || errors.Is(err, ErrNotFound) {
+			t.Errorf("%s: %v, want an error of its own", call, err)
+		}
+	}
+}
+
+// Some stores ask the user inside a search and answer it only then: it may
+// take as long as an answer does.
+func TestSecretServiceWaitsForASearchThatAsks(t *testing.T) {
+	address := privateBus(t)
+	store := newFakeStore(t, address)
+	safe := storeOn(address)
+	if err := safe.Set("online:m1", "sk-1"); err != nil {
+		t.Fatal(err)
+	}
+	safe.call = 200 * time.Millisecond
+	store.set(func() { store.slowSearch = 600 * time.Millisecond })
+	if got, err := safe.Get("online:m1"); err != nil || got != "sk-1" {
+		t.Fatalf("Get: %q, %v", got, err)
 	}
 }

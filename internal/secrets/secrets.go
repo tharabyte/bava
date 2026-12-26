@@ -13,8 +13,8 @@ import (
 const Service = "com.tharabyte.bava"
 
 var (
-	// ErrNoSafe means this system offers no password safe bava can use, so
-	// nothing was kept.
+	// ErrNoSafe means no password safe bava can use is there now, so a value
+	// given now is not kept. One kept earlier may still be in it.
 	ErrNoSafe = errors.New("no password safe on this system")
 	// ErrNotFound means the safe holds no value under that name.
 	ErrNotFound = errors.New("not in the password safe")

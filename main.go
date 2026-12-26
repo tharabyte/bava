@@ -102,9 +102,11 @@ func main() {
 			w.Event.Emit(app.AgentClaimsEvent, claims.List())
 		}
 	})
+	// One safe for the whole run: some ask the user once for each connection.
+	safe := secrets.System()
 	// The plug a user's own agent connects to, off until AI settings turn it on.
 	plug := agent.NewPlug(agent.PlugOptions{
-		Safe:   secrets.System(),
+		Safe:   safe,
 		Look:   agent.LookTools(asker),
 		Edit:   agent.EditTools(asker, claims),
 		Claims: claims,
@@ -129,7 +131,7 @@ func main() {
 		chatsDir = ""
 	}
 	// Online models' keys: the password safe, never a file.
-	keys := app.NewKeys(secrets.System())
+	keys := app.NewKeys(safe)
 	chats := app.NewChatService(app.ChatServiceOptions{
 		Keys:   keys,
 		Look:   agent.LookTools(asker),

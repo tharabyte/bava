@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
+	"sync"
 	"time"
 
 	"github.com/godbus/dbus/v5"
@@ -29,6 +31,7 @@ const (
 	// callWait is how long one call may take, the store's own start included.
 	callWait = 30 * time.Second
 	// answerWait is how long the user may take to answer the store's question.
+	// Some stores ask inside a search instead, and answer it only then.
 	answerWait = 2 * time.Minute
 )
 
@@ -53,16 +56,36 @@ func System() Safe {
 			}
 			return conn, nil
 		},
-		wait: answerWait,
+		call:   callWait,
+		answer: answerWait,
 	}
 }
 
 // secretService keeps each value as an entry of the store's default
-// collection. Every use has a connection of its own, closed after it: the
-// store forgets the session with it.
+// collection. One connection serves the whole run: some stores let a program
+// in by its connection, and would ask the user again for every new one.
 type secretService struct {
 	connect func() (*dbus.Conn, error)
-	wait    time.Duration
+	// call and answer bound a call, and the user's answer.
+	call, answer time.Duration
+
+	mu   sync.Mutex
+	conn *dbus.Conn
+}
+
+// connection is the run's connection, made anew if it was lost.
+func (s *secretService) connection() (*dbus.Conn, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.conn != nil && s.conn.Connected() {
+		return s.conn, nil
+	}
+	conn, err := s.connect()
+	if err != nil {
+		return nil, err
+	}
+	s.conn = conn
+	return conn, nil
 }
 
 // secretValue is a value as the interface carries it. The session is
@@ -148,33 +171,60 @@ func (s *secretService) Delete(name string) error {
 	return nil
 }
 
-// openStore is the store for the length of one use.
+// openStore is the store for the length of one use, with a session of its
+// own: one kept longer would be unknown to a store started again meanwhile.
 type openStore struct {
 	conn    *dbus.Conn
 	session dbus.ObjectPath
-	wait    time.Duration
+	// callWait and answerWait bound a call, and the user's answer.
+	callWait, answerWait time.Duration
 }
 
-// open reaches the store. No bus, no store on it, or one that does not
-// answer, is ErrNoSafe.
+// open reaches the store. No bus, or no store on it, is ErrNoSafe; a store
+// that is there and does not answer is an error of its own, as it may hold
+// what was kept earlier.
 func (s *secretService) open() (*openStore, error) {
-	conn, err := s.connect()
+	conn, err := s.connection()
 	if err != nil {
 		return nil, errors.Join(ErrNoSafe, err)
 	}
-	store := &openStore{conn: conn, wait: s.wait}
+	store := &openStore{conn: conn, callWait: s.call, answerWait: s.answer}
 	var output dbus.Variant
 	if err := store.call(servicePath, serviceInterface+".OpenSession", "plain", dbus.MakeVariant("")).Store(&output, &store.session); err != nil {
-		conn.Close()
-		return nil, errors.Join(ErrNoSafe, err)
+		if noStore(err) {
+			return nil, errors.Join(ErrNoSafe, err)
+		}
+		return nil, storeError(err)
 	}
 	return store, nil
 }
 
-func (o *openStore) close() { _ = o.conn.Close() }
+// noStore says whether err means that no store bava can use is there:
+// nothing on the bus has its name or could be started for it, or it takes no
+// "plain" session.
+func noStore(err error) bool {
+	var e dbus.Error
+	if !errors.As(err, &e) {
+		return false
+	}
+	switch e.Name {
+	case "org.freedesktop.DBus.Error.ServiceUnknown", "org.freedesktop.DBus.Error.NameHasNoOwner", "org.freedesktop.DBus.Error.NotSupported":
+		return true
+	}
+	// The bus, or the system's service manager for it, could not start one.
+	return strings.HasPrefix(e.Name, "org.freedesktop.DBus.Error.Spawn.") || strings.HasPrefix(e.Name, "org.freedesktop.systemd1.")
+}
+
+func (o *openStore) close() {
+	o.conn.Object(serviceName, o.session).Go("org.freedesktop.Secret.Session.Close", dbus.FlagNoReplyExpected, nil)
+}
 
 func (o *openStore) call(path dbus.ObjectPath, method string, args ...any) *dbus.Call {
-	ctx, cancel := context.WithTimeout(context.Background(), callWait)
+	return o.callWithin(o.callWait, path, method, args...)
+}
+
+func (o *openStore) callWithin(wait time.Duration, path dbus.ObjectPath, method string, args ...any) *dbus.Call {
+	ctx, cancel := context.WithTimeout(context.Background(), wait)
 	defer cancel()
 	return o.conn.Object(serviceName, path).CallWithContext(ctx, method, 0, args...)
 }
@@ -183,7 +233,7 @@ func (o *openStore) call(path dbus.ObjectPath, method string, args ...any) *dbus
 // changed by hand more. The user is asked only when it is there and locked.
 func (o *openStore) find(name string) ([]dbus.ObjectPath, error) {
 	var unlocked, locked []dbus.ObjectPath
-	if err := o.call(servicePath, serviceInterface+".SearchItems", own(name)).Store(&unlocked, &locked); err != nil {
+	if err := o.callWithin(o.answerWait, servicePath, serviceInterface+".SearchItems", own(name)).Store(&unlocked, &locked); err != nil {
 		return nil, storeError(err)
 	}
 	if len(locked) > 0 {
@@ -243,9 +293,11 @@ func (o *openStore) answer(prompt dbus.ObjectPath) (dbus.Variant, error) {
 	if prompt == noObject {
 		return dbus.Variant{}, nil
 	}
-	if err := o.conn.AddMatchSignal(dbus.WithMatchObjectPath(prompt), dbus.WithMatchInterface(promptInterface), dbus.WithMatchMember("Completed")); err != nil {
+	completed := []dbus.MatchOption{dbus.WithMatchObjectPath(prompt), dbus.WithMatchInterface(promptInterface), dbus.WithMatchMember("Completed")}
+	if err := o.conn.AddMatchSignal(completed...); err != nil {
 		return dbus.Variant{}, storeError(err)
 	}
+	defer func() { _ = o.conn.RemoveMatchSignal(completed...) }()
 	signals := make(chan *dbus.Signal, 8)
 	o.conn.Signal(signals)
 	defer o.conn.RemoveSignal(signals)
@@ -254,7 +306,7 @@ func (o *openStore) answer(prompt dbus.ObjectPath) (dbus.Variant, error) {
 	if err := o.call(prompt, promptInterface+".Prompt", "").Err; err != nil {
 		return dbus.Variant{}, errors.Join(ErrLocked, err)
 	}
-	timeout := time.NewTimer(o.wait)
+	timeout := time.NewTimer(o.answerWait)
 	defer timeout.Stop()
 	for {
 		select {

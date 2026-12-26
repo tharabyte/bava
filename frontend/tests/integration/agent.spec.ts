@@ -31,7 +31,7 @@ test.describe('the agent changes the open page', () => {
     await openSpace(page);
     await openPage(page, 'Roadmap.md');
     await menu(page, 'view.ai');
-    await emit(page, 'agent:status', { on: true, address: 'http://127.0.0.1:7341/bava', code: 'K7Q2-9XFM-T4WD-3HNP', codeKept: true, connected: 1, editing: true, problem: '' });
+    await emit(page, 'agent:status', { on: true, address: 'http://127.0.0.1:7341/bava', code: 'K7Q2-9XFM-T4WD-3HNP', codeKept: true, oldCodeStays: false, connected: 1, editing: true, problem: '' });
 
     // Claiming waits for a pause in typing, then the page is read-only.
     const claimed = await ask(page, 'claim', { path: 'Roadmap.md', file: null });
@@ -96,7 +96,7 @@ test.describe('the agent changes the open page', () => {
     await openApp(page, 'light');
     await openSpace(page);
     await menu(page, 'view.ai');
-    await emit(page, 'agent:status', { on: true, address: 'http://127.0.0.1:7341/bava', code: 'K7Q2-9XFM-T4WD-3HNP', codeKept: true, connected: 1, editing: false, problem: '' });
+    await emit(page, 'agent:status', { on: true, address: 'http://127.0.0.1:7341/bava', code: 'K7Q2-9XFM-T4WD-3HNP', codeKept: true, oldCodeStays: false, connected: 1, editing: false, problem: '' });
     for (let i = 0; i < 60; i++) {
       await emit(page, 'agent:step', { id: `s${i}`, tool: i % 2 === 0 ? 'search' : 'list_pages', state: 'done', subject: i % 2 === 0 ? `term ${i}` : '' });
     }
@@ -125,7 +125,7 @@ test.describe('the agent changes the open page', () => {
     await openSpace(page);
     await openPage(page, 'Roadmap.md');
     await menu(page, 'view.ai');
-    await emit(page, 'agent:status', { on: true, address: 'http://127.0.0.1:7341/bava', code: 'K7Q2-9XFM-T4WD-3HNP', codeKept: true, connected: 1, editing: false, problem: '' });
+    await emit(page, 'agent:status', { on: true, address: 'http://127.0.0.1:7341/bava', code: 'K7Q2-9XFM-T4WD-3HNP', codeKept: true, oldCodeStays: false, connected: 1, editing: false, problem: '' });
     for (let i = 0; i < 60; i++) {
       await emit(page, 'agent:step', { id: `s${i}`, tool: 'search', state: 'done', subject: `term ${i}` });
     }
@@ -271,7 +271,7 @@ test.describe('the agent changes a page not on screen', () => {
     await openApp(page, 'light');
     await openSpace(page);
     await menu(page, 'view.ai');
-    await emit(page, 'agent:status', { on: true, address: 'http://127.0.0.1:7341/bava', code: 'K7Q2-9XFM-T4WD-3HNP', codeKept: true, connected: 1, editing: false, problem: '' });
+    await emit(page, 'agent:status', { on: true, address: 'http://127.0.0.1:7341/bava', code: 'K7Q2-9XFM-T4WD-3HNP', codeKept: true, oldCodeStays: false, connected: 1, editing: false, problem: '' });
     await page.evaluate(() =>
       (window as unknown as AgentHarness).__bava.fakes.harness.agentAsk('organise', { op: 'move', path: 'Roadmap.md', name: '', folder: 'Engineering', holder: 'agent' }),
     );

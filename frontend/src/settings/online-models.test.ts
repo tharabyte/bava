@@ -63,6 +63,20 @@ describe('online models in AI settings', () => {
     expect(s.consent).toBe(true);
   });
 
+  // The safe could not be reached: the models go, with a word about what it may still hold.
+  it('drops the models when the safe is gone, and says a key may stay in it', async () => {
+    const entry = (id: string) => ({ id, name: id, service: 'anthropic', address: 'https://api.anthropic.com', model: 'claude-x', room: 200000, roomSet: false });
+    const s = store({ consent: true, online: [entry('a'), entry('b')] });
+    const m = createOnlineModels(io({ remove: vi.fn(async () => 'keyMayStay'), withdraw: vi.fn(async () => 'keyMayStay') }), s);
+    await m.remove('a');
+    expect(m.problem).toBe('keyMayStay');
+    expect(s.online.map((o) => o.id)).toEqual(['b']);
+    await m.withdraw();
+    expect(m.problem).toBe('keyMayStay');
+    expect(s.online).toEqual([]);
+    expect(s.consent).toBe(false);
+  });
+
   // With nothing on this computer to answer, the model just added answers.
   it('makes the model added answer when this computer has none set up', async () => {
     const s = store({ consent: true });

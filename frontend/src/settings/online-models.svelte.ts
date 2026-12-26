@@ -18,7 +18,7 @@ export type OnlineIO = {
   /** `agreed`: the consent box is ticked in the form now. */
   checkKey(service: string, address: string, key: string, agreed: boolean): Promise<CheckResult>;
   add(model: OnlineModel, key: string): Promise<{ id: string; kept: boolean; problem: string }>;
-  /** Why the safe kept the key, or ''. */
+  /** Why the safe kept the key, or ''. After `keyMayStay` the model goes all the same. */
   remove(id: string): Promise<string>;
   withdraw(): Promise<string>;
   /** The models an added model's key can use, with the key the safe keeps: the window never sees it. */
@@ -39,6 +39,9 @@ export type OnlineStore = {
 export const ONLINE_ROOM = 128_000;
 
 export const LOCAL_MODEL = 'local';
+
+/** Go's word that the safe could not be reached: the models go, and a key kept there earlier stays, which is said. */
+const KEY_MAY_STAY = 'keyMayStay';
 
 function createForm(services: () => Service[], consented: () => boolean, io: OnlineIO) {
   let service = $state('');
@@ -279,12 +282,12 @@ export function createOnlineModels(io: OnlineIO, store: OnlineStore) {
     },
     async remove(id: string) {
       problem = await io.remove(id);
-      if (problem) return;
+      if (problem && problem !== KEY_MAY_STAY) return;
       await store.save({ onlineModels: store.online.filter((m) => m.id !== id), ...(store.active === id ? { activeModel: LOCAL_MODEL } : {}) });
     },
     async withdraw() {
       problem = await io.withdraw();
-      if (problem) return;
+      if (problem && problem !== KEY_MAY_STAY) return;
       await store.save({ onlineModels: [], aiConsent: false, aiConsentAt: '', activeModel: LOCAL_MODEL });
     },
     async setActive(id: string) {

@@ -42,6 +42,7 @@ describe('the chat pane', () => {
     // A picture that cannot go with the message, by name.
     expect(wordProblem('tooLarge:map.png')).toBe('map.png is over 10 MB, too large to send. Attach a smaller picture.');
     expect(wordProblem('unreadable:map.png')).toBe('map.png cannot be read. It may have moved or been deleted.');
+    expect(wordProblem('keysAway')).toBe('This computer’s password safe did not answer, so bava cannot get to the key. Try again in a moment.');
     expect(wordProblem('keysLocked')).toBe('This computer’s password safe is locked, so bava cannot get to the key. Try again, and unlock it when your computer asks.');
     expect(pane.chat.answering).toBe(false);
   });

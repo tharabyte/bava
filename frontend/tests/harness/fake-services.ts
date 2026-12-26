@@ -183,6 +183,7 @@ export function createFakes(first: FakeSpace = seedSpace()) {
     address: agent.on ? `http://127.0.0.1:${agent.port}/bava` : '',
     code: agent.on ? agent.code : '',
     codeKept: true,
+    oldCodeStays: false,
     connected: agent.on ? agent.connected : 0,
     editing: agent.editing,
     problem: agent.portInUse && !agent.on ? 'portInUse' : '',

@@ -27,7 +27,7 @@ for (const theme of THEMES) {
     await expect(dialog.locator('[data-agent-address]')).toHaveText('http://127.0.0.1:7341/bava');
     await expect(dialog.locator('[data-agent-code]')).toHaveText('K7Q2-9XFM-T4WD-3HNP');
     expect(await savedSettings(page)).toMatchObject({ allowAgents: true, allowAIEdits: false });
-    await emit(page, 'agent:status', { on: true, address: 'http://127.0.0.1:7341/bava', code: 'K7Q2-9XFM-T4WD-3HNP', codeKept: true, connected: 1, editing: false, problem: '' });
+    await emit(page, 'agent:status', { on: true, address: 'http://127.0.0.1:7341/bava', code: 'K7Q2-9XFM-T4WD-3HNP', codeKept: true, oldCodeStays: false, connected: 1, editing: false, problem: '' });
     await expect(dialog.getByText('1 connected')).toBeVisible();
     await restPointer(page);
     await shotDialog(page, shot('settings', 'ai', 'connected', theme));

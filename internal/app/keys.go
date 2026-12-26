@@ -59,18 +59,37 @@ func (k *Keys) Get(id string) (string, error) {
 	return k.safe.Get(keyName(id))
 }
 
-// Delete forgets id's key, wherever it is kept, and says if the safe kept
-// it all the same: it failed, or it stayed locked.
-func (k *Keys) Delete(id string) error {
+// errKeyMayStay: the keys are forgotten here, but the safe could not be
+// reached, and one kept there earlier is still in it.
+var errKeyMayStay = errors.New("a key may still be in the password safe")
+
+// Delete forgets the keys of ids. It stops at the first the safe would not
+// let go, with why: it failed, or stayed locked, which is asked of the user
+// once. Then none kept in memory is forgotten, as their models stay.
+func (k *Keys) Delete(ids ...string) error {
+	var mayStay error
+	for _, id := range ids {
+		if k.safe == nil {
+			break
+		}
+		err := k.safe.Delete(keyName(id))
+		switch {
+		case err == nil:
+		case errors.Is(err, secrets.ErrNoSafe) && !errors.Is(err, secrets.ErrLocked):
+			// A key kept in memory never reached the safe.
+			k.mu.Lock()
+			if _, ok := k.memory[id]; !ok {
+				mayStay = errKeyMayStay
+			}
+			k.mu.Unlock()
+		default:
+			return err
+		}
+	}
 	k.mu.Lock()
-	delete(k.memory, id)
-	k.mu.Unlock()
-	if k.safe == nil {
-		return nil
+	defer k.mu.Unlock()
+	for _, id := range ids {
+		delete(k.memory, id)
 	}
-	err := k.safe.Delete(keyName(id))
-	if errors.Is(err, secrets.ErrNoSafe) && !errors.Is(err, secrets.ErrLocked) {
-		return nil
-	}
-	return err
+	return mayStay
 }

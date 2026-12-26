@@ -46,6 +46,7 @@ export function wordProblem(problem: string): string {
     noConsent: 'ai.error.noConsent',
     noKey: 'ai.error.noKey',
     keysLocked: 'ai.error.keysLocked',
+    keysAway: 'ai.error.keysAway',
   } as const;
   return problem in known ? t(known[problem as keyof typeof known]) : problem;
 }

@@ -81,3 +81,62 @@ type noSafeForTest struct{}
 func (noSafeForTest) Get(string) (string, error) { return "", secrets.ErrNoSafe }
 func (noSafeForTest) Set(string, string) error   { return secrets.ErrNoSafe }
 func (noSafeForTest) Delete(string) error        { return secrets.ErrNoSafe }
+
+// changingSafe is locked, and left so, while locked is set.
+type changingSafe struct {
+	*secrets.Memory
+	locked bool
+	reads  int
+}
+
+func (s *changingSafe) Get(name string) (string, error) {
+	s.reads++
+	if s.locked {
+		return "", secrets.ErrLocked
+	}
+	return s.Memory.Get(name)
+}
+
+func (s *changingSafe) Set(name, value string) error {
+	if s.locked {
+		return secrets.ErrLocked
+	}
+	return s.Memory.Set(name, value)
+}
+
+// A new code the safe did not take is in force at once, and the user is told
+// that the one it holds comes back; until the safe takes one.
+func TestPlugSaysWhenTheOldCodeStaysInTheSafe(t *testing.T) {
+	safe := &changingSafe{Memory: secrets.NewMemory()}
+	p := NewPlug(PlugOptions{Safe: safe})
+	defer p.Configure(false, 0, false, 0)
+	first := p.Configure(true, freePort(t), false, 0)
+	if first.OldCodeStays {
+		t.Fatalf("before any new code: %+v", first)
+	}
+	safe.locked = true
+	locked := p.NewCode()
+	if locked.Code == first.Code || locked.CodeKept || !locked.OldCodeStays {
+		t.Fatalf("a new code with the safe locked: %+v, first %q", locked, first.Code)
+	}
+	safe.locked = false
+	if taken := p.NewCode(); !taken.CodeKept || taken.OldCodeStays {
+		t.Fatalf("a new code the safe took: %+v", taken)
+	}
+	if noSafe := NewPlug(PlugOptions{Safe: noSafeForTest{}}).NewCode(); noSafe.OldCodeStays {
+		t.Fatalf("with no safe there is no old code: %+v", noSafe)
+	}
+}
+
+// Another port keeps the code the agents have, and does not read the safe
+// again: a locked one would ask the user, and a no would give another code.
+func TestPlugKeepsItsCodeOnAnotherPort(t *testing.T) {
+	safe := &changingSafe{Memory: secrets.NewMemory(), locked: true}
+	p := NewPlug(PlugOptions{Safe: safe})
+	defer p.Configure(false, 0, false, 0)
+	first := p.Configure(true, freePort(t), false, 0)
+	second := p.Configure(true, freePort(t), false, 0)
+	if !second.On || second.Code != first.Code || safe.reads != 1 {
+		t.Fatalf("on another port: %+v, first code %q, the safe read %d times", second, first.Code, safe.reads)
+	}
+}

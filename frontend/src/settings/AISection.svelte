@@ -176,7 +176,8 @@
   {#if problem}<p class="hint problem" role="alert">{problem}</p>{/if}
   {#if status.on}
     <p class="hint">{t('settings.ai.connect.hint')}</p>
-    {#if !status.codeKept}<p class="hint">{t('settings.ai.codeNotKept')}</p>{/if}
+    {#if status.oldCodeStays}<p class="hint problem" role="alert">{t('settings.ai.oldCodeStays')}</p>
+    {:else if !status.codeKept}<p class="hint">{t('settings.ai.codeNotKept')}</p>{/if}
   {/if}
 
   <h3 class="heading spaced">

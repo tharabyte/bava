@@ -46,7 +46,8 @@ export function CheckKey(service: string, address: string, key: string, agreed: 
  * CheckSavedKey is CheckKey for a model already added, with the key the
  * password safe keeps for it, so editing the model never shows the key to
  * the window. No such model, or no key kept, answers ProblemNoKey; a safe
- * that stayed locked, ProblemKeysLocked.
+ * that stayed locked, ProblemKeysLocked; one that did not answer,
+ * ProblemKeysAway.
  */
 export function CheckSavedKey(id: string): $CancellablePromise<$models.CheckResult> {
     return $Call.ByID(1641414373, id);
@@ -69,7 +70,7 @@ export function Read(kind: string, address: string, name: string): $CancellableP
 
 /**
  * RemoveOnline deletes an online model's key, answering why the safe kept
- * it, or nothing.
+ * it, or nothing. With ProblemKeyMayStay the model goes all the same.
  */
 export function RemoveOnline(id: string): $CancellablePromise<string> {
     return $Call.ByID(4107539662, id);
@@ -84,8 +85,8 @@ export function Services(): $CancellablePromise<model$0.Service[] | null> {
 
 /**
  * Withdraw deletes every online model's key, answering why the safe kept
- * one, or nothing; only then does the window clear the models and the
- * consent.
+ * one, or nothing; only then, or with ProblemKeyMayStay, does the window
+ * clear the models and the consent.
  */
 export function Withdraw(): $CancellablePromise<string> {
     return $Call.ByID(2585313331);

@@ -51,18 +51,13 @@ func LoadCode(safe secrets.Safe) (string, error) {
 	return NewCode(safe)
 }
 
-// NewCode makes a fresh connection code and keeps it in the safe. With no
-// safe it gives the code together with secrets.ErrNoSafe.
+// NewCode makes a fresh connection code and keeps it in the safe. When the
+// safe does not take it, it gives the code all the same, good until bava
+// quits, together with why.
 func NewCode(safe secrets.Safe) (string, error) {
 	code, err := randomCode()
 	if err != nil {
 		return "", err
 	}
-	if err := safe.Set(codeName, code); err != nil {
-		if errors.Is(err, secrets.ErrNoSafe) {
-			return code, err
-		}
-		return "", err
-	}
-	return code, nil
+	return code, safe.Set(codeName, code)
 }

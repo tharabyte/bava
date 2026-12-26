@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { holdFrames, menu, nextFrames, openApp, openDialog, placed, savedSettings } from '../helpers';
+import { emit, holdFrames, menu, nextFrames, openApp, openDialog, placed, savedSettings } from '../helpers';
 
 // Settings as a person changes them: each control's new state, and what it saves.
 
@@ -206,6 +206,21 @@ test.describe('settings changed', () => {
     await form.getByRole('button', { name: 'Add model' }).click();
     await expect(dialog.locator('[data-online-models]')).toContainText('New account');
     await expect(dialog.getByText('bava could not use this computer’s password safe, so keys last until bava quits.')).toBeVisible();
+  });
+
+  // A program shut out with a new code must not come back unsaid.
+  test('AI: a new code the password safe did not take says the old one may come back', async ({ page }) => {
+    await openApp(page, 'light');
+    await menu(page, 'app.settings');
+    await page.getByRole('tab', { name: 'AI' }).click();
+    const dialog = openDialog(page);
+    await dialog.getByText('Allow agents', { exact: true }).click();
+    await expect(dialog.locator('[data-agent-code]')).toHaveText('K7Q2-9XFM-T4WD-3HNP');
+    const said = dialog.getByText('An earlier one may still be in it, and works again once bava restarts.');
+    await expect(said).toHaveCount(0);
+    await emit(page, 'agent:status', { on: true, address: 'http://127.0.0.1:7341/bava', code: 'AAAA-BBBB-CCCC-DDDD', codeKept: false, oldCodeStays: true, connected: 0, editing: false, problem: '' });
+    await expect(said).toBeVisible();
+    await expect(dialog.getByText('so the code lasts until bava quits')).toHaveCount(0);
   });
 
   // A service can offer dozens of models: typing finds one, and the list stays on screen.

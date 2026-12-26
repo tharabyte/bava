@@ -305,7 +305,11 @@ func TestModelWaitFollowsTheSetting(t *testing.T) {
 
 // lockedSafe is a safe the user will not unlock: what it holds stays there,
 // and nothing goes in.
-type lockedSafe struct{ *secrets.Memory }
+type lockedSafe struct {
+	*secrets.Memory
+	// asked counts the times the user was asked to unlock it; nil counts none.
+	asked *int
+}
 
 func (s lockedSafe) Get(name string) (string, error) {
 	if _, err := s.Memory.Get(name); err != nil {
@@ -320,13 +324,16 @@ func (s lockedSafe) Delete(name string) error {
 	if _, err := s.Memory.Get(name); err != nil {
 		return nil
 	}
+	if s.asked != nil {
+		*s.asked++
+	}
 	return secrets.ErrLocked
 }
 
 // The user leaves the safe locked: a key it holds is said to be locked, not
 // gone, and is not reported deleted; a new key lasts until bava quits.
 func TestAKeyInALockedSafe(t *testing.T) {
-	safe := lockedSafe{secrets.NewMemory()}
+	safe := lockedSafe{Memory: secrets.NewMemory()}
 	_ = safe.Memory.Set(keyName("m1"), "sk-1")
 	s, settings := onlineService(t, safe, true)
 	settings.OnlineModels = []config.OnlineModel{{ID: "m1", Service: "anthropic", Address: "https://example.invalid", Model: "x"}}
@@ -370,5 +377,66 @@ func TestModelServiceListsTheServicesInOrder(t *testing.T) {
 		if named := s.ID != model.Other; named != strings.HasPrefix(s.Address, "https://") {
 			t.Errorf("service %s address %q", s.ID, s.Address)
 		}
+	}
+}
+
+// Withdraw with the safe locked asks once, not for every model, and a key
+// that was never in the safe stays with its model, which stays too.
+func TestWithdrawWithTheSafeLockedAsksOnce(t *testing.T) {
+	asked := 0
+	safe := lockedSafe{Memory: secrets.NewMemory(), asked: &asked}
+	s, settings := onlineService(t, safe, true)
+	added := s.AddOnline(config.OnlineModel{Name: "n"}, "sk-new")
+	settings.OnlineModels = append(settings.OnlineModels, config.OnlineModel{ID: added.ID})
+	for _, id := range []string{"a", "b", "c"} {
+		_ = safe.Memory.Set(keyName(id), "sk-"+id)
+		settings.OnlineModels = append(settings.OnlineModels, config.OnlineModel{ID: id})
+	}
+	if got := s.Withdraw(); got != ProblemKeysLocked {
+		t.Errorf("Withdraw = %q, want keysLocked", got)
+	}
+	if asked != 1 {
+		t.Errorf("the user was asked %d times, want once", asked)
+	}
+	if key, err := s.keys.Get(added.ID); err != nil || key != "sk-new" {
+		t.Errorf("the key of a model that stays: %q, %v", key, err)
+	}
+}
+
+// goneSafe held keys once, and cannot be reached now.
+type goneSafe struct{ noSafe }
+
+// The safe cannot be reached: the model goes, and the user is told that a
+// key kept there earlier stays. Not for a key that never was in it.
+func TestRemovingAModelWhoseSafeIsGoneSaysItsKeyMayStay(t *testing.T) {
+	s, settings := onlineService(t, goneSafe{}, true)
+	settings.OnlineModels = []config.OnlineModel{{ID: "old"}}
+	if got := s.RemoveOnline("old"); got != ProblemKeyMayStay {
+		t.Errorf("RemoveOnline = %q, want keyMayStay", got)
+	}
+	if got := s.Withdraw(); got != ProblemKeyMayStay {
+		t.Errorf("Withdraw = %q, want keyMayStay", got)
+	}
+	added := s.AddOnline(config.OnlineModel{Name: "n"}, "sk-new")
+	if got := s.RemoveOnline(added.ID); got != "" {
+		t.Errorf("RemoveOnline of a key kept in memory = %q, want nothing to say", got)
+	}
+	if _, err := s.keys.Get(added.ID); err == nil {
+		t.Error("its key stayed")
+	}
+}
+
+// awaySafe is there, and does not answer.
+type awaySafe struct{ noSafe }
+
+func (awaySafe) Get(string) (string, error) { return "", errors.New("no answer") }
+
+// A safe that did not answer is not a key that is gone: adding the model
+// again would leave a second key in it.
+func TestASafeThatDoesNotAnswerIsNotAMissingKey(t *testing.T) {
+	s, settings := onlineService(t, awaySafe{}, true)
+	settings.OnlineModels = []config.OnlineModel{{ID: "m1", Service: "anthropic", Address: "https://example.invalid", Model: "x"}}
+	if got := s.CheckSavedKey("m1"); got.Problem != ProblemKeysAway {
+		t.Errorf("CheckSavedKey = %+v, want keysAway", got)
 	}
 }

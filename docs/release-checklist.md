@@ -194,6 +194,8 @@ On each download; a line naming a system is for that system only.
 - [ ] After adding a model, the key is in the Keychain (macOS), Credential Manager (Windows) or the desktop's password store (Linux), and on no system in a plain file; Remove and Withdraw take it out of each.
 - [ ] Linux, on GNOME and on KDE: after a restart, a chat with an online model answers without the key being typed again. With the store locked, the desktop asks to unlock it: yes, and the chat answers; no, and the chat says the store is locked.
 - [ ] Linux: with the store locked, add a model and say no: AI settings say keys last until bava quits, and the model answers until then.
+- [ ] Linux: with the store locked and several models added, Withdraw asks to unlock it once; a no keeps the models, and says why.
+- [ ] Linux: with KeePassXC as the password store, bava asks for access at most once in a run, however many messages are sent.
 - [ ] Withdraw asks first, then the models go from AI settings and the message box answers with the model on this computer.
 - [ ] In the Model field, typing filters the list and Enter picks the first match, on each system's webview; a click elsewhere or Escape puts the chosen model back.
 - [ ] Edit on an online model lists its models without asking for the key, saves a new name and model, and the chat goes on answering with it.
